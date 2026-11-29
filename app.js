@@ -8,11 +8,11 @@
   /* ------------------------------------------------------------------ *
    * 1. 설정값 — 여기만 바꾸면 됩니다.
    * ------------------------------------------------------------------ */
-  // 입장 번호(PIN) 4자리. 기본값 2486.
-  // 아래 해시는 PIN_SHA256 = SHA-256("2486") 입니다. 평문은 소스에 두지 않습니다.
+  // 입장 번호(PIN) 4자리. 사용자 지정 번호로 설정됨.
+  // 아래 해시는 SHA-256 해시입니다. 평문은 소스에 두지 않습니다.
   //   PIN 을 바꾸는 방법: 새 PIN 4자리를 SHA-256 으로 해시해 아래 문자열을 교체.
   //   예) python3 -c "import hashlib,sys;print(hashlib.sha256(sys.argv[1].encode()).hexdigest())" 1234
-  var PIN_SHA256 = "9dc6abc967dad3e2d115d25bdcb5b998f06ebda87c5f784800698d7cc1b2273d";
+  var PIN_SHA256 = "b7d7525bb8de465f1d0bb4c053a1efda4d423dbef59fe6ac7ca0cb44da7e9127";
   var AUTH_KEY = "krx-auth-v1";
   var THEME_KEY = "krx-theme-v1";
   var TAB_KEY = "krx-tab-v1";
