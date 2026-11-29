@@ -1827,7 +1827,7 @@
       });
     });
     function avgOf(c) { return c.cnt ? pct(c.sum / c.cnt) : "—"; }
-    function rateOf(c) { return c.n ? pct(c.hit / c.n * 100, 1) : "—"; }
+    function rateOf(c) { return c.n ? (c.hit / c.n * 100).toFixed(1) + "%" : "—"; }
     var cumRows = [
       ["수록 기준일", cum.A.days + "일", cum.B.days + "일"],
       ["추천 종목", cum.A.n + "건", cum.B.n + "건"],
