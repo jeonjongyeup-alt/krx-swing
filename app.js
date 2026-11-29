@@ -1241,7 +1241,7 @@
 
     var svg = $("svg", box), xh = $(".ch-xh", box), tip = $(".ch-tip", box);
     if (!svg || !xh || !tip) return;
-    svg.addEventListener("pointermove", function (ev) {
+    function showAt(ev) {
       var r = svg.getBoundingClientRect();
       var px = (ev.clientX - r.left) * (W / (r.width || W));
       var idx = Math.floor((px - L) / band);
@@ -1262,8 +1262,11 @@
       var leftPx = X(idx) * ((r.width || W) / W) - tw / 2;
       tip.style.left = Math.max(4, Math.min(bw - tw - 4, leftPx)) + "px";
       tip.style.top = "6px";
-    });
-    svg.addEventListener("pointerleave", function () {
+    }
+    svg.addEventListener("pointermove", showAt);
+    svg.addEventListener("pointerdown", showAt);
+    svg.addEventListener("pointerleave", function (ev) {
+      if (ev && ev.pointerType && ev.pointerType !== "mouse") return;
       xh.style.display = "none";
       tip.hidden = true;
     });
