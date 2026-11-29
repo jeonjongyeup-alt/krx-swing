@@ -37,7 +37,6 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
       {"id": "weekly", "label": "주간 A/B 성적 총평가", "when": "12/04(금) 19:00", "status": "pending"}
     ]
   },
-  "trackA": null,
   "tracks": {
     "A": {
       "status": "active",
@@ -91,7 +90,7 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 
 - Track B 카드 문구는 `tracks.B.eta`/`etaNote` 로 바뀝니다. picks 가 채워지면 ‘Track B · TOP 5’ 영역은
   동일한 아코디언으로 렌더됩니다(현재 화면은 A 탭 하단 안내 카드).
-- `trackA: null` 처럼 `null` 을 주면 해당 키를 지우지 않고 그대로 둡니다(키를 유지하려면 payload에서 빼세요).
+- `null` 을 값으로 주면 그 키가 `null` 이 됩니다. 기존 값을 그대로 두려면 그 키를 payload 에서 빼십시오(깊은 병합).
 
 ## 2) 아침 갭 점검 (평일 08:52)
 
