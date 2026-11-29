@@ -4,9 +4,12 @@
 아래 `payload.json` 을 만들어 한 줄로 반영하면 GitHub Pages에 바로 반영됩니다.
 
 ```bash
-python3 tmp/stock-deploy/tools/update_data.py /tmp/krx-payload.json
+# payload 는 임시 경로(/tmp) 말고 저장소 안에 쓰십시오. 이 환경의 /tmp 는 명령마다 비워집니다.
+python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 # 내부 동작: data.js 병합 → meta 시간 갱신 → tmp/stockapp/data.js 동기화 → git commit → git push origin main
 ```
+
+`payload*.json` 은 `.gitignore` 에 있어 저장소에는 올라가지 않습니다. 확인만 하고 싶으면 `--no-push` 를 붙이십시오.
 
 - 병합은 **깊은 병합**(객체), **배열은 통째 교체**입니다. 즉 `picks` 를 5개로 새로 주면 기존 5개를 대체합니다.
 - `meta.updatedAt`/`updatedLabel` 은 자동으로 현재 시각(KST)으로 채워집니다.

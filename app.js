@@ -323,71 +323,65 @@
     }).join("") + '</div>';
   }
 
-  function renderPicks() {
-    var A = (D.tracks || {}).A || {};
-    var picks = A.picks || [];
-
-    var summary = picks.map(function (p) {
+  function pickSummaryTable(track, stopLabel, stopKey) {
+    return (track.picks || []).map(function (p) {
       return '<tr>' +
         '<td class="c">' + p.rank + '</td>' +
         '<td><b>' + esc(p.name) + '</b><div class="tiny muted">' + esc(p.code) + ' · ' + esc(p.market) + '</div></td>' +
         '<td class="r num">' + nf(p.close) + '<div class="tiny ' + signCls(p.change) + '">' + pct(p.change) + '</div></td>' +
         '<td class="r num up">' + nf(p.target) + '</td>' +
-        '<td class="r num down">' + nf(p.stop) + '</td>' +
+        '<td class="r num down">' + nf(p[stopKey]) + '</td>' +
         '<td class="r num hide-xs">' + (p.atr || 0).toFixed(1) + '%</td>' +
       '</tr>';
     }).join("");
+  }
 
-    var list = picks.map(function (p) {
-      return '<div class="pick" data-pick="' + p.rank + '">' +
-        '<button type="button" class="pick-head" aria-expanded="false">' +
-          '<span class="rno">' + p.rank + '</span>' +
-          '<span class="nm"><b>' + esc(p.name) + '</b><span class="tiny muted">' + esc(p.market) + '</span></span>' +
-          '<span class="px"><span class="p num">' + nf(p.close) + '</span> <span class="d num ' + signCls(p.change) + '">' + pct(p.change) + '</span></span>' +
-          '<span class="chev" aria-hidden="true">▾</span>' +
-        '</button>' +
-        '<div class="pick-body">' +
-          '<p class="pick-sum">' + esc(p.summary) + '</p>' +
-          '<h4>매매 기준 · Track A (손절 -5%)</h4>' +
-          '<div class="tbl-wrap"><table class="min"><tbody>' +
-            '<tr><th>기준가 (11/27 종가)</th><td class="r num">' + won(p.close) + '</td></tr>' +
-            '<tr><th>목표가 (+10%)</th><td class="r num up">' + won(p.target) + '</td></tr>' +
-            '<tr><th>손절가 A (-5%)</th><td class="r num down">' + won(p.stop) + '</td></tr>' +
-            '<tr><th>참고 손절 (-7% / -10%)</th><td class="r num muted">' + nf(p.stop7) + ' / ' + nf(p.stop10) + '</td></tr>' +
-            '<tr><th>진입 금지 (시초가)</th><td class="r num">' + won(p.gapBanA) + ' 이상</td></tr>' +
-            '<tr><th>보유</th><td class="r">A ' + esc(p.holdA) + ' · B ' + esc(p.holdB) + '</td></tr>' +
-            '<tr><th>ATR(14)</th><td class="r num">' + (p.atr || 0).toFixed(1) + '%</td></tr>' +
-          '</tbody></table></div>' +
-          '<h4>분할 매수</h4>' +
-          '<ul>' + (p.split || []).map(function (s) { return '<li><b>' + esc(s.step) + ' ' + esc(s.weight) + '</b> — ' + esc(s.when) + '</li>'; }).join("") + '</ul>' +
-          '<h4>4축 점수 · 합계 ' + (p.score ? p.score.total : "—") + '/100</h4>' + scoreBars(p.score || {}) +
-          '<h4>선정 근거</h4><ul>' + (p.reasons || []).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' +
-          '<h4>리스크 (같은 비중으로)</h4><ul class="risk">' + (p.risks || []).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' +
-          '<h4>진입 금지 · 무효화 조건</h4><ul class="risk">' + (p.invalidation || []).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' +
-          '<h4>시총 · 거래대금 · OOS</h4>' +
-          '<div class="tbl-wrap"><table class="min"><tbody><tr>' +
-            '<td>시총 <b class="num">' + nf(p.mcap) + '억</b></td>' +
-            '<td>20일 거래대금 <b class="num">' + nf(p.value20, 1) + '억</b></td>' +
-            '<td>OOS 도달 <b class="num">' + (p.oos ? p.oos.hit : "—") + '%</b></td>' +
-            '<td>OOS 기대값 <b class="num">' + pct(p.oos && p.oos.ev) + '</b></td>' +
-          '</tr></tbody></table></div>' +
-        '</div>' +
-      '</div>';
-    }).join("");
+  function pickCardHtml(p, trackId) {
+    var isB = trackId === "B";
+    var stopLbl = isB ? "-7%" : "-5%";
+    var stopVal = isB ? p.stop7 : p.stop;
+    var refLbl = isB ? "참고 손절 (-5% / -10%)" : "참고 손절 (-7% / -10%)";
+    var refVal = isB ? (nf(p.stop) + " / " + nf(p.stop10)) : (nf(p.stop7) + " / " + nf(p.stop10));
+    var holdLbl = isB ? "B " + esc(p.holdB || "15거래일") : "A " + esc(p.holdA) + " · B " + esc(p.holdB);
+    return '<div class="pick" data-pick="' + p.rank + '">' +
+      '<button type="button" class="pick-head" aria-expanded="false">' +
+        '<span class="rno">' + p.rank + '</span>' +
+        '<span class="nm"><b>' + esc(p.name) + '</b><span class="tiny muted">' + esc(p.market) + '</span></span>' +
+        '<span class="px"><span class="p num">' + nf(p.close) + '</span> <span class="d num ' + signCls(p.change) + '">' + pct(p.change) + '</span></span>' +
+        '<span class="chev" aria-hidden="true">▾</span>' +
+      '</button>' +
+      '<div class="pick-body">' +
+        (p.summary ? '<p class="pick-sum">' + esc(p.summary) + '</p>' : '') +
+        '<h4>매매 기준 · Track ' + trackId + ' (손절 ' + stopLbl + ')</h4>' +
+        '<div class="tbl-wrap"><table class="min"><tbody>' +
+          '<tr><th>기준가</th><td class="r num">' + won(p.close) + '</td></tr>' +
+          '<tr><th>목표가 (+10%)</th><td class="r num up">' + won(p.target) + '</td></tr>' +
+          '<tr><th>손절가 ' + stopLbl + '</th><td class="r num down">' + won(stopVal) + '</td></tr>' +
+          '<tr><th>' + refLbl + '</th><td class="r num muted">' + refVal + '</td></tr>' +
+          '<tr><th>진입 금지 (시초가)</th><td class="r num">' + won(isB ? p.gapBanB : p.gapBanA) + ' 이상</td></tr>' +
+          '<tr><th>보유</th><td class="r">' + holdLbl + '</td></tr>' +
+          '<tr><th>ATR(14)</th><td class="r num">' + (p.atr || 0).toFixed(1) + '%</td></tr>' +
+        '</tbody></table></div>' +
+        ((p.split || []).length ? '<h4>분할 매수</h4><ul>' + p.split.map(function (x) {
+          return '<li><b>' + esc(x.step) + (x.weight ? " " + esc(x.weight) : "") + '</b> — ' + esc(x.when) + '</li>';
+        }).join("") + '</ul>' : '') +
+        (p.score ? '<h4>4축 점수 · 합계 ' + (p.score.total || "—") + '/100</h4>' + scoreBars(p.score) : '') +
+        ((p.reasons || []).length ? '<h4>선정 근거</h4><ul>' + p.reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' : '') +
+        ((p.risks || []).length ? '<h4>리스크 (같은 비중으로)</h4><ul class="risk">' + p.risks.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' : '') +
+        ((p.invalidation || []).length ? '<h4>진입 금지 · 무효화 조건</h4><ul class="risk">' + p.invalidation.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("") + '</ul>' : '') +
+        '<h4>시총 · 거래대금 · OOS</h4>' +
+        '<div class="tbl-wrap"><table class="min"><tbody><tr>' +
+          '<td>시총 <b class="num">' + nf(p.mcap) + '억</b></td>' +
+          '<td>20일 거래대금 <b class="num">' + nf(p.value20, 1) + '억</b></td>' +
+          '<td>OOS 도달 <b class="num">' + (p.oos ? p.oos.hit : "—") + '%</b></td>' +
+          '<td>OOS 기대값 <b class="num">' + pct(p.oos && p.oos.ev) + '</b></td>' +
+        '</tr></tbody></table></div>' +
+      '</div>' +
+    '</div>';
+  }
 
-    $("#picksBox").innerHTML =
-      '<div class="card">' +
-        '<div class="card-head"><h2>' + esc(A.label) + ' · TOP 5</h2><span class="aside">' + esc(A.asOf || "") + ' 종가 기준</span></div>' +
-        '<div class="tbl-wrap"><table class="min"><thead><tr>' +
-          '<th class="c">순위</th><th>종목</th><th class="r">종가</th><th class="r">목표 +10%</th><th class="r">손절 -5%</th><th class="r hide-xs">ATR</th>' +
-        '</tr></thead><tbody>' + summary + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">종목을 눌러 상세(손절·분할매수·근거·공시 체크)를 펼칩니다. 가격은 원 단위.</p>' +
-        '<div class="sec-title">종목 상세</div>' +
-        list +
-        '<div class="note" style="margin-top:10px">' + esc(A.ruleText || "") + '</div>' +
-      '</div>';
-
-    $$(".pick", $("#picksBox")).forEach(function (card) {
+  function bindPicks(root) {
+    $$(".pick", root).forEach(function (card) {
       var btn = $(".pick-head", card);
       btn.addEventListener("click", function () {
         var open = card.classList.toggle("open");
@@ -396,8 +390,43 @@
     });
   }
 
+  function renderPicks() {
+    var A = (D.tracks || {}).A || {};
+    var picks = A.picks || [];
+    $("#picksBox").innerHTML =
+      '<div class="card">' +
+        '<div class="card-head"><h2>' + esc(A.label) + ' · TOP 5</h2><span class="aside">' + esc(A.asOf || "") + ' 종가 기준</span></div>' +
+        '<div class="tbl-wrap"><table class="min"><thead><tr>' +
+          '<th class="c">순위</th><th>종목</th><th class="r">종가</th><th class="r">목표 +10%</th><th class="r">손절 -5%</th><th class="r hide-xs">ATR</th>' +
+        '</tr></thead><tbody>' + pickSummaryTable(A, "-5%", "stop") + '</tbody></table></div>' +
+        '<p class="tiny muted" style="margin:8px 0 0">종목을 눌러 상세(손절·분할매수·근거·공시 체크)를 펼칩니다. 가격은 원 단위.</p>' +
+        '<div class="sec-title">종목 상세</div>' +
+        picks.map(function (p) { return pickCardHtml(p, "A"); }).join("") +
+        '<div class="note" style="margin-top:10px">' + esc(A.ruleText || "") + '</div>' +
+      '</div>';
+    bindPicks($("#picksBox"));
+  }
+
   function renderTrackB() {
     var B = (D.tracks || {}).B || {};
+    var picks = B.picks || [];
+
+    if (picks.length) {
+      $("#trackBBox").innerHTML =
+        '<div class="card">' +
+          '<div class="card-head"><h2>' + esc(B.label) + ' · TOP 5</h2><span class="aside">' + esc(B.asOf || "") + ' 종가 기준</span></div>' +
+          '<div class="tbl-wrap"><table class="min"><thead><tr>' +
+            '<th class="c">순위</th><th>종목</th><th class="r">종가</th><th class="r">목표 +10%</th><th class="r">손절 -7%</th><th class="r hide-xs">ATR</th>' +
+          '</tr></thead><tbody>' + pickSummaryTable(B, "-7%", "stop7") + '</tbody></table></div>' +
+          (B.eta ? '<p class="tiny muted" style="margin:8px 0 0">' + esc(B.eta) + '</p>' : '') +
+          '<div class="sec-title">종목 상세</div>' +
+          picks.map(function (p) { return pickCardHtml(p, "B"); }).join("") +
+          '<div class="note" style="margin-top:10px">' + esc(B.ruleText || "") + '</div>' +
+        '</div>';
+      bindPicks($("#trackBBox"));
+      return;
+    }
+
     var rules = [
       ["선정 신호", "매집봉 + CMF>0 · RSI<30 · 스퀴즈 발산 (OOS 생존 3종)"],
       ["배제 지표", "120일 신고가·VCP 돌파·BOS 등 추격형 — OOS에서 기준선 이하"],
@@ -423,8 +452,12 @@
    * ------------------------------------------------------------------ */
   function verdictPill(v) {
     if (!v) return '<span class="muted">—</span>';
-    var cls = /금지/.test(v) ? "up" : /축소|부분|1\/3/.test(v) ? "warn" : /가능|진입/.test(v) ? "ok" : "";
-    return '<span class="pill ' + cls + '">' + esc(v) + '</span>';
+    var cls = /금지|손절/.test(v) ? "up" : /축소|부분|1\/3/.test(v) ? "warn" : /가능|진입|목표|보유/.test(v) ? "ok" : "";
+    var short = v
+      .replace(/진입 금지/g, "금지").replace(/진입 가능/g, "가능")
+      .replace(/축소\(1\/3\)/g, "축소").replace(/만기 청산/g, "만기")
+      .replace(/목표 도달\(\+10%\)/g, "목표+10%");
+    return '<span class="pill sm ' + cls + '" title="' + esc(v) + '">' + esc(short) + '</span>';
   }
 
   function renderMorning() {
@@ -439,7 +472,7 @@
       gapRows = checks.map(function (c) {
         return '<tr>' +
           '<td><b>' + esc(c.name) + '</b><div class="tiny muted">' + esc(c.code || "") + '</div></td>' +
-          '<td class="r num">' + nf(c.preOpen) + '<div class="tiny muted">종가 ' + nf(c.prevClose) + '</div></td>' +
+          '<td class="r num">' + nf(c.preOpen) + '<div class="tiny muted nw">전일 ' + nf(c.prevClose) + '</div></td>' +
           '<td class="r num ' + signCls(c.gapPct) + '">' + pct(c.gapPct) + '</td>' +
           '<td class="c">' + verdictPill(c.verdictA) + '</td>' +
           '<td class="c">' + verdictPill(c.verdictB) + '</td>' +
@@ -462,12 +495,13 @@
     if (posts.length) {
       var rows = posts.map(function (p) {
         return '<tr>' +
-          '<td><b>' + esc(p.name) + '</b>' + (p.reason ? '<div class="tiny muted">' + esc(p.reason) + '</div>' : '') + '</td>' +
+          '<td><b>' + esc(p.name) + '</b><div class="tiny muted">' + esc(p.code || "") + '</div></td>' +
           '<td class="r num">' + nf(p.base) + '</td>' +
           '<td class="r num">' + nf(p.close) + '</td>' +
           '<td class="r num ' + signCls(p.ret) + '">' + pct(p.ret) + '</td>' +
           '<td class="c">' + verdictPill(p.verdict) + '</td>' +
-        '</tr>';
+        '</tr>' +
+        (p.reason ? '<tr class="sub"><td colspan="5" class="tiny muted">' + esc(p.reason) + '</td></tr>' : '');
       }).join("");
       postHtml = '<div class="tbl-wrap"><table class="min"><thead><tr>' +
           '<th>종목</th><th class="r">기준가</th><th class="r">종가</th><th class="r">수익률</th><th class="c">판정</th>' +

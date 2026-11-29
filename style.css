@@ -215,6 +215,8 @@ section[role="tabpanel"].on { display: block; animation: fade .22s ease; }
 .pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 42%, transparent); background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .pill.acc { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 45%, transparent); background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.pill.sm { padding: 1px 5px; font-size: 9.5px; }
+tbody tr.sub td { padding-top: 0; border-bottom: 1px solid var(--line); color: var(--dim); line-height: 1.45; }
 .pill.gold { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); background: color-mix(in srgb, var(--gold) 12%, transparent); }
 
 .note {
