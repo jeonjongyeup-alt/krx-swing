@@ -15,26 +15,20 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-11-27",
     "baseDateLabel": "11/27(금) 종가 기준",
-    "updatedAt": "2026-11-29T18:57:00+09:00",
-    "updatedLabel": "2026-11-29 18:57 갱신",
+    "updatedAt": "2026-11-30T08:53:14+09:00",
+    "updatedLabel": "2026-11-30 08:53 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
         "id": "morning",
         "label": "아침 시초가 갭 점검",
-        "when": "11/30(월) 08:52",
+        "when": "12/1(화) 08:52",
         "status": "pending"
       },
       {
         "id": "evening",
         "label": "저녁 퀀트 재분석",
         "when": "11/30(월) 17:55",
-        "status": "pending"
-      },
-      {
-        "id": "weekly",
-        "label": "주간 A/B 성적 총평가",
-        "when": "12/04(금) 19:00",
         "status": "pending"
       }
     ]
@@ -740,13 +734,59 @@ window.KRX_DATA = {
     }
   },
   "morning": {
-    "status": "pending",
-    "statusLabel": "11/30(월) 08:52 첫 실행 전",
-    "lastRun": null,
+    "status": "done",
+    "statusLabel": "11/30(월) 08:52 점검 완료",
+    "lastRun": "2026-11-30 08:54",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "아직 실행 기록이 없습니다. 11/30(월) 08:52에 두 트랙의 시초가 갭과 진입 가능 여부를 비교해 이 화면에 자동 반영됩니다.",
+    "note": "미 증시 반등(나스닥 +2.31%·반도체 +4.69%)·원/달러 1,333원·증안펀드 10.7조 회의로 갭상승 출발 가능성. 공개 API상 동시호가 예상체결가는 미제공이라 09:30 장중 점검에서 실제 시가 확정(신규 악재 공시 0건).",
     "gapRule": ["Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할", "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"],
-    "checks": [],
+    "checks": [
+      {
+        "name": "셀트리온",
+        "code": "068270",
+        "prevClose": 221000,
+        "preOpen": 221000,
+        "gapPct": 0.0,
+        "verdictA": "09:00 시가 +5% 미만 시 진입",
+        "verdictB": "09:00 시가 +2% 미만 시 진입"
+      },
+      {
+        "name": "RFHIC",
+        "code": "218410",
+        "prevClose": 66200,
+        "preOpen": 66200,
+        "gapPct": 0.0,
+        "verdictA": "09:00 시가 +5% 미만 시 진입",
+        "verdictB": "09:00 시가 +2% 미만 시 진입"
+      },
+      {
+        "name": "한미사이언스",
+        "code": "008930",
+        "prevClose": 58200,
+        "preOpen": 58200,
+        "gapPct": 0.0,
+        "verdictA": "09:00 시가 +5% 미만 시 진입",
+        "verdictB": "09:00 시가 +2% 미만 시 진입"
+      },
+      {
+        "name": "이수스페셜티케미컬",
+        "code": "457190",
+        "prevClose": 86200,
+        "preOpen": 86200,
+        "gapPct": 0.0,
+        "verdictA": "09:00 시가 +5% 미만 시 진입",
+        "verdictB": "09:00 시가 +2% 미만 시 진입"
+      },
+      {
+        "name": "SFA",
+        "code": "056190",
+        "prevClose": 27100,
+        "preOpen": 27100,
+        "gapPct": 0.0,
+        "verdictA": "09:00 시가 +5% 미만 시 진입",
+        "verdictB": "09:00 시가 +2% 미만 시 진입"
+      }
+    ],
     "postReview": []
   },
   "backtest": {
