@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=29374a76">
 </head>
 <body>
 
@@ -61,6 +61,7 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button type="button" class="icon-btn gloss-btn" id="glossBtn" aria-label="주식 용어 코멘터리 열기" title="용어 코멘터리">📖 <span>용어</span></button>
         <button type="button" class="icon-btn" id="themeBtn" aria-label="밝은 화면/어두운 화면 전환" title="테마 전환">☀️</button>
         <button type="button" class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">🔒</button>
       </div>
@@ -86,6 +87,7 @@
 
   <main>
     <section role="tabpanel" id="tab-today" aria-labelledby="tabbtn-today" class="on">
+      <div id="intradayBox"></div>
       <div id="marketBox"></div>
       <div id="compareBox"></div>
       <div id="picksBox"></div>
@@ -112,7 +114,31 @@
   <p style="padding:24px;font-family:sans-serif">이 대시보드는 JavaScript가 필요합니다. 브라우저에서 JavaScript를 켜 주세요.</p>
 </noscript>
 
-<script src="data.js?v=20261129"></script>
-<script src="app.js?v=0813"></script>
+<!-- ============================ 용어 코멘터리 모달 ============================ -->
+<div id="glossModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="glossTitle" hidden>
+  <div class="modal-back" data-close="1" aria-hidden="true"></div>
+  <div class="modal-panel" role="document">
+    <div class="modal-head">
+      <div>
+        <h2 id="glossTitle">📖 주식·퀀트 용어 코멘터리</h2>
+        <p class="tiny muted" style="margin:2px 0 0">이 앱에 나오는 숫자·용어를 <b>한 줄 뜻</b>과 <b>이 앱에서의 기준</b>으로 풀었습니다.</p>
+      </div>
+      <button type="button" class="icon-btn" id="glossClose" aria-label="용어 코멘터리 닫기">✕</button>
+    </div>
+    <div class="modal-tools">
+      <button type="button" class="switch" id="glossToggle" role="switch" aria-checked="true" aria-label="인라인 용어 힌트 켜기/끄기">
+        <span class="sw-track" aria-hidden="true"><i></i></span>
+        <span class="sw-label">인라인 용어 힌트</span>
+      </button>
+      <input type="search" id="glossSearch" class="search" placeholder="용어 검색 (ATR, 손절, PF…)" aria-label="용어 검색" autocomplete="off">
+    </div>
+    <div class="modal-body" id="glossBody"></div>
+    <div class="modal-foot tiny muted">힌트를 켜면 본문의 지표 옆에 짧은 칩이 붙고, 누르면 바로 설명이 뜹니다. 끄면 숫자만 보입니다.</div>
+  </div>
+</div>
+<div id="hintPop" class="hint-pop" role="tooltip" hidden></div>
+
+<script src="data.js?v=141a19ee"></script>
+<script src="app.js?v=54e12c56"></script>
 </body>
 </html>
