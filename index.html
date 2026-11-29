@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=29374a76">
+<link rel="stylesheet" href="style.css?v=90a2de74">
 </head>
 <body>
 
@@ -61,6 +61,7 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button type="button" class="icon-btn sum-btn" id="oneLinerToggle" aria-pressed="true" aria-label="한 줄 요약 배너 켜기/끄기" title="오늘 한 줄 요약 켜기/끄기">💡 <span>요약</span></button>
         <button type="button" class="icon-btn gloss-btn" id="glossBtn" aria-label="주식 용어 코멘터리 열기" title="용어 코멘터리">📖 <span>용어</span></button>
         <button type="button" class="icon-btn" id="themeBtn" aria-label="밝은 화면/어두운 화면 전환" title="테마 전환">☀️</button>
         <button type="button" class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">🔒</button>
@@ -79,6 +80,12 @@
       <button type="button" class="tab" role="tab" id="tabbtn-backtest" aria-controls="tab-backtest" aria-selected="false" data-tab="backtest">
         <i aria-hidden="true">📊</i><span>2년 백테스트</span>
       </button>
+      <button type="button" class="tab" role="tab" id="tabbtn-holdings" aria-controls="tab-holdings" aria-selected="false" data-tab="holdings">
+        <i aria-hidden="true">💼</i><span>내 보유</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tabbtn-history" aria-controls="tab-history" aria-selected="false" data-tab="history">
+        <i aria-hidden="true">📅</i><span>성적표</span>
+      </button>
       <button type="button" class="tab" role="tab" id="tabbtn-rules" aria-controls="tab-rules" aria-selected="false" data-tab="rules">
         <i aria-hidden="true">⚙️</i><span>원칙·일정</span>
       </button>
@@ -87,6 +94,7 @@
 
   <main>
     <section role="tabpanel" id="tab-today" aria-labelledby="tabbtn-today" class="on">
+      <div id="oneLinerBox"></div>
       <div id="intradayBox"></div>
       <div id="marketBox"></div>
       <div id="compareBox"></div>
@@ -100,6 +108,14 @@
 
     <section role="tabpanel" id="tab-backtest" aria-labelledby="tabbtn-backtest">
       <div id="btBox"></div>
+    </section>
+
+    <section role="tabpanel" id="tab-holdings" aria-labelledby="tabbtn-holdings">
+      <div id="holdingsBox"></div>
+    </section>
+
+    <section role="tabpanel" id="tab-history" aria-labelledby="tabbtn-history">
+      <div id="historyBox"></div>
     </section>
 
     <section role="tabpanel" id="tab-rules" aria-labelledby="tabbtn-rules">
@@ -138,7 +154,7 @@
 </div>
 <div id="hintPop" class="hint-pop" role="tooltip" hidden></div>
 
-<script src="data.js?v=141a19ee"></script>
-<script src="app.js?v=911462ba"></script>
+<script src="data.js?v=2f01d15c"></script>
+<script src="app.js?v=715070f6"></script>
 </body>
 </html>

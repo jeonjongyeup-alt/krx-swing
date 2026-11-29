@@ -10,6 +10,7 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 #            → index.html 의 ?v= 캐시 버스팅 갱신 → git commit → git push origin main
 ```
 
+- 기준일(`meta.baseDate`)이 바뀌면 직전 추천이 `history`(성적표)에 **자동 누적**되고, `quotes`(종목별 최신가)도 매번 다시 만들어집니다. 둘 다 payload 에 넣지 않아도 됩니다(아래 7절).
 `payload*.json` 은 `.gitignore` 에 있어 저장소에는 올라가지 않습니다. 확인만 하고 싶으면 `--no-push` 를 붙이십시오.
 
 - 병합은 **깊은 병합**(객체), **배열은 통째 교체**입니다. 즉 `picks` 를 5개로 새로 주면 기존 5개를 대체합니다.
@@ -210,6 +211,76 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 `backtest.rows`(5행), `backtest.improvements`, `backtest.monthly` 를 통째로 교체하면
 표·막대차트·월별 곡선이 함께 갱신됩니다. 차트는 `monthly` 25개 항목을 그대로 그리므로
 월 개수가 달라져도 동작합니다.
+
+## 7) 성적표(history) · 최신 시세(quotes) · 한 줄 요약(oneLiner) — v3
+
+### history — 과거 추천 스냅샷 (자동 누적)
+`update_data.py` 가 아래 시점에 자동으로 채웁니다. **직접 쓰지 않아도 됩니다.**
+
+- `meta.baseDate` 가 바뀌는 payload(저녁 재분석)를 반영하면, **병합 전** 화면에 있던 그 기준일의 Track A/B TOP 5 가
+  `history` 에 `status: "진행중"` 으로 남습니다.
+- 같은 날짜가 이미 있으면 **그대로 둡니다**(나중에 채운 판정·리뷰를 덮어쓰지 않음, 중복 병합 없음).
+- 현재 `meta.baseDate` 스냅샷이 없으면(첫 실행·수동 복구) 현재 picks 로 하나 넣습니다.
+- 저장 전에 날짜 오름차순으로 정렬합니다.
+
+```json
+"history": [
+  {
+    "date": "2026-11-27",
+    "label": "11/27(금) 종가 기준",
+    "status": "진행중",
+    "asOf": "2026-11-27",
+    "tracks": {
+      "A": {"label": "Track A", "rule": {"target": 10, "stop": 5, "hold": 10},
+            "picks": [{"rank": 1, "name": "셀트리온", "code": "068270", "market": "KOSPI",
+                       "sector": "바이오시밀러·신약", "close": 221000, "change": 2.55,
+                       "target": 243100, "stop": 209950, "stop7": 205530, "stop10": 198900,
+                       "holdA": "10거래일", "holdB": "15~20거래일", "atr": 3.7}]},
+      "B": {"label": "Track B", "rule": {}, "picks": []}
+    },
+    "review": {"A": {"n": 5, "hit": 1, "stop": 1, "avgRet": 1.24, "note": "판정 메모"},
+               "B": {"n": 5, "hit": 2, "stop": 0, "avgRet": 2.10, "note": ""}}
+  }
+]
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `date` / `label` | 추천 기준일(그날 종가 기준 TOP 5) / 화면 표시용 라벨 |
+| `status` | `진행중` / `완료` — 화면 배지 |
+| `tracks.A.B.picks` | 스냅샷. 근거·리스크·차트는 저장하지 않습니다(`rank, name, code, market, sector, close, change, target, stop, stop7, stop10, holdA, holdB, atr`만) |
+| `review` | (선택) 확정 판정. 있으면 잠정 판정 대신 이 값(적중 `hit`, `stop`, 평균 `avgRet`, 건수 `n`)을 씁니다 |
+
+화면 ‘📅 성적표’ 탭은 `history` 의 각 추천을 **현재가(`quotes`)** 와 비교해 목표 도달·손절·진행중을 잠정 판정하고,
+Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁 재분석이 확정 판정을 남길 때는
+해당 날짜 항목의 `review` 를 채워 `history` 배열 전체를 payload 에 넣으십시오(배열은 통째 교체, 기존 날짜 항목은 보존).
+
+### quotes — 종목코드별 최신가
+`update_data.py` 가 매 갱신마다 `tracks.*.picks[].close`(기준일 종가)와 `intraday.rows[].price`(장중)에서 다시 만듭니다.
+💼 내 보유와 📅 성적표의 현재가가 이 맵을 가장 먼저 봅니다(없으면 intraday → morning → picks 순).
+
+```json
+"quotes": {"068270": {"price": 221000, "date": "2026-11-27", "label": "11/27(금) 장 마감 시세", "source": "intraday"}}
+```
+
+`source` 는 `picks` 또는 `intraday`. 더 새로운 날짜가 아니면 덮어쓰지 않습니다.
+장 마감 뒤에도 마지막 체결가를 유지하므로 보유 종목 수익률은 ‘최신 확인 가격’ 기준으로 계산됩니다.
+
+### oneLiner — 초보자용 한 줄 요약
+`market.oneLiner` 한 문장. 없으면 앱이 시장 국면·지수에서 자동 생성합니다. 아침/저녁 payload 에 함께 넣으면 좋습니다.
+
+```json
+{"market": {"oneLiner": "반등 1일차 — 추세 추종은 아직 이릅니다. 시초가 +5% 넘는 종목은 사지 말고, 들어가더라도 1/3만."}}
+```
+
+### 화면별 저장 위치 (서버 전송 없음)
+
+| 화면 | 읽는 데이터 | 쓰기(localStorage) |
+|---|---|---|
+| 오늘 한 줄 배너 | `market.oneLiner` | 상단 💡 요약 토글 → `krx-oneliner-v1` (`0`=끔, 기본 ON) |
+| 💼 내 보유 | `quotes` → `intraday` → `morning` → `picks` | `krx-holdings-v1` (이 기기만) |
+| 💰 투입금 계산기 | picks 의 `close`·`target`·`stop`/`stop7` | `krx-budget-v1` (만원 단위, 기본 200) |
+| 📅 성적표 | `history` + `quotes` | 선택 기준일 `krx-history-date-v1` |
 
 ## 되돌리기
 

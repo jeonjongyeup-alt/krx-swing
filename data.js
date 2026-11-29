@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-11-27",
     "baseDateLabel": "11/27(금) 종가 기준",
-    "updatedAt": "2026-11-29T14:24:04+09:00",
-    "updatedLabel": "2026-11-29 14:24 갱신",
+    "updatedAt": "2026-11-29T18:57:00+09:00",
+    "updatedLabel": "2026-11-29 18:57 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -101,7 +101,8 @@ window.KRX_DATA = {
         "what": "브로드컴·마이크론·오라클 실적",
         "kind": "반도체 방향"
       }
-    ]
+    ],
+    "oneLiner": "반등 1일차 — 추세 추종은 아직 이릅니다. 시초가 +5% 넘는 종목은 사지 말고, 들어가더라도 1/3만. 손절은 -5%에서 기계적으로."
   },
   "tracks": {
     "A": {
@@ -1166,5 +1167,156 @@ window.KRX_DATA = {
         "state": "장 마감"
       }
     ]
+  },
+  "history": [
+    {
+      "date": "2026-11-27",
+      "label": "11/27(금) 종가 기준",
+      "status": "진행중",
+      "asOf": "2026-11-27",
+      "tracks": {
+        "A": {
+          "label": "Track A",
+          "rule": {
+            "target": 10,
+            "stop": 5,
+            "hold": 10,
+            "gapBan": 5,
+            "gapPartial": 2,
+            "atrFilter": null,
+            "valueFilter": null,
+            "signal": "4대 축(수급·추세·모멘텀·구조) 합산 점수 상위"
+          },
+          "picks": [
+            {
+              "rank": 1,
+              "name": "셀트리온",
+              "code": "068270",
+              "market": "KOSPI",
+              "sector": "바이오시밀러·신약",
+              "close": 221000,
+              "change": 2.55,
+              "target": 243100,
+              "stop": 209950,
+              "stop7": 205530,
+              "stop10": 198900,
+              "holdA": "10거래일",
+              "holdB": "15~20거래일",
+              "atr": 3.7
+            },
+            {
+              "rank": 2,
+              "name": "RFHIC",
+              "code": "218410",
+              "market": "KOSDAQ",
+              "sector": "GaN 소자·전력증폭기(방산·AI 광통신)",
+              "close": 66400,
+              "change": 10.67,
+              "target": 73040,
+              "stop": 63080,
+              "stop7": 61752,
+              "stop10": 59760,
+              "holdA": "10거래일",
+              "holdB": "15거래일",
+              "atr": 8.5
+            },
+            {
+              "rank": 3,
+              "name": "한미사이언스",
+              "code": "008930",
+              "market": "KOSPI",
+              "sector": "제약 지주(기술이전·자사주 소각)",
+              "close": 58300,
+              "change": 5.62,
+              "target": 64130,
+              "stop": 55385,
+              "stop7": 54219,
+              "stop10": 52470,
+              "holdA": "10거래일",
+              "holdB": "15거래일",
+              "atr": 6.3
+            },
+            {
+              "rank": 4,
+              "name": "이수스페셜티케미컬",
+              "code": "457190",
+              "market": "KOSPI",
+              "sector": "반도체·이차전지 소재",
+              "close": 86600,
+              "change": 8.66,
+              "target": 95260,
+              "stop": 82270,
+              "stop7": 80538,
+              "stop10": 77940,
+              "holdA": "10거래일",
+              "holdB": "15거래일",
+              "atr": 8.0
+            },
+            {
+              "rank": 5,
+              "name": "SFA",
+              "code": "056190",
+              "market": "KOSDAQ",
+              "sector": "AI 로보틱스·반도체 물류장비",
+              "close": 27200,
+              "change": 13.33,
+              "target": 29920,
+              "stop": 25840,
+              "stop7": 25296,
+              "stop10": 24480,
+              "holdA": "10거래일",
+              "holdB": "15거래일",
+              "atr": 6.0
+            }
+          ]
+        },
+        "B": {
+          "label": "Track B",
+          "rule": {
+            "target": 10,
+            "stop": 7,
+            "hold": 15,
+            "gapBan": 2,
+            "gapPartial": null,
+            "atrFilter": 5,
+            "valueFilter": "100~500억 우선",
+            "signal": "매집봉+CMF>0 · RSI<30 · 스퀴즈 발산 (돌파·추격 지표 배제)"
+          },
+          "picks": []
+        }
+      }
+    }
+  ],
+  "quotes": {
+    "068270": {
+      "price": 221000,
+      "date": "2026-11-27",
+      "label": "11/27(금) 장 마감 시세",
+      "source": "intraday"
+    },
+    "218410": {
+      "price": 66400,
+      "date": "2026-11-27",
+      "label": "11/27(금) 장 마감 시세",
+      "source": "intraday"
+    },
+    "008930": {
+      "price": 58300,
+      "date": "2026-11-27",
+      "label": "11/27(금) 장 마감 시세",
+      "source": "intraday"
+    },
+    "457190": {
+      "price": 86600,
+      "date": "2026-11-27",
+      "label": "11/27(금) 장 마감 시세",
+      "source": "intraday"
+    },
+    "056190": {
+      "price": 27200,
+      "date": "2026-11-27",
+      "label": "11/27(금) 장 마감 시세",
+      "source": "intraday"
+    }
   }
 };

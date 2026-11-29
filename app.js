@@ -17,6 +17,10 @@
   var THEME_KEY = "krx-theme-v1";
   var TAB_KEY = "krx-tab-v1";
   var GLOSS_KEY = "krx-gloss-v1";
+  var HOLD_KEY = "krx-holdings-v1";
+  var BUDGET_KEY = "krx-budget-v1";
+  var ONELINER_KEY = "krx-oneliner-v1";
+  var HIST_KEY = "krx-history-date-v1";
 
   var D = window.KRX_DATA || {};
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -93,6 +97,56 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   function el(html) { var d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstChild; }
+
+  /* 로컬 저장(localStorage) — 내 보유·투입금·요약 토글은 이 기기에만 저장된다 */
+  function lsJSON(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      if (raw === null || raw === undefined) return fallback;
+      var v = JSON.parse(raw);
+      return v === null || v === undefined ? fallback : v;
+    } catch (e) { return fallback; }
+  }
+  function lsSet(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 저장 불가(사생활 모드) */ }
+  }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function parseISO(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+    if (!m) return null;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  /* 매수일부터 기준일까지 평일(거래일 근사) 수 — 매수일을 1일차로 본다 */
+  function weekdaySpan(fromISO, toISO) {
+    var a = parseISO(fromISO), b = parseISO(toISO);
+    if (!a || !b || b < a) return 0;
+    var n = 0, d = new Date(a.getTime());
+    while (d <= b && n < 400) {
+      var w = d.getDay();
+      if (w !== 0 && w !== 6) n++;
+      d.setDate(d.getDate() + 1);
+    }
+    return n;
+  }
+  function clampNum(v, lo, hi) {
+    var n = Number(v);
+    if (isNaN(n)) return lo;
+    return Math.max(lo, Math.min(hi, n));
+  }
+  function manwon(n) {
+    var a = Math.abs(Number(n) || 0);
+    if (a >= 100000) return nf(Math.round(a / 10000)) + "만원";
+    if (a >= 10000) return (a / 10000).toFixed(1).replace(/\.0$/, "") + "만원";
+    return nf(Math.round(a)) + "원";
+  }
+  function mmdd(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
+    return m ? Number(m[2]) + "/" + Number(m[3]) : String(s || "");
+  }
 
   /* ------------------------------------------------------------------ *
    * 3b. 주식·퀀트 용어 코멘터리 (용어집 · 인라인 힌트)
@@ -601,6 +655,7 @@
           '<h4>최근 60거래일 일봉 · 20일선</h4>' +
           '<div class="chart-links">' +
             '<button type="button" class="mini copy-btn" data-copy="' + code + '" aria-label="종목코드 ' + code + ' 복사">📋 ' + code + ' 복사</button>' +
+            '<button type="button" class="mini add-hold" data-name="' + esc(p.name) + '" data-code="' + code + '" data-track="' + trackId + '" data-price="' + (p.close || 0) + '" data-target="' + (p.target || 0) + '" data-stop="' + stopVal + '">💼 내 보유에 추가</button>' +
             '<a class="mini naver" href="' + naver + '" target="_blank" rel="noopener noreferrer">네이버 증권 실시간 보기 ↗</a>' +
             '<a class="mini mable-btn" href="' + mableHref() + '" data-code="' + code + '" title="' + esc(mableTitle()) + '" target="_blank" rel="noopener noreferrer">📱 M-able 열기</a>' +
           '</div>' +
@@ -625,6 +680,7 @@
           '<tr><th>보유 ' + hint("hold") + '</th><td class="r">' + holdLbl + '</td></tr>' +
           '<tr><th>ATR(14) ' + hint("atr14") + '</th><td class="r num">' + (p.atr || 0).toFixed(1) + '%</td></tr>' +
         '</tbody></table></div>' +
+        calcHtml(p, trackId) +
         ((p.split || []).length ? '<h4>분할 매수 ' + hint("split") + '</h4><ul>' + p.split.map(function (x) {
           return '<li><b>' + esc(x.step) + (x.weight ? " " + esc(x.weight) : "") + '</b> — ' + esc(x.when) + '</li>';
         }).join("") + '</ul>' : '') +
@@ -730,6 +786,12 @@
           toast("종목코드 " + code + " 복사됨 · M-able 검색창에 붙여넣기");
         });
       });
+      $$(".add-hold", card).forEach(function (ab) {
+        ab.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          addHoldingFromPick(ab);
+        });
+      });
     });
   }
 
@@ -786,6 +848,8 @@
         '<div class="note" style="margin-top:10px">' + esc(A.ruleText || "") + '</div>' +
       '</div>';
     bindPicks($("#picksBox"));
+    bindCalc($("#picksBox"));
+    syncHoldButtons();
   }
 
   function renderTrackB() {
@@ -805,6 +869,8 @@
           '<div class="note" style="margin-top:10px">' + esc(B.ruleText || "") + '</div>' +
         '</div>';
       bindPicks($("#trackBBox"));
+      bindCalc($("#trackBBox"));
+      syncHoldButtons();
       return;
     }
 
@@ -1114,6 +1180,711 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * 9c. 오늘 한 줄 요약 (초보자용 배너 · 상단 💡 요약 토글)
+   *   data.market.oneLiner 가 있으면 그 문장, 없으면 국면·지수에서 자동 생성
+   * ------------------------------------------------------------------ */
+  function oneLinerOn() {
+    try { return localStorage.getItem(ONELINER_KEY) !== "0"; } catch (e) { return true; }
+  }
+  function setOneLiner(on) {
+    try { localStorage.setItem(ONELINER_KEY, on ? "1" : "0"); } catch (e) {}
+    renderOneLiner();
+  }
+  function oneLinerText() {
+    var mk = D.market || {};
+    var raw = String(mk.oneLiner || "").trim();
+    if (raw) return raw;
+    var idx = (mk.indices || [])[0] || {};
+    var n = (((D.tracks || {}).A || {}).picks || []).length;
+    var bits = [];
+    if (mk.regime) bits.push(mk.regime);
+    if (idx.name) bits.push(idx.name + " " + pct(idx.change) + " · 200EMA " + pct(idx.vs200, 1));
+    var far = (mk.indices || []).some(function (x) { return Number(x.vs200) <= -10; });
+    bits.push(far
+      ? "추세 추종 매수는 쉬고 단기 반등만 — 시초가 +5% 넘으면 사지 않고, 손절은 -5%에서 기계적으로"
+      : "추세는 살아 있음 — 시초가 +5% 넘는 추격만 피하고, 계획한 분할·손절을 지키기");
+    if (n) bits.push("오늘 후보 " + n + "종목");
+    return bits.join(" — ");
+  }
+  function renderOneLiner() {
+    var box = $("#oneLinerBox");
+    var btn = $("#oneLinerToggle");
+    var on = oneLinerOn();
+    if (btn) {
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("title", on ? "오늘 한 줄 요약 끄기" : "오늘 한 줄 요약 켜기");
+    }
+    if (!box) return;
+    box.hidden = !on;
+    if (!on) { box.innerHTML = ""; return; }
+    var dateTxt = (D.meta || {}).baseDateLabel || (D.market || {}).date || "";
+    box.innerHTML =
+      '<div class="oneliner" role="note" aria-label="오늘 한 줄 요약">' +
+        '<span class="ol-ico" aria-hidden="true">💡</span>' +
+        '<div class="ol-txt"><b>오늘 한 줄</b>' +
+          '<span id="oneLinerText">' + esc(oneLinerText()) +
+            (dateTxt ? '<em class="ol-date">' + esc(dateTxt) + '</em>' : '') + '</span>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 9d. 최신 시세 매칭 · 내 보유·관심 (localStorage · 이 기기에만)
+   *   quotes(종목코드→최신가) → intraday → morning → picks 순서로 찾는다
+   * ------------------------------------------------------------------ */
+  function baseISO() { return (D.meta || {}).baseDate || todayISO(); }
+
+  function quoteFor(code) {
+    code = String(code || "");
+    if (!code) return null;
+    var q = (D.quotes || {})[code];
+    if (q && Number(q.price) > 0) {
+      return { price: Number(q.price), date: q.date || baseISO(),
+               label: q.label || q.date || "", source: q.source || "quotes" };
+    }
+    var it = D.intraday || {};
+    var rows = it.rows || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].code) === code && Number(rows[i].price) > 0) {
+        return { price: Number(rows[i].price), date: it.date || baseISO(),
+                 label: it.label || it.asOf || "장중", source: "intraday" };
+      }
+    }
+    var checks = (D.morning || {}).checks || [];
+    for (var j = 0; j < checks.length; j++) {
+      if (String(checks[j].code) === code && Number(checks[j].preOpen) > 0) {
+        return { price: Number(checks[j].preOpen), date: baseISO(),
+                 label: "시초가 예상체결", source: "morning" };
+      }
+    }
+    var tks = ["A", "B"];
+    for (var t = 0; t < tks.length; t++) {
+      var tr = (D.tracks || {})[tks[t]] || {};
+      var picks = tr.picks || [];
+      for (var k = 0; k < picks.length; k++) {
+        if (String(picks[k].code) === code && Number(picks[k].close) > 0) {
+          return { price: Number(picks[k].close), date: tr.asOf || baseISO(),
+                   label: (D.meta || {}).baseDateLabel || "추천일 종가", source: "picks" };
+        }
+      }
+    }
+    return null;
+  }
+
+  function loadHoldings() {
+    var arr = lsJSON(HOLD_KEY, []);
+    if (!Array.isArray(arr)) return [];
+    return arr.filter(function (h) { return h && h.name && h.code; }).map(function (h, i) {
+      return {
+        id: String(h.id || ("h" + i + Math.random().toString(36).slice(2, 7))),
+        name: String(h.name),
+        code: String(h.code).replace(/\D/g, "").slice(0, 6),
+        track: h.track === "B" ? "B" : "A",
+        buyPrice: Number(h.buyPrice) || 0,
+        qty: Number(h.qty) || 0,
+        buyDate: parseISO(h.buyDate) ? String(h.buyDate) : baseISO(),
+        target: Number(h.target) || 0,
+        stop: Number(h.stop) || 0,
+        manualPrice: Number(h.manualPrice) || 0,
+        addedAt: String(h.addedAt || "")
+      };
+    });
+  }
+  function saveHoldings(list) { lsSet(HOLD_KEY, list); }
+
+  function holdingStats(h) {
+    var q = h.manualPrice
+      ? { price: h.manualPrice, label: "직접 입력", date: baseISO(), source: "manual" }
+      : quoteFor(h.code);
+    var cur = q ? Number(q.price) || 0 : 0;
+    var cost = h.buyPrice * h.qty;
+    var value = cur * h.qty;
+    return {
+      q: q,
+      cur: cur,
+      ret: (cur && h.buyPrice) ? (cur / h.buyPrice - 1) * 100 : null,
+      toTarget: (cur && h.target) ? (h.target / cur - 1) * 100 : null,
+      toStop: (cur && h.stop) ? (h.stop / cur - 1) * 100 : null,
+      days: weekdaySpan(h.buyDate, baseISO()),
+      limit: h.track === "B" ? 15 : 10,
+      cost: cost,
+      value: value,
+      pl: value - cost,
+      plPct: cost ? ((value - cost) / cost) * 100 : null
+    };
+  }
+
+  function addHoldingFromPick(btn) {
+    var code = String(btn.getAttribute("data-code") || "").replace(/\D/g, "");
+    if (!/^\d{6}$/.test(code)) { toast("종목코드를 읽지 못했습니다"); return; }
+    var name = btn.getAttribute("data-name") || code;
+    var list = loadHoldings();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].code === code) {
+        toast("이미 내 보유에 있습니다 · 💼 내 보유 탭에서 수정하세요");
+        return;
+      }
+    }
+    list.push({
+      id: "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      name: name, code: code,
+      track: btn.getAttribute("data-track") === "B" ? "B" : "A",
+      buyPrice: Number(btn.getAttribute("data-price")) || 0,
+      qty: 1,
+      buyDate: baseISO(),
+      target: Number(btn.getAttribute("data-target")) || 0,
+      stop: Number(btn.getAttribute("data-stop")) || 0,
+      manualPrice: 0,
+      addedAt: new Date().toISOString()
+    });
+    saveHoldings(list);
+    toast(name + " 내 보유에 추가 · 수량·매수일은 💼 내 보유에서 수정");
+    renderHoldings();
+    syncHoldButtons();
+  }
+
+  function syncHoldButtons() {
+    var codes = {};
+    loadHoldings().forEach(function (h) { codes[h.code] = 1; });
+    $$(".add-hold").forEach(function (b) {
+      var on = !!codes[String(b.getAttribute("data-code") || "")];
+      b.classList.toggle("held", on);
+      b.textContent = on ? "보유 중 ✓" : "💼 내 보유에 추가";
+      b.setAttribute("aria-label", on ? "이미 내 보유에 등록된 종목" : "이 종목을 내 보유에 한 번에 추가");
+    });
+  }
+
+  var holdEditId = null, holdFormOpen = false;
+  var holdDelId = null, holdDelTimer = null;
+
+  function fval(id) {
+    var e = document.getElementById(id);
+    return e ? String(e.value === undefined || e.value === null ? "" : e.value).trim() : "";
+  }
+  function fnum(id) {
+    var v = fval(id).replace(/,/g, "");
+    if (v === "") return 0;
+    var n = Number(v);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function holdFormHtml() {
+    var h = null;
+    if (holdEditId) {
+      var list = loadHoldings();
+      for (var i = 0; i < list.length; i++) if (list[i].id === holdEditId) h = list[i];
+    }
+    var d = h || {};
+    var isEdit = !!h;
+    return '<form class="hold-form" id="holdForm" autocomplete="off"' + (holdFormOpen ? "" : " hidden") + '>' +
+      '<div class="hf-head"><b>' + (isEdit ? "종목 수정" : "종목 추가") + '</b>' +
+        '<span class="tiny muted">가격은 원 단위 · 목표·손절을 비우면 자동 계산</span></div>' +
+      '<input type="hidden" id="hf-id" value="' + esc(d.id || "") + '">' +
+      '<div class="hf-grid">' +
+        '<label>종목명<input id="hf-name" type="text" value="' + esc(d.name || "") + '" placeholder="예: 셀트리온" required></label>' +
+        '<label>종목코드<input id="hf-code" type="text" inputmode="numeric" maxlength="6" value="' + esc(d.code || "") + '" placeholder="6자리" required></label>' +
+        '<label>트랙<select id="hf-track">' +
+          '<option value="A"' + (d.track === "B" ? "" : " selected") + '>Track A · 손절 -5% · 10일</option>' +
+          '<option value="B"' + (d.track === "B" ? " selected" : "") + '>Track B · 손절 -7% · 15일</option>' +
+        '</select></label>' +
+        '<label>매수가<input id="hf-buy" type="number" min="1" step="1" inputmode="numeric" value="' + (d.buyPrice || "") + '" required></label>' +
+        '<label>수량<input id="hf-qty" type="number" min="1" step="1" inputmode="numeric" value="' + (d.qty || 1) + '" required></label>' +
+        '<label>매수일<input id="hf-date" type="date" value="' + esc(d.buyDate || baseISO()) + '" required></label>' +
+        '<label>목표가<input id="hf-target" type="number" min="1" step="1" inputmode="numeric" value="' + (d.target || "") + '"></label>' +
+        '<label>손절가<input id="hf-stop" type="number" min="1" step="1" inputmode="numeric" value="' + (d.stop || "") + '"></label>' +
+        '<label class="wide">현재가 직접 입력 (선택)<input id="hf-manual" type="number" min="1" step="1" inputmode="numeric" value="' + (d.manualPrice || "") + '" placeholder="비우면 최신 시세를 자동으로 맞춥니다"></label>' +
+      '</div>' +
+      '<p class="tiny down" id="holdErr" hidden></p>' +
+      '<div class="hf-actions">' +
+        '<button type="submit" class="mini primary" data-save="1">' + (isEdit ? "수정 저장" : "저장") + '</button>' +
+        '<button type="button" class="mini" data-cancel="1">취소</button>' +
+      '</div>' +
+    '</form>';
+  }
+
+  function openHoldForm(id) {
+    holdEditId = id || null;
+    holdFormOpen = true;
+    holdDelId = null;
+    renderHoldings();
+    var f = $("#holdForm");
+    if (f) {
+      try { f.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+      var n = $("#hf-name");
+      if (n) { try { n.focus({ preventScroll: true }); } catch (e) {} }
+    }
+  }
+  function closeHoldForm() {
+    holdEditId = null;
+    holdFormOpen = false;
+    renderHoldings();
+  }
+
+  function holdError(msg) {
+    var e = $("#holdErr");
+    if (e) { e.textContent = msg; e.hidden = false; }
+    toast(msg);
+  }
+
+  function saveHoldForm() {
+    var name = fval("hf-name");
+    var code = fval("hf-code").replace(/\D/g, "");
+    var track = fval("hf-track") === "B" ? "B" : "A";
+    var buy = Math.round(fnum("hf-buy"));
+    var qty = Math.round(fnum("hf-qty"));
+    var date = fval("hf-date");
+    var target = Math.round(fnum("hf-target"));
+    var stop = Math.round(fnum("hf-stop"));
+    var manual = Math.round(fnum("hf-manual"));
+    var id = fval("hf-id");
+
+    if (!name) return holdError("종목명을 입력하세요");
+    if (!/^\d{6}$/.test(code)) return holdError("종목코드는 6자리 숫자입니다 (예: 068270)");
+    if (!(buy > 0)) return holdError("매수가를 입력하세요");
+    if (!(qty > 0)) return holdError("수량을 1주 이상 입력하세요");
+    if (!parseISO(date)) return holdError("매수일을 YYYY-MM-DD로 입력하세요");
+    if (!target) target = Math.round(buy * 1.10);
+    if (!stop) stop = Math.round(buy * (track === "B" ? 0.93 : 0.95));
+    if (target <= buy) return holdError("목표가는 매수가보다 높아야 합니다");
+    if (stop >= buy) return holdError("손절가는 매수가보다 낮아야 합니다");
+
+    var list = loadHoldings();
+    var dup = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].code === code && list[i].id !== id) dup = list[i];
+    }
+    if (dup) return holdError("이미 등록된 종목입니다: " + dup.name + " (" + code + ")");
+
+    if (id) {
+      var hit = false;
+      list = list.map(function (h) {
+        if (h.id !== id) return h;
+        hit = true;
+        return { id: id, name: name, code: code, track: track, buyPrice: buy, qty: qty,
+                 buyDate: date, target: target, stop: stop, manualPrice: manual, addedAt: h.addedAt || "" };
+      });
+      if (!hit) return holdError("수정할 종목을 찾지 못했습니다");
+      toast(name + " 수정 저장");
+    } else {
+      list.push({ id: "h" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+                  name: name, code: code, track: track, buyPrice: buy, qty: qty, buyDate: date,
+                  target: target, stop: stop, manualPrice: manual, addedAt: new Date().toISOString() });
+      toast(name + " 내 보유에 추가");
+    }
+    saveHoldings(list);
+    holdEditId = null;
+    holdFormOpen = false;
+    renderHoldings();
+    syncHoldButtons();
+  }
+
+  function askDelete(btn) {
+    var id = btn.getAttribute("data-del");
+    if (holdDelId === id) {
+      window.clearTimeout(holdDelTimer);
+      holdDelId = null;
+      var list = loadHoldings().filter(function (h) { return h.id !== id; });
+      saveHoldings(list);
+      toast("삭제했습니다");
+      renderHoldings();
+      syncHoldButtons();
+      return;
+    }
+    holdDelId = id;
+    btn.classList.add("armed");
+    btn.textContent = "한 번 더 누르면 삭제";
+    window.clearTimeout(holdDelTimer);
+    holdDelTimer = window.setTimeout(function () {
+      holdDelId = null;
+      btn.classList.remove("armed");
+      btn.textContent = "🗑 삭제";
+    }, 3000);
+  }
+
+  function renderHoldings() {
+    var box = $("#holdingsBox");
+    if (!box) return;
+    var list = loadHoldings();
+    var kpi = "";
+
+    if (list.length) {
+      var cost = 0, value = 0, pricedCost = 0, priced = 0;
+      list.forEach(function (h) {
+        var s = holdingStats(h);
+        cost += s.cost;
+        if (s.cur) { value += s.value; pricedCost += s.cost; priced++; }
+      });
+      var pl = value - pricedCost;
+      var plPct = pricedCost ? (pl / pricedCost) * 100 : null;
+      kpi = '<div class="kpis" id="holdKpis" style="margin-bottom:10px">' +
+        '<div class="kpi"><div class="k">보유 종목</div><div class="v num">' + list.length + '개</div>' +
+          '<div class="s">' + priced + '개 시세 반영</div></div>' +
+        '<div class="kpi"><div class="k">총 투입금</div><div class="v num">' + manwon(cost) + '</div>' +
+          '<div class="s">' + nf(cost) + '원</div></div>' +
+        '<div class="kpi"><div class="k">평가금액</div><div class="v num">' + manwon(value) + '</div>' +
+          '<div class="s">' + nf(value) + '원</div></div>' +
+        '<div class="kpi"><div class="k">평가손익</div><div class="v num ' + signCls(pl) + '">' +
+          (pl > 0 ? "+" : (pl < 0 ? "-" : "")) + manwon(Math.abs(pl)) + '</div>' +
+          '<div class="s ' + signCls(plPct) + '">' + (plPct === null ? "—" : pct(plPct)) + '</div></div>' +
+      '</div>';
+    }
+
+    var rows = list.map(function (h) {
+      var s = holdingStats(h);
+      var srcTxt = h.manualPrice ? "직접 입력" : (s.q ? (s.q.label || s.q.date) : "시세 없음 · 직접 입력");
+      var dayPill = s.days > s.limit
+        ? '<span class="pill sm warn">만기 초과 ' + s.days + "/" + s.limit + '일차</span>'
+        : '<span class="pill sm">' + s.days + "/" + s.limit + '일차</span>';
+      return '<div class="hold" data-id="' + esc(h.id) + '">' +
+        '<div class="hold-top">' +
+          '<div class="hold-nm"><b>' + esc(h.name) + '</b> ' +
+            '<span class="pill sm ' + (h.track === "B" ? "ok" : "acc") + '">' + h.track + '</span>' +
+            '<div class="tiny muted">' + esc(h.code) + ' · ' + esc(h.buyDate) + ' 매수</div></div>' +
+          '<div class="hold-ret"><b class="num ' + signCls(s.ret) + '">' + (s.ret === null ? "—" : pct(s.ret)) + '</b>' +
+            '<div class="tiny ' + signCls(s.pl) + '">평가손익 ' + (s.cur ? (s.pl > 0 ? "+" : (s.pl < 0 ? "-" : "")) + nf(Math.abs(s.pl)) + '원' : '—') + '</div></div>' +
+        '</div>' +
+        '<div class="hold-grid">' +
+          '<div class="hg"><span class="k">매수 단가 × 수량</span><b class="num">' + nf(h.buyPrice) + ' × ' + nf(h.qty) + '주</b>' +
+            '<span class="s">투입 ' + nf(s.cost) + '원</span></div>' +
+          '<div class="hg"><span class="k">현재가</span><b class="num">' + (s.cur ? nf(s.cur) : "—") + '</b>' +
+            '<span class="s">' + esc(srcTxt) + '</span></div>' +
+          '<div class="hg"><span class="k">목표까지</span><b class="num up">' + (s.toTarget === null ? "—" : pct(s.toTarget, 1)) + '</b>' +
+            '<span class="s">' + (h.target ? nf(h.target) + '원' : '목표 미입력') + '</span></div>' +
+          '<div class="hg"><span class="k">손절까지</span><b class="num down">' + (s.toStop === null ? "—" : pct(s.toStop, 1)) + '</b>' +
+            '<span class="s">' + (h.stop ? nf(h.stop) + '원' : '손절 미입력') + '</span></div>' +
+        '</div>' +
+        '<div class="hold-foot">' + dayPill +
+          '<div class="hold-actions">' +
+            '<button type="button" class="mini copy-btn" data-copy="' + esc(h.code) + '" data-label="📋 코드 복사">📋 코드 복사</button>' +
+            '<a class="mini mable-btn" href="' + mableHref() + '" data-code="' + esc(h.code) + '" title="' + esc(mableTitle()) + '" target="_blank" rel="noopener noreferrer">📱 M-able 열기</a>' +
+            '<button type="button" class="mini" data-edit="' + esc(h.id) + '">✎ 수정</button>' +
+            '<button type="button" class="mini danger" data-del="' + esc(h.id) + '">🗑 삭제</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+
+    var body = list.length ? rows
+      : '<div class="empty"><b>아직 등록한 종목이 없습니다</b>' +
+        '위 ＋ 종목 추가로 직접 넣거나, 오늘의 스윙 → 종목 상세의 💼 내 보유에 추가를 한 번 누르면 바로 들어옵니다.</div>';
+
+    box.innerHTML =
+      '<div class="card">' +
+        '<div class="card-head"><h2>💼 내 보유 · 관심</h2><span class="aside">이 기기에만 저장 · 서버 전송 없음</span></div>' +
+        kpi +
+        '<div class="hold-tools">' +
+          '<button type="button" class="mini primary" id="holdAddBtn">＋ 종목 추가</button>' +
+          '<span class="tiny muted">현재가는 data.js 최신 시세(' + esc((D.meta || {}).baseDateLabel || baseISO()) + ')와 자동 매칭됩니다.</span>' +
+        '</div>' +
+        holdFormHtml() +
+        '<div id="holdList">' + body + '</div>' +
+        '<p class="tiny muted" style="margin:10px 0 0">' +
+          '보유 경과일은 매수일을 1일차로 센 평일 수입니다(A 10거래일 · B 15거래일 기준). 한도를 넘긴 종목에는 만기 청산 검토 배지가 붙습니다.' +
+        '</p>' +
+      '</div>';
+  }
+
+  function bindHoldings() {
+    var box = $("#holdingsBox");
+    if (!box || box.getAttribute("data-bound") === "1") return;
+    box.setAttribute("data-bound", "1");
+    box.addEventListener("click", function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      if (t.closest("#holdAddBtn")) { openHoldForm(null); return; }
+      var cp = t.closest(".copy-btn");
+      if (cp) { copyText(cp, cp.getAttribute("data-copy") || ""); return; }
+      var mb = t.closest(".mable-btn");
+      if (mb) {
+        var code = mb.getAttribute("data-code") || "";
+        copySilent(code);
+        toast("종목코드 " + code + " 복사됨 · M-able 검색창에 붙여넣기");
+        return;
+      }
+      var ed = t.closest("[data-edit]");
+      if (ed) { openHoldForm(ed.getAttribute("data-edit")); return; }
+      var dl = t.closest("[data-del]");
+      if (dl) { askDelete(dl); return; }
+      if (t.closest("[data-cancel]")) { closeHoldForm(); return; }
+    });
+    box.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      saveHoldForm();
+    });
+    box.addEventListener("input", function (ev) {
+      var t = ev.target;
+      if (!t || (t.id !== "hf-buy" && t.id !== "hf-track")) return;
+      var buy = Number(($("#hf-buy") || {}).value || 0);
+      var isB = ($("#hf-track") || {}).value === "B";
+      if (!(buy > 0)) return;
+      var tgt = $("#hf-target"), stp = $("#hf-stop");
+      if (tgt && !tgt.value) tgt.placeholder = "자동 " + nf(Math.round(buy * 1.1));
+      if (stp && !stp.value) stp.placeholder = "자동 " + nf(Math.round(buy * (isB ? 0.93 : 0.95)));
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 9e. 투입금 계산기 (종목 상세 안 · 1회 투입금은 localStorage 공통 저장)
+   * ------------------------------------------------------------------ */
+  function calcBudget() { return clampNum(Number(lsJSON(BUDGET_KEY, 200)) || 200, 1, 100000); }
+
+  function calcHtml(p, trackId) {
+    var base = Number(p.close) || 0;
+    var stopVal = Number(trackId === "B" ? (p.stop7 || p.stop) : p.stop) || 0;
+    var idBase = "calc-" + esc(p.code) + "-" + trackId;
+    return '<div class="calc" data-code="' + esc(p.code) + '" data-base="' + base +
+        '" data-target="' + (Number(p.target) || 0) + '" data-stop="' + stopVal + '">' +
+      '<div class="calc-head"><h4>💰 투입금 계산기</h4>' +
+        '<span class="tiny muted">기준가 ' + nf(base) + '원 · 금액만 바꾸면 바로 계산</span></div>' +
+      '<div class="calc-in">' +
+        '<label for="' + idBase + '">1회 투입</label>' +
+        '<input class="calc-budget" id="' + idBase + '" type="number" min="1" max="100000" step="10" ' +
+          'inputmode="numeric" value="' + calcBudget() + '" aria-label="1회 투입 금액(만원)">' +
+        '<span class="unit">만원</span>' +
+        '<span class="tiny muted calc-won"></span>' +
+      '</div>' +
+      '<div class="calc-out">' +
+        '<div class="co"><span>매수 가능</span><b class="num calc-qty">—</b><em class="calc-cost"></em></div>' +
+        '<div class="co"><span>목표 도달 수익</span><b class="num up calc-profit">—</b><em class="calc-target"></em></div>' +
+        '<div class="co"><span>손절 시 최대 손실</span><b class="num down calc-loss">—</b><em class="calc-stop"></em></div>' +
+      '</div>' +
+      '<div class="tbl-wrap"><table class="min calc-split"><tbody>' +
+        '<tr><th>A 50/50</th><td class="calc-sa">—</td></tr>' +
+        '<tr><th>A 1/3</th><td class="calc-sa13">—</td></tr>' +
+        '<tr><th>B 1/2+1/2</th><td class="calc-sb">—</td></tr>' +
+      '</tbody></table></div>' +
+      '<p class="tiny muted calc-note">손절 -' + (trackId === "B" ? "7" : "5") +
+        '% · 목표 +10% 기준이며 수수료·세금은 빼지 않았습니다.</p>' +
+    '</div>';
+  }
+
+  function updateCalc(box) {
+    if (!box) return;
+    var base = Number(box.getAttribute("data-base")) || 0;
+    var target = Number(box.getAttribute("data-target")) || 0;
+    var stop = Number(box.getAttribute("data-stop")) || 0;
+    var inp = $(".calc-budget", box);
+    var budget = Math.max(0, Number(inp && inp.value) || 0);
+    var money = Math.round(budget * 10000);
+    var qty = base > 0 ? Math.floor(money / base) : 0;
+    var cost = qty * base;
+    var profit = qty * Math.max(0, target - base);
+    var loss = qty * Math.max(0, base - stop);
+    var left = money - cost;
+
+    var set = function (sel, txt) { var e = $(sel, box); if (e) e.textContent = txt; };
+    set(".calc-won", budget > 0 ? ("= " + won(money) + (qty && left > 0 ? " · 잔액 " + nf(left) + "원" : "")) : "금액을 입력하세요");
+    set(".calc-qty", qty ? qty + "주" : "0주");
+    set(".calc-cost", qty ? won(cost) : "투입금이 기준가보다 적습니다");
+    set(".calc-profit", qty ? "+" + nf(profit) + "원" : "—");
+    set(".calc-target", target && base ? pct((target / base - 1) * 100, 1) : "");
+    set(".calc-loss", qty ? "-" + nf(loss) + "원" : "—");
+    set(".calc-stop", stop && base ? pct((stop / base - 1) * 100, 1) : "");
+
+    var a1 = Math.floor(qty / 2), a2 = qty - a1;
+    var c1 = Math.max(1, Math.floor(qty / 3)), c2 = qty - c1;
+    set(".calc-sa", qty ? "1차 " + a1 + "주 + 2차 " + a2 + "주" : "—");
+    set(".calc-sa13", qty ? "1차 " + c1 + "주 · 나머지 " + c2 + "주는 눌림 대기(+2~5% 갭)" : "—");
+    set(".calc-sb", qty ? "1차 " + a1 + "주 + 2차(-3%) " + a2 + "주" : "—");
+  }
+
+  function bindCalc(root) {
+    if (!root) return;
+    $$(".calc", root).forEach(updateCalc);
+    if (root.getAttribute("data-calc") === "1") return;
+    root.setAttribute("data-calc", "1");
+    root.addEventListener("input", function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest || !t.closest(".calc-budget")) return;
+      var v = clampNum(t.value, 0, 100000);
+      if (v > 0) lsSet(BUDGET_KEY, v);
+      $$(".calc-budget").forEach(function (o) { if (o !== t) o.value = v; });
+      $$(".calc").forEach(updateCalc);
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 9f. 과거 추천 성적표 (data.history — update_data.py 가 자동 누적)
+   * ------------------------------------------------------------------ */
+  function histList() {
+    var h = D.history;
+    if (!Array.isArray(h)) return [];
+    return h.filter(function (e) { return e && e.date && e.tracks; })
+      .slice()
+      .sort(function (a, b) { return String(a.date) < String(b.date) ? 1 : -1; });
+  }
+
+  function histSelected() {
+    var list = histList();
+    if (!list.length) return null;
+    var want = "";
+    try { want = localStorage.getItem(HIST_KEY) || ""; } catch (e) {}
+    for (var i = 0; i < list.length; i++) if (String(list[i].date) === want) return list[i];
+    return list[0];
+  }
+
+  function histRowsFor(entry, trackId) {
+    var t = ((entry || {}).tracks || {})[trackId] || {};
+    return (t.picks || []).map(function (p) {
+      var q = quoteFor(p.code) || {};
+      var cur = Number(q.price) || 0;
+      var base = Number(p.close) || 0;
+      var stop = Number(trackId === "B" ? (p.stop7 || p.stop) : p.stop) || 0;
+      var target = Number(p.target) || 0;
+      var ret = (cur && base) ? (cur / base - 1) * 100 : null;
+      var verdict = "진행중";
+      if (!cur) verdict = "시세 없음";
+      else if (target && cur >= target) verdict = "목표 도달";
+      else if (stop && cur <= stop) verdict = "손절";
+      return { p: p, cur: cur, base: base, stop: stop, target: target, ret: ret,
+               verdict: verdict, qLabel: q.label || q.date || "" };
+    });
+  }
+
+  function histStats(entry) {
+    var out = {};
+    ["A", "B"].forEach(function (tk) {
+      var rows = histRowsFor(entry, tk);
+      var agg = { n: rows.length, hit: 0, stop: 0, sum: 0, cnt: 0, rows: rows, judged: false };
+      rows.forEach(function (r) {
+        if (r.verdict === "목표 도달") agg.hit++;
+        if (r.verdict === "손절") agg.stop++;
+        if (r.ret !== null) { agg.sum += r.ret; agg.cnt++; }
+      });
+      var rv = ((entry || {}).review || {})[tk];
+      if (rv && typeof rv === "object") {
+        if (typeof rv.hit === "number") { agg.hit = rv.hit; agg.judged = true; }
+        if (typeof rv.stop === "number") agg.stop = rv.stop;
+        if (typeof rv.avgRet === "number") {
+          agg.sum = rv.avgRet * (Number(rv.n) || agg.n || 1);
+          agg.cnt = Number(rv.n) || agg.n || 1;
+          agg.judged = true;
+        }
+      }
+      agg.avg = agg.cnt ? agg.sum / agg.cnt : null;
+      out[tk] = agg;
+    });
+    return out;
+  }
+
+  function histPill(v) {
+    var cls = v === "목표 도달" ? "ok" : v === "손절" ? "up" : v === "진행중" ? "warn" : "";
+    return '<span class="pill sm ' + cls + '">' + esc(v) + '</span>';
+  }
+
+  function renderHistory() {
+    var box = $("#historyBox");
+    if (!box) return;
+    var list = histList();
+    if (!list.length) {
+      box.innerHTML =
+        '<div class="card">' +
+          '<div class="card-head"><h2>📅 과거 추천 성적표</h2></div>' +
+          '<div class="empty"><b>아직 누적된 추천 이력이 없습니다</b>' +
+          '저녁 재분석이 새 기준일 TOP 5를 넣으면, 그 전날 추천이 자동으로 이 표에 쌓입니다.</div>' +
+        '</div>';
+      return;
+    }
+
+    var sel = histSelected();
+    var opts = list.map(function (e) {
+      var s = histStats(e);
+      return '<option value="' + esc(e.date) + '"' + (sel && sel.date === e.date ? " selected" : "") + '>' +
+        esc(e.date) + " · " + esc(e.label || "") + " · A " + s.A.n + "건" +
+        (s.B.n ? " / B " + s.B.n + "건" : "") + " · " + esc(e.status || "진행중") + '</option>';
+    }).join("");
+
+    var st = histStats(sel);
+    var rows = [];
+    ["A", "B"].forEach(function (tk) {
+      if (!st[tk].n) {
+        rows.push('<tr><td colspan="4" class="tiny muted">Track ' + tk + ' 추천 없음 — ' +
+          (tk === "B" ? "Track B는 11/30(월) 첫 추출 예정입니다." : "추천이 아직 없습니다.") + '</td></tr>');
+        return;
+      }
+      st[tk].rows.forEach(function (r) {
+        rows.push('<tr>' +
+          '<td class="hcell"><b>' + esc(r.p.name) + '</b>' +
+            '<div class="tiny muted"><span class="ptag ' + (tk === "B" ? "b" : "a") + '">' + tk + '</span>' + esc(r.p.code) + '</div>' +
+            '<div class="tiny muted">목표 ' + nf(r.target) + ' · 손절 ' + nf(r.stop) + '</div></td>' +
+          '<td class="r num">' + nf(r.base) + '</td>' +
+          '<td class="r num">' + (r.cur ? nf(r.cur) : "—") +
+            '<div class="tiny ' + signCls(r.ret) + ' nw">' + (r.ret === null ? "—" : pct(r.ret)) + '</div>' +
+            '<div class="tiny muted nw">' + esc(mmdd(r.q && r.q.date ? r.q.date : "")) + '</div></td>' +
+          '<td class="c">' + histPill(r.verdict) + '</td>' +
+        '</tr>');
+      });
+    });
+
+    var cum = { A: { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0 }, B: { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0 } };
+    list.forEach(function (e) {
+      var s = histStats(e);
+      ["A", "B"].forEach(function (tk) {
+        var c = cum[tk], x = s[tk];
+        if (x.n) c.days++;
+        c.n += x.n; c.hit += x.hit; c.stop += x.stop;
+        x.rows.forEach(function (r) { if (r.ret !== null) { c.sum += r.ret; c.cnt++; } });
+      });
+    });
+    function avgOf(c) { return c.cnt ? pct(c.sum / c.cnt) : "—"; }
+    function rateOf(c) { return c.n ? pct(c.hit / c.n * 100, 1) : "—"; }
+    var cumRows = [
+      ["수록 기준일", cum.A.days + "일", cum.B.days + "일"],
+      ["추천 종목", cum.A.n + "건", cum.B.n + "건"],
+      ["목표 도달 (+10%)", cum.A.hit + "건", cum.B.hit + "건"],
+      ["손절 터치", cum.A.stop + "건", cum.B.stop + "건"],
+      ["적중률 (목표 도달)", rateOf(cum.A), rateOf(cum.B)],
+      ["평균 수익률 (현재가 기준)", avgOf(cum.A), avgOf(cum.B)]
+    ].map(function (r) {
+      return '<tr><td>' + esc(r[0]) + '</td><td class="r num">' + esc(r[1]) + '</td><td class="r num">' + esc(r[2]) + '</td></tr>';
+    }).join("");
+
+    var kA = st.A, kB = st.B;
+    var kpiHtml =
+      '<div class="kpi"><div class="k">Track A 적중률</div><div class="v num ok">' + rateOf(kA) + '</div>' +
+        '<div class="s">' + kA.hit + '/' + kA.n + ' 목표 도달</div></div>' +
+      '<div class="kpi"><div class="k">Track A 평균</div><div class="v num ' + signCls(kA.avg) + '">' +
+        (kA.avg === null ? "—" : pct(kA.avg)) + '</div><div class="s">현재가 기준</div></div>' +
+      '<div class="kpi"><div class="k">Track B 적중률</div><div class="v num ok">' + rateOf(kB) + '</div>' +
+        '<div class="s">' + (kB.n ? kB.hit + '/' + kB.n + ' 목표 도달' : '추천 없음') + '</div></div>' +
+      '<div class="kpi"><div class="k">Track B 평균</div><div class="v num ' + signCls(kB.avg) + '">' +
+        (kB.avg === null ? "—" : pct(kB.avg)) + '</div><div class="s">현재가 기준</div></div>';
+
+    box.innerHTML =
+      '<div class="card">' +
+        '<div class="card-head"><h2>📅 과거 추천 성적표</h2><span class="aside">누적 ' + list.length + '개 기준일</span></div>' +
+        '<div class="hist-tools">' +
+          '<select id="histDate" aria-label="기준일 선택">' + opts + '</select>' +
+          '<span class="pill sm acc">' + esc(sel.status || "진행중") + '</span>' +
+        '</div>' +
+        '<div class="kpis">' + kpiHtml + '</div>' +
+        '<div class="sec-title">' + esc(sel.date) + ' 추천 종목 · 현재가 기준 판정</div>' +
+        '<div class="tbl-wrap"><table class="min hist-tbl"><thead><tr>' +
+          '<th>종목 · 목표/손절</th><th class="r">기준가</th><th class="r">현재가 · 수익률</th><th class="c">판정</th>' +
+        '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>' +
+        '<p class="tiny muted" style="margin:8px 0 0">판정은 현재가를 목표가·손절가와 비교한 잠정치입니다. 저녁 재분석이 확정 판정(review)을 넣으면 그 값이 우선합니다.</p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<div class="card-head"><h2>Track A vs Track B 누적 비교</h2><span class="aside">전체 기준일</span></div>' +
+        '<div class="tbl-wrap"><table class="min cmp"><thead><tr><th>항목</th><th class="r">Track A</th><th class="r">Track B</th></tr></thead><tbody>' +
+          cumRows + '</tbody></table></div>' +
+        '<p class="tiny muted" style="margin:8px 0 0">평균 수익률은 추천 기준가 대비 현재가(최신 시세) 단순 평균이며, 왕복 거래비용 0.23%는 빼지 않았습니다.</p>' +
+      '</div>';
+  }
+
+  function bindHistory() {
+    var box = $("#historyBox");
+    if (!box || box.getAttribute("data-bound") === "1") return;
+    box.setAttribute("data-bound", "1");
+    box.addEventListener("change", function (ev) {
+      var s = ev.target.closest ? ev.target.closest("#histDate") : null;
+      if (!s) return;
+      try { localStorage.setItem(HIST_KEY, s.value); } catch (e) {}
+      renderHistory();
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
    * 10. 차트 (SVG · 컨테이너 폭에 맞춰 그림)
    * ------------------------------------------------------------------ */
   function fmtVol(v) {
@@ -1420,11 +2191,14 @@
       return;
     }
     renderHeader();
+    renderOneLiner();
     renderIntraday();
     renderMarket();
     renderCompare();
     renderPicks();
     renderTrackB();
+    renderHoldings();
+    renderHistory();
     renderMorning();
     renderBacktest();
     renderRules();
@@ -1446,6 +2220,14 @@
     applyGloss();
     bindGloss();
     bindTabs();
+    bindHoldings();
+    bindHistory();
+    var ot = $("#oneLinerToggle");
+    if (ot) ot.addEventListener("click", function () {
+      var next = !oneLinerOn();
+      setOneLiner(next);
+      toast(next ? "오늘 한 줄 요약 켜짐" : "오늘 한 줄 요약 꺼짐 · 상단 💡 요약으로 다시 켭니다");
+    });
     var authed = false;
     try { authed = sessionStorage.getItem(AUTH_KEY) === "1"; } catch (e) { authed = false; }
     if (authed) showApp();
