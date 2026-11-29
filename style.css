@@ -271,9 +271,11 @@ td.c, th.c { text-align: center; }
 .vs-card.a .tag { color: var(--acc); }
 .vs-card.b .tag { color: var(--ok); }
 .vs-card .nm { font-size: 12.5px; font-weight: 700; margin-top: 1px; }
-.vs-card dl { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; font-size: 11px; }
-.vs-card dt { color: var(--dim); white-space: nowrap; }
-.vs-card dd { margin: 0; text-align: right; font-weight: 600; }
+.vs-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.chip { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); white-space: nowrap; }
+.chip b { color: var(--txt); font-weight: 700; }
+.chip b.up { color: var(--up); }
+.chip b.down { color: var(--down); }
 
 /* A vs B 파라미터 */
 .params { margin-top: 10px; }
@@ -286,6 +288,19 @@ td.c, th.c { text-align: center; }
 .ptag.a { color: var(--acc); background: color-mix(in srgb, var(--acc) 16%, transparent); }
 .ptag.b { color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, transparent); }
 .nw { white-space: nowrap; }
+.idx-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.idx { background: var(--panel-2); border: 1px solid var(--line); border-radius: 11px; padding: 8px 10px; }
+.idx .nm { display: block; font-size: 10.5px; color: var(--dim); }
+.idx b { display: block; font-size: 15.5px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+.idx span { font-size: 11px; margin-right: 6px; }
+.fold { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 2px; }
+.fold > summary {
+  cursor: pointer; list-style: none; padding: 6px 0 2px;
+  font-size: 11px; font-weight: 700; color: var(--acc);
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: " ▾"; font-size: 9px; }
+.fold[open] > summary::after { content: " ▴"; }
 table.cmp td:first-child, table.cmp th:first-child { width: 45%; word-break: keep-all; }
 table.cmp td, table.cmp th { padding-left: 5px; padding-right: 5px; }
 

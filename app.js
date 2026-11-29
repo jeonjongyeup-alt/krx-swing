@@ -254,23 +254,35 @@
       '</tr>';
     }).join("");
 
-    var ev = (mk.events || []).map(function (e) {
-      return '<tr><td class="nowrap">' + esc(e.date) + '</td><td>' + esc(e.what) + '<div class="tiny muted">' + esc(e.kind) + '</div></td></tr>';
+    var strip = (mk.indices || []).map(function (ix) {
+      return '<div class="idx">' +
+        '<span class="nm">' + esc(ix.name) + '</span>' +
+        '<b class="num">' + nf(ix.close, 2) + '</b>' +
+        '<span class="num ' + signCls(ix.change) + '">' + pct(ix.change) + '</span>' +
+        '<span class="tiny muted nw">200EMA ' + pct(ix.vs200, 1) + '</span>' +
+      '</div>';
     }).join("");
 
+    var ev = (mk.events || []).map(function (e) {
+      return '<tr><td class="nw">' + esc(e.date) + '</td><td>' + esc(e.what) + '<div class="tiny muted">' + esc(e.kind) + '</div></td></tr>';
+    }).join("");
     var notes = (mk.notes || []).map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("");
 
     $("#marketBox").innerHTML =
       '<div class="card">' +
         '<div class="card-head"><h2>시장 국면</h2><span class="aside">' + esc(mk.date || "") + ' 종가</span></div>' +
         '<div class="banner"><span class="ico">📉</span><div><b>' + esc(mk.regime || "") + '</b> — ' + esc(mk.regimeNote || "") + '</div></div>' +
-        '<div class="tbl-wrap" style="margin-top:10px"><table class="min"><thead><tr>' +
-          '<th>지수</th><th class="r">종가</th><th class="r">등락</th><th class="r">200EMA</th><th class="r">52주고점</th><th class="r hide-xs">RSI14</th>' +
-        '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">' + esc(mk.breadth || "") + '</p>' +
-        (notes ? '<div class="sec-title">메모</div><ul class="small" style="margin:0;padding-left:16px;color:var(--txt-2);line-height:1.6">' + notes + '</ul>' : '') +
-        '<div class="sec-title">이번 주 변수</div>' +
-        '<div class="tbl-wrap"><table class="min"><tbody>' + ev + '</tbody></table></div>' +
+        '<div class="idx-strip">' + strip + '</div>' +
+        '<details class="fold">' +
+          '<summary>지수 상세 · 메모 · 이번 주 변수 ' + (mk.events || []).length + '건</summary>' +
+          '<div class="tbl-wrap" style="margin-top:6px"><table class="min"><thead><tr>' +
+            '<th>지수</th><th class="r">종가</th><th class="r">등락</th><th class="r">200EMA</th><th class="r">52주고점</th><th class="r hide-xs">RSI14</th>' +
+          '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+          '<p class="tiny muted" style="margin:8px 0 0">' + esc(mk.breadth || "") + '</p>' +
+          (notes ? '<div class="sec-title">메모</div><ul class="small" style="margin:0;padding-left:16px;color:var(--txt-2);line-height:1.6">' + notes + '</ul>' : '') +
+          '<div class="sec-title">이번 주 변수</div>' +
+          '<div class="tbl-wrap"><table class="min"><tbody>' + ev + '</tbody></table></div>' +
+        '</details>' +
       '</div>';
   }
 
@@ -281,13 +293,13 @@
       return '<div class="vs-card ' + cls + '">' +
         '<div class="tag">' + esc(t.label || "") + '</div>' +
         '<div class="nm">' + esc(t.name || "") + '</div>' +
-        '<dl>' +
-          '<dt>목표</dt><dd class="up">+' + (r.target || 10) + '%</dd>' +
-          '<dt>손절</dt><dd class="down">-' + (r.stop || 0) + '%</dd>' +
-          '<dt>보유</dt><dd>' + (r.hold || 0) + '거래일</dd>' +
-          '<dt>시초가</dt><dd>+' + (r.gapBan || 0) + '%↑ 금지</dd>' +
-          '<dt>변동 필터</dt><dd>' + (r.atrFilter ? "ATR " + r.atrFilter + "% 초과 제외" : "없음") + '</dd>' +
-        '</dl>' +
+        '<div class="vs-chips">' +
+          '<span class="chip">목표 <b class="up">+' + (r.target || 10) + '%</b></span>' +
+          '<span class="chip">손절 <b class="down">-' + (r.stop || 0) + '%</b></span>' +
+          '<span class="chip">보유 <b>' + (r.hold || 0) + '일</b></span>' +
+          '<span class="chip">시초가 <b>+' + (r.gapBan || 0) + '%↑ 금지</b></span>' +
+          '<span class="chip">변동 <b>' + (r.atrFilter ? "ATR " + r.atrFilter + "%↑ 제외" : "필터 없음") + '</b></span>' +
+        '</div>' +
         '<div style="margin-top:8px">' + statusPill + '</div>' +
       '</div>';
     }
@@ -309,8 +321,7 @@
       '<div class="card">' +
         '<div class="card-head"><h2>Track A vs Track B</h2><span class="aside">' + esc((D.meta || {}).baseDateLabel || "") + '</span></div>' +
         '<div class="vs">' + vsCard(A, "a", aPill) + vsCard(B, "b", bPill) + '</div>' +
-        '<div class="params">' + rows + '</div>' +
-        (B.eta ? '<div class="note" style="margin-top:10px"><b>' + esc(B.label) + ' 상태</b> — ' + esc(B.eta) + '<br>' + esc(B.etaNote || "") + '</div>' : '') +
+        '<details class="fold"><summary>선정 신호 · 필터 · 분할 방식 비교</summary><div class="params">' + rows + '</div></details>' +
       '</div>';
   }
 
