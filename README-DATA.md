@@ -14,7 +14,7 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 
 - 병합은 **깊은 병합**(객체), **배열은 통째 교체**입니다. 즉 `picks` 를 5개로 새로 주면 기존 5개를 대체합니다.
 - `picks` 에 **`chart`(최근 60거래일 일봉)를 넣지 않아도** `update_data.py` 가 `work/quant/data/hist/{코드}.csv.gz`
-  캐시에서 자동으로 채웁니다(캐시가 없으면 네이버 금융 일별시세 조회). `--no-charts` 로 끌 수 있습니다.
+  캐시에서 자동으로 채웁니다(캐시가 없으면 네이버 금융 일봉 API 조회). `--no-charts` 로 끌 수 있습니다.
 - `meta.updatedAt`/`updatedLabel` 은 자동으로 현재 시각(KST)으로 채워집니다.
 - `index.html` 의 `data.js?v=` · `app.js?v=` · `style.css?v=` 는 **파일 내용 해시로 자동 갱신**됩니다(10분 캐시 문제 없음).
   코드를 배포할 때는 `python3 tmp/stock-deploy/tools/publish.py` 를 쓰면 복사·캐시버스팅·commit·push 를 한 번에 합니다.
@@ -104,7 +104,8 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 - **`chart` 는 직접 만들지 않아도 됩니다.** payload 의 picks 에 `chart` 가 없거나 마지막 날짜가 캐시보다 오래되면
   `update_data.py` 가 아래 순서로 다시 채웁니다.
   1. `work/quant/data/hist/{종목코드}.csv.gz` (백테스트 원본 캐시 · `YYYYMMDD|시|고|저|종|거래량`)
-  2. 없으면 네이버 금융 일별 시세(`finance.naver.com/item/sise_day.naver`)
+  2. 없으면 네이버 금융 일봉 API(`fchart.stock.naver.com/sise.nhn`) → 일별 시세 페이지(`finance.naver.com/item/sise_day.naver`)
+     — 2026-11-29 확인: 두 경로 모두 같은 값을 돌려주며, 일별 시세 HTML 페이지만 이 환경에서 410 을 돌려주기도 하므로 API 를 먼저 쓴다.
   수동으로 채우거나 확인만 할 때:
   ```bash
   python3 tmp/stock-deploy/tools/add_charts.py tmp/stock-deploy/payload.json --write   # payload 파일
