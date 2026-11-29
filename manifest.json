@@ -1,0 +1,17 @@
+{
+  "name": "KRX 스윙 퀀트 대시보드",
+  "short_name": "KRX 스윙",
+  "description": "Track A 원안 vs Track B 2년 검증 개선안 — 국내 주식 스윙 리서치 대시보드",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0a0e17",
+  "theme_color": "#0a0e17",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e17">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KRX 스윙">
+<title>KRX 스윙 퀀트 대시보드</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============================ 잠금 화면 (4자리 PIN) ============================ -->
+<div id="lock" role="dialog" aria-modal="true" aria-label="입장 번호 입력">
+  <div class="lock-brand">
+    <div class="lock-mark" aria-hidden="true">📈</div>
+    <div class="lock-title">KRX 스윙 퀀트</div>
+    <div class="lock-sub">Track A · Track B 대시보드</div>
+  </div>
+
+  <div class="pin-dots" id="pinDots" aria-hidden="true">
+    <i></i><i></i><i></i><i></i>
+  </div>
+  <div class="pin-msg" id="pinMsg" role="status" aria-live="polite">4자리 입장 번호를 입력하세요</div>
+
+  <div class="keypad" id="keypad">
+    <button type="button" data-key="1">1</button>
+    <button type="button" data-key="2">2</button>
+    <button type="button" data-key="3">3</button>
+    <button type="button" data-key="4">4</button>
+    <button type="button" data-key="5">5</button>
+    <button type="button" data-key="6">6</button>
+    <button type="button" data-key="7">7</button>
+    <button type="button" data-key="8">8</button>
+    <button type="button" data-key="9">9</button>
+    <button type="button" class="blank" tabindex="-1" aria-hidden="true"></button>
+    <button type="button" data-key="0">0</button>
+    <button type="button" class="fn" data-key="del" aria-label="한 자리 지우기">⌫</button>
+  </div>
+
+  <div class="lock-note">가족·주변인이 화면을 훔쳐보지 않도록 거는 잠금입니다.<br>계좌·개인정보는 담겨 있지 않습니다.</div>
+</div>
+
+<!-- ============================ 대시보드 ============================ -->
+<div id="app">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">📈</div>
+        <div class="brand-txt">
+          <b id="brandTitle">KRX 스윙 퀀트 대시보드</b>
+          <span id="brandSub">11/27(금) 종가 기준 · 2026-11-29 13:40 갱신</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="themeBtn" aria-label="밝은 화면/어두운 화면 전환" title="테마 전환">☀️</button>
+        <button type="button" class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">🔒</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="대시보드 섹션">
+    <div class="tabs-inner">
+      <button type="button" class="tab" role="tab" id="tabbtn-today" aria-controls="tab-today" aria-selected="true" data-tab="today">
+        <i aria-hidden="true">📌</i><span>오늘의 스윙</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tabbtn-morning" aria-controls="tab-morning" aria-selected="false" data-tab="morning">
+        <i aria-hidden="true">☀️</i><span>아침 갭</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tabbtn-backtest" aria-controls="tab-backtest" aria-selected="false" data-tab="backtest">
+        <i aria-hidden="true">📊</i><span>2년 백테스트</span>
+      </button>
+      <button type="button" class="tab" role="tab" id="tabbtn-rules" aria-controls="tab-rules" aria-selected="false" data-tab="rules">
+        <i aria-hidden="true">⚙️</i><span>원칙·일정</span>
+      </button>
+    </div>
+  </nav>
+
+  <main>
+    <section role="tabpanel" id="tab-today" aria-labelledby="tabbtn-today" class="on">
+      <div id="marketBox"></div>
+      <div id="compareBox"></div>
+      <div id="picksBox"></div>
+      <div id="trackBBox"></div>
+    </section>
+
+    <section role="tabpanel" id="tab-morning" aria-labelledby="tabbtn-morning">
+      <div id="morningBox"></div>
+    </section>
+
+    <section role="tabpanel" id="tab-backtest" aria-labelledby="tabbtn-backtest">
+      <div id="btBox"></div>
+    </section>
+
+    <section role="tabpanel" id="tab-rules" aria-labelledby="tabbtn-rules">
+      <div id="rulesBox"></div>
+    </section>
+
+    <div class="foot" id="foot"></div>
+  </main>
+</div>
+
+<noscript>
+  <p style="padding:24px;font-family:sans-serif">이 대시보드는 JavaScript가 필요합니다. 브라우저에서 JavaScript를 켜 주세요.</p>
+</noscript>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
