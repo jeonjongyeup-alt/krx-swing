@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=5442925b">
+<link rel="stylesheet" href="style.css?v=6ddc3af8">
 </head>
 <body>
 
@@ -61,7 +61,7 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <button type="button" class="icon-btn sum-btn" id="oneLinerToggle" aria-pressed="true" aria-label="한 줄 요약 배너 켜기/끄기" title="오늘 한 줄 요약 켜기/끄기">💡 <span>요약</span></button>
+        <button type="button" class="icon-btn sum-btn" id="oneLinerToggle" aria-pressed="true" aria-label="한 줄 요약 배지 켜기/끄기" title="오늘 한 줄 요약 켜기/끄기">💡 <span>요약</span></button>
         <button type="button" class="icon-btn gloss-btn" id="glossBtn" aria-label="주식 용어 코멘터리 열기" title="용어 코멘터리">📖 <span>용어</span></button>
         <button type="button" class="icon-btn" id="themeBtn" aria-label="밝은 화면/어두운 화면 전환" title="테마 전환">☀️</button>
         <button type="button" class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">🔒</button>
@@ -74,12 +74,6 @@
       <button type="button" class="tab" role="tab" id="tabbtn-today" aria-controls="tab-today" aria-selected="true" data-tab="today">
         <i aria-hidden="true">📌</i><span>오늘의 스윙</span>
       </button>
-      <button type="button" class="tab" role="tab" id="tabbtn-morning" aria-controls="tab-morning" aria-selected="false" data-tab="morning">
-        <i aria-hidden="true">☀️</i><span>아침 갭</span>
-      </button>
-      <button type="button" class="tab" role="tab" id="tabbtn-backtest" aria-controls="tab-backtest" aria-selected="false" data-tab="backtest">
-        <i aria-hidden="true">📊</i><span>2년 백테스트</span>
-      </button>
       <button type="button" class="tab" role="tab" id="tabbtn-holdings" aria-controls="tab-holdings" aria-selected="false" data-tab="holdings">
         <i aria-hidden="true">💼</i><span>내 보유</span>
       </button>
@@ -87,29 +81,61 @@
         <i aria-hidden="true">📅</i><span>성적표</span>
       </button>
       <button type="button" class="tab" role="tab" id="tabbtn-rules" aria-controls="tab-rules" aria-selected="false" data-tab="rules">
-        <i aria-hidden="true">⚙️</i><span>원칙·일정</span>
+        <i aria-hidden="true">⚙️</i><span>원칙·검증</span>
       </button>
     </div>
   </nav>
 
   <main>
     <section role="tabpanel" id="tab-today" aria-labelledby="tabbtn-today" class="on">
-      <div id="oneLinerBox"></div>
-      <div id="intradayBox"></div>
-      <div id="marketBox"></div>
-      <div id="issuesBox"></div>
-      <div id="replacementsBox"></div>
-      <div id="compareBox"></div>
-      <div id="picksBox"></div>
-      <div id="trackBBox"></div>
-    </section>
 
-    <section role="tabpanel" id="tab-morning" aria-labelledby="tabbtn-morning">
-      <div id="morningBox"></div>
-    </section>
+      <!-- 세션 전환: 종가 확정(익일 준비) · 아침 갭 · 장중 점검 -->
+      <div class="sess-bar" id="sessionBar" role="tablist" aria-label="세션 전환">
+        <button type="button" class="sess" role="tab" id="sessbtn-close" data-session="close" aria-selected="true" aria-controls="sess-close">
+          <b>종가 확정</b><span>익일 준비</span>
+        </button>
+        <button type="button" class="sess" role="tab" id="sessbtn-gap" data-session="gap" aria-selected="false" tabindex="-1" aria-controls="sess-gap">
+          <b>아침 갭</b><span>08:52</span>
+        </button>
+        <button type="button" class="sess" role="tab" id="sessbtn-intraday" data-session="intraday" aria-selected="false" tabindex="-1" aria-controls="sess-intraday">
+          <b>장중 점검</b><span>09:30 · 14:30</span>
+        </button>
+      </div>
 
-    <section role="tabpanel" id="tab-backtest" aria-labelledby="tabbtn-backtest">
-      <div id="btBox"></div>
+      <!-- 접이식 요약 배지 (탭하면 펼침) -->
+      <div class="onebar" id="oneBar"></div>
+      <div class="badgebar" id="badgeBar" role="group" aria-label="오늘 요약 배지"></div>
+      <div class="bd" id="bd-one" hidden><div id="oneLinerBox"></div></div>
+      <div class="bd" id="bd-market" hidden><div id="marketBox"></div></div>
+      <div class="bd" id="bd-issues" hidden><div id="issuesBox"></div></div>
+      <div class="bd" id="bd-reps" hidden><div id="replacementsBox"></div></div>
+      <div class="bd" id="bd-compare" hidden><div id="compareBox"></div></div>
+
+      <!-- 미니 종목 조회 (즉시 확인) -->
+      <form class="lookup" id="lookupForm" role="search" autocomplete="off">
+        <label class="sr-only" for="lookupInput">종목명 또는 6자리 코드로 찾기</label>
+        <input id="lookupInput" class="lookup-in" type="search" inputmode="search" enterkeyhint="search"
+               placeholder="종목명 · 6자리 코드로 바로 찾기" aria-label="종목명 또는 6자리 코드">
+        <button type="submit" class="mini primary" id="lookupFind">🔍 찾기</button>
+        <a class="mini naver" id="lookupNaver" href="https://finance.naver.com/" target="_blank" rel="noopener noreferrer" aria-disabled="true" title="6자리 코드를 입력하면 네이버 금융 종목 페이지가 열립니다">↗ 네이버</a>
+      </form>
+
+      <!-- 종가 확정(익일 준비) -->
+      <div class="sessview on" id="sess-close">
+        <div id="filtersBox"></div>
+        <div id="picksBox"></div>
+        <div id="trackBBox"></div>
+      </div>
+
+      <!-- 아침 갭 -->
+      <div class="sessview" id="sess-gap" hidden>
+        <div id="morningBox"></div>
+      </div>
+
+      <!-- 장중 점검 -->
+      <div class="sessview" id="sess-intraday" hidden>
+        <div id="intradayBox"></div>
+      </div>
     </section>
 
     <section role="tabpanel" id="tab-holdings" aria-labelledby="tabbtn-holdings">
@@ -121,6 +147,7 @@
     </section>
 
     <section role="tabpanel" id="tab-rules" aria-labelledby="tabbtn-rules">
+      <div id="btBox"></div>
       <div id="rulesBox"></div>
     </section>
 
@@ -157,6 +184,6 @@
 <div id="hintPop" class="hint-pop" role="tooltip" hidden></div>
 
 <script src="data.js?v=acc22303"></script>
-<script src="app.js?v=8930d3b2"></script>
+<script src="app.js?v=0533dbb2"></script>
 </body>
 </html>
