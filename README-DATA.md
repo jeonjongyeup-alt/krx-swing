@@ -282,6 +282,84 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 | 💰 투입금 계산기 | picks 의 `close`·`target`·`stop`/`stop7` | `krx-budget-v1` (만원 단위, 기본 200) |
 | 📅 성적표 | `history` + `quotes` | 선택 기준일 `krx-history-date-v1` |
 
+## 8) 오늘 제외(탈락)·교체 종목 — `replacements`
+
+`오늘의 스윙` 첫 화면(시장 공통 이슈 바로 아래)의 **🔄 오늘 제외(탈락)·교체 종목** 카드가 이 값을 그립니다.
+저녁 재분석이 **직전 추천에서 뺀 종목과 뺀 사유, 대신 넣은 신규 종목**을 남깁니다.
+
+```json
+{
+  "replacementsAsOf": "2026-11-30",
+  "replacements": [
+    {
+      "track": "A",
+      "droppedName": "RFHIC", "droppedCode": "218410",
+      "verdict": "목표 도달(+10%)", "droppedPct": 9.34,
+      "reason": "목표가 73,040원 달성(장중 73,500원)과 20EMA 이격 +28.6% 단기 과열 — 추격 진입 여지가 없어 제외",
+      "addedName": "쏠리드", "addedCode": "050890",
+      "addedClose": 10040, "addedChange": 6.7, "addedTarget": 11044,
+      "addedMarket": "KOSDAQ", "addedSector": "통신장비(DAS)",
+      "addedReason": "4축 56점(전 종목 1위)·신호 13개. 스페이스X 미국 기지국 DAS 수혜 보도로 통신장비 업종 +6.3% 동반"
+    }
+  ]
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `track` | `A` / `B` — 어느 트랙에서 뺐는지 |
+| `droppedName` / `droppedCode` | 제외한 종목명 / 6자리 코드 |
+| `verdict` | 제외 직전 판정 문자열 — `목표 도달(+10%)` / `진입 금지` / `보유 중` / `손절(-5%)` / `손절(-7%)` / `만기 청산` |
+| `droppedPct` | 제외 직전 거래일 등락률(%) — 화면에 `판정 · 당일`로 표시 |
+| `reason` | **탈락 사유**(한두 문장, 숫자 근거 포함) |
+| `addedName` / `addedCode` | 대체 신규 종목명 / 코드 |
+| `addedClose` / `addedChange` / `addedTarget` | 신규 종목 종가 · 등락률 · 목표가(+10%) |
+| `addedMarket` / `addedSector` | (선택) 시장 · 업종 |
+| `addedReason` | 신규 편입 사유(한두 문장) |
+
+- 배열은 **통째 교체**입니다. 그날 교체가 없으면 `"replacements": []` 로 주면 카드가 사라집니다.
+- `replacementsAsOf` 는 기준일(`YYYY-MM-DD`). 생략하면 `meta.baseDate` 를 씁니다.
+- `{asOf, label, rows:[…]}` 객체 형태도 화면이 받습니다.
+- 화면 옆 숫자 판정은 `verdict`·`droppedPct`, 아래 카드/표의 사유는 `reason`·`addedReason` 을 그대로 출력합니다.
+
+## 9) 주요 이슈 · 뉴스 — `commonIssues` + `picks[].issues`
+
+| 위치 | 화면 | 필드 |
+|---|---|---|
+| 공통 이슈 | `오늘의 스윙` 첫 화면 **📰 시장 공통 이슈** 카드 | 루트 `commonIssues` |
+| 종목별 이슈 | 종목을 눌렀을 때 열리는 상세(요약 아래 · 일봉 차트 위) **📰 종목 주요 이슈 · 뉴스** | 각 pick 의 `issues` |
+
+```json
+{
+  "commonIssues": [
+    {"date": "2026-11-30", "time": "12:16", "cat": "수급", "impact": "호재",
+     "title": "외국인 코스피 +2조 8,791억 원 순매수 — 8/14 이후 최대, 12:16 매수 사이드카",
+     "summary": "삼성전자·SK하이닉스 등 반도체 대형주에 집중됐습니다. 매수 폭이 대형주에 쏠려 중소형·바이오는 소외됐습니다."},
+    {"date": "2026-11-26", "cat": "금리", "impact": "주의",
+     "title": "한국은행 기준금리 3.25% 인상 (11/26, 올해 세 번째)",
+     "summary": "성장주에는 부담, 은행·보험에는 운용수익 개선 재료로 갈렸습니다."}
+  ],
+  "tracks": {"A": {"picks": [
+    {"rank": 4, "name": "쏠리드", "code": "050890",
+     "issues": [{"date": "2026-11-30", "impact": "호재", "title": "스페이스X 8만 곳 기지국 구축 보도 → 통신장비 +6.3%",
+                 "summary": "북미 DAS 수주 기대(한국투자증권)로 업종이 동반 강세였습니다. 업종 재료라 다음 날 갭 관리가 핵심입니다."}]}
+  ]}}
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `date` / `time` | 소식 기준일 `YYYY-MM-DD` / 시각 `HH:MM`(없으면 빈 문자열) |
+| `cat` | (공통 전용) `정책` / `수급` / `금리` / `실적` / `해외` 등 자유 문자열 — 칩으로 표시 |
+| `impact` | `호재`(빨강) / `주의`(노랑) / `참고`(파랑) — 그 밖의 문자열은 파랑 |
+| `title` | 한 줄 헤드라인(굵게) |
+| `summary` | 한두 문장 해설(선택이지만 넣는 것을 권장) |
+
+- `commonIssues` 는 배열, 또는 `{asOf, items:[…]}` 객체. 배열은 통째 교체 — 그날 뉴스가 비면 `[]` 로 카드를 숨깁니다.
+- `picks[].issues` 의 별칭으로 `picks[].news` 도 받습니다(둘 중 하나만). 없거나 빈 배열이면 그 종목 상세에 블록이 뜨지 않습니다.
+- **종목별 이슈는 그날 추천(top picks)에 남은 종목만** 씁니다. 탈락 종목의 뉴스는 `replacements[].reason` 에 적습니다.
+- `update_data.py` 가 형식을 검증합니다(`title`/`summary` 누락, 배열 아님 → 0 이 아닌 코드로 중단).
+
 ## 되돌리기
 
 ```bash

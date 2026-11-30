@@ -656,3 +656,69 @@ body.modal-open { overflow: hidden; }
   .hist-tbl th:nth-child(3), .hist-tbl td:nth-child(3) { width: 20%; }
   .hist-tbl th:nth-child(4), .hist-tbl td:nth-child(4) { width: 14%; }
 }
+
+/* ============================================================================
+   v3.1 — 오늘 제외(탈락)·교체 종목
+   ========================================================================== */
+.card.reps { border-color: color-mix(in srgb, var(--warn) 26%, var(--line)); }
+.reps .ptag, .rep-card .ptag {
+  display: inline-block; height: auto; line-height: 1.45; padding: 0 4px; margin-right: 4px; vertical-align: 1px;
+}
+.reps-wide { display: none; }
+table.reps { table-layout: fixed; }
+table.reps th:nth-child(1), table.reps td:nth-child(1) { width: 42px; }
+table.reps th:nth-child(2), table.reps td:nth-child(2) { width: 17%; }
+table.reps th:nth-child(3), table.reps td:nth-child(3) { width: 100px; }
+table.reps th:nth-child(5), table.reps td:nth-child(5) { width: 30%; }
+table.reps td.rep-why { color: var(--txt-2); word-break: keep-all; line-height: 1.5; }
+table.reps td.rep-addcol { border-left: 1px dashed var(--line); padding-left: 9px; }
+table.reps td.rep-addcol b { color: var(--ok); }
+table.reps td.rep-addcol .tiny { line-height: 1.45; }
+.reps .rep-sub { margin-top: 2px; word-break: keep-all; line-height: 1.45; }
+
+.reps-narrow { display: grid; gap: 8px; }
+.rep-card {
+  border: 1px solid var(--line); border-left: 3px solid color-mix(in srgb, var(--up) 55%, transparent);
+  border-radius: 11px; background: var(--panel-2); padding: 9px 10px;
+}.rep-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.rep-top .rep-nm { font-size: 13px; color: var(--txt); }
+.rep-top .rep-verd { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.rep-top .rep-verd b { font-size: 12px; }
+.rep-card .rep-why { color: var(--txt-2); margin-top: 5px; word-break: keep-all; line-height: 1.5; }
+.rep-flow {
+  display: flex; align-items: center; gap: 5px; margin: 7px 0 5px;
+  font-size: 10.5px; color: var(--dim);
+}
+.rep-flow span[aria-hidden] { color: var(--ok); font-weight: 800; }
+.rep-new {
+  border-top: 1px dashed var(--line); padding-top: 6px;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.rep-new > b { color: var(--ok); font-size: 12.5px; }
+.rep-new .tiny { line-height: 1.45; }
+
+@media (min-width: 720px) {
+  .reps-wide { display: block; }
+  .reps-narrow { display: none; }
+}
+
+/* ============================================================================
+   v3.1 — 📰 시장 공통 이슈 · 종목별 이슈/뉴스
+   ========================================================================== */
+.card.issues { border-color: color-mix(in srgb, var(--acc) 26%, var(--line)); }
+.issue-list { display: grid; gap: 0; }
+.issue { border-top: 1px solid var(--line); padding: 8px 0; }
+.issue:first-child { border-top: 0; padding-top: 2px; }
+.issue:last-child { padding-bottom: 2px; }
+.issue-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.issue-top .pill { flex: 0 0 auto; }
+.issue-date { margin-left: auto; }
+.issue-ti { font-size: 12px; font-weight: 700; color: var(--txt); margin-top: 4px; line-height: 1.45; word-break: keep-all; }
+.issue-sum { color: var(--txt-2); line-height: 1.5; margin-top: 3px; word-break: keep-all; }
+.pick-news { margin: 2px 0 10px; }
+.pick-news h4 { margin: 0 0 2px; }
+.pick-news .issue { padding: 7px 0; }
+@media (min-width: 720px) {
+  .issue-ti { font-size: 12.5px; }
+  .issue-sum { font-size: 11px; }
+}

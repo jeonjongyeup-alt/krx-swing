@@ -161,6 +161,12 @@
     { id: "ema20", cat: "시장 지표", term: "20EMA · 20일선", en: "20일 이동평균", label: "20일선",
       short: "한 달(20거래일) 종가의 평균. 단기 흐름의 기준선입니다.",
       app: "종목 차트의 노란 20일선이 가격 아래에 있으면 단기 반등, 위에 있으면 아직 하락 흐름으로 읽습니다. 차트는 20번째 봉부터 그립니다." },
+    { id: "ecc20", cat: "시장 지표", term: "20EMA 이격도", en: "EMA20 deviation", label: "20EMA 이격 +28.6%",
+      short: "종가가 20일선에서 얼마나 떨어져 있는지를 %로 본 값입니다. 클수록 단기 과열입니다.",
+      app: "이격 +25%를 넘으면 신규 진입은 피합니다. RFHIC은 목표가 달성과 이격 +28.6%가 겹쳐 오늘 추천에서 제외했습니다." },
+    { id: "rs", cat: "시장 지표", term: "상대강도 (지수 대비)", en: "relative strength vs index", label: "지수 대비 -6.0%p",
+      short: "같은 날 지수 등락률과 그 종목 등락률의 차이입니다(%p). 마이너스면 시장보다 뒤처졌습니다.",
+      app: "지수가 +6.21% 오른 날 셀트리온은 +0.23%로 -5.98%p — 자금이 다른 곳으로 간 것으로 보고 교체했습니다. 추세가 살아 있어도 상대강도가 꺾이면 후보에서 뺍니다." },
     { id: "rsi", cat: "시장 지표", term: "RSI(14)", en: "상대강도지수", label: "RSI<30",
       short: "최근 14일 상승폭과 하락폭의 비율(0~100). 30 아래면 과매도, 70 위면 과열입니다.",
       app: "Track B 는 RSI 30 미만(과매도)만 매수 후보로 씁니다. RSI 높은 과열 추격은 2년 검증에서 성적이 나빴습니다." },
@@ -611,6 +617,145 @@
       '</div>';
   }
 
+  /* ------------------------------------------------------------------ *
+   * 6b. 렌더 — 오늘 제외(탈락)·교체 종목 (data.replacements)
+   *   항목: {track, droppedName, droppedCode, verdict, droppedPct, reason,
+   *          addedName, addedCode, addedClose, addedChange, addedTarget,
+   *          addedMarket, addedSector, addedReason}
+   *   루트 배열 또는 {asOf, label, rows:[…]} 객체 둘 다 받는다.
+   * ------------------------------------------------------------------ */
+  function replacementRows() {
+    var rep = D.replacements;
+    var list = Array.isArray(rep) ? rep : (rep && Array.isArray(rep.rows) ? rep.rows : []);
+    return list.filter(function (r) { return r && (r.droppedName || r.addedName); });
+  }
+  function replacementAsOf() {
+    var rep = D.replacements;
+    var d = (Array.isArray(rep) ? "" : (rep && (rep.asOf || rep.label))) || D.replacementsAsOf || "";
+    return String(d || (D.meta || {}).baseDateLabel || "");
+  }
+
+  function renderReplacements() {
+    var box = $("#replacementsBox");
+    if (!box) return;
+    var rows = replacementRows();
+    if (!rows.length) { box.innerHTML = ""; return; }
+
+    var asOf = replacementAsOf();
+    var asOfTxt = /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? mmdd(asOf) : asOf;
+    var trkA = rows.filter(function (r) { return String(r.track || "A").toUpperCase() !== "B"; }).length;
+    var trkB = rows.length - trkA;
+
+    function tag(t) {
+      var id = String(t || "A").toUpperCase() === "B" ? "B" : "A";
+      return '<span class="ptag ' + id.toLowerCase() + '" title="Track ' + id + '">' + id + '</span>';
+    }
+    function pv(v) { return (v === null || v === undefined || isNaN(v)) ? "—" : pct(v); }
+    function addedHtml(r) {
+      var sub = [r.addedMarket, r.addedSector].filter(function (x) { return !!x; }).map(esc).join(" · ");
+      return '<b>' + esc(r.addedName) + '</b> <span class="tiny muted nw">' + esc(r.addedCode || "") + '</span>' +
+        (sub ? '<div class="tiny muted">' + sub + '</div>' : '') +
+        (r.addedClose ? '<div class="tiny num nw">종가 ' + nf(r.addedClose) +
+          ' <span class="' + signCls(r.addedChange) + '">' + pv(r.addedChange) + '</span>' +
+          (r.addedTarget ? ' · 목표 ' + nf(r.addedTarget) : '') + '</div>' : '') +
+        (r.addedReason ? '<div class="tiny muted rep-sub">' + esc(r.addedReason) + '</div>' : '');
+    }
+
+    var wide = '<div class="tbl-wrap reps-wide"><table class="min reps"><thead><tr>' +
+        '<th class="c">트랙</th><th>제외 종목</th><th class="r">판정 · 당일</th><th>탈락 사유</th><th class="rep-addcol">대체 신규 종목</th>' +
+      '</tr></thead><tbody>' + rows.map(function (r) {
+        return '<tr>' +
+          '<td class="c">' + tag(r.track) + '</td>' +
+          '<td><b>' + esc(r.droppedName) + '</b><div class="tiny muted nw">' + esc(r.droppedCode || "") + '</div></td>' +
+          '<td class="r"><div>' + verdictPill(r.verdict) + '</div>' +
+            '<div class="tiny num nw ' + signCls(r.droppedPct) + '">' + pv(r.droppedPct) + '</div></td>' +
+          '<td class="rep-why">' + esc(r.reason || "") + '</td>' +
+          '<td class="rep-addcol">' + addedHtml(r) + '</td>' +
+        '</tr>';
+      }).join("") + '</tbody></table></div>';
+
+    var narrow = '<div class="reps-narrow">' + rows.map(function (r) {
+      return '<div class="rep-card">' +
+        '<div class="rep-top">' + tag(r.track) +
+          '<b class="rep-nm">' + esc(r.droppedName) + '</b>' +
+          '<span class="tiny muted nw">' + esc(r.droppedCode || "") + '</span>' +
+          '<span class="rep-verd">' + verdictPill(r.verdict) +
+            ' <b class="num nw ' + signCls(r.droppedPct) + '">' + pv(r.droppedPct) + '</b></span>' +
+        '</div>' +
+        '<div class="tiny rep-why">' + esc(r.reason || "") + '</div>' +
+        '<div class="rep-flow"><span aria-hidden="true">↓</span><span class="tiny muted">대체 신규</span></div>' +
+        '<div class="rep-new">' + addedHtml(r) + '</div>' +
+      '</div>';
+    }).join("") + '</div>';
+
+    box.innerHTML =
+      '<div class="card reps">' +
+        '<div class="card-head"><h2>🔄 오늘 제외(탈락)·교체 종목</h2>' +
+          '<span class="aside">' + esc(asOfTxt) + ' 종가 기준 · ' + rows.length + '건</span></div>' +
+        '<p class="tiny muted" style="margin:0 0 9px">직전 추천에서 <b>빠진 종목과 그 사유</b>, 대신 <b>새로 넣은 종목</b>입니다.' +
+          ' 제외는 오늘 추천 목록에서 빼는 뜻이며, 보유 중인 종목을 기계적으로 팔라는 신호는 아닙니다.</p>' +
+        wide + narrow +
+        hintsRow(["target", "ecc20", "gap", "rs", "flow"]) +
+        '<p class="tiny muted" style="margin:6px 0 0">' +
+          (trkA ? 'Track A ' + trkA + '건' : '') + (trkA && trkB ? ' · ' : '') + (trkB ? 'Track B ' + trkB + '건' : '') +
+          ' — 판정은 제외 직전 거래일 종가 기준입니다.</p>' +
+      '</div>';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 6c. 렌더 — 📰 시장 공통 이슈 (data.commonIssues)
+   *   [{date, time, cat, impact, title, summary}] — impact: 호재 / 주의 / 참고
+   *   {asOf, items:[…]} 형태도 받는다. 종목별 이슈는 picks[].issues 로 각 종목 상세에 뜬다.
+   * ------------------------------------------------------------------ */
+  function issueImpactPill(v) {
+    var s = String(v || "").trim();
+    if (!s) return "";
+    var cls = /호재|수혜|상향/.test(s) ? "up" : /주의|악재|위험|하향/.test(s) ? "warn" : "acc";
+    return '<span class="pill sm ' + cls + '">' + esc(s) + '</span>';
+  }
+  function issueWhen(it) {
+    var d = /^\d{4}-\d{2}-\d{2}$/.test(String(it.date || "")) ? mmdd(it.date) : String(it.date || "");
+    return (d + (it.time ? " " + it.time : "")).trim();
+  }
+  function commonIssueItems() {
+    var src = D.commonIssues;
+    var list = Array.isArray(src) ? src : (src && Array.isArray(src.items) ? src.items : []);
+    return list.filter(function (x) { return x && (x.title || x.summary); });
+  }
+
+  function renderCommonIssues() {
+    var box = $("#issuesBox");
+    if (!box) return;
+    var items = commonIssueItems();
+    if (!items.length) { box.innerHTML = ""; return; }
+
+    var src = D.commonIssues || {};
+    var asOf = (Array.isArray(src) ? "" : (src.asOf || src.label)) || D.commonIssuesAsOf || "";
+    if (!asOf) {
+      asOf = items.map(function (x) { return String(x.date || ""); }).sort().pop() || (D.meta || {}).baseDate || "";
+    }
+    var asOfTxt = /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? mmdd(asOf) : asOf;
+
+    var html = items.map(function (it) {
+      return '<div class="issue">' +
+        '<div class="issue-top">' + issueImpactPill(it.impact) +
+          (it.cat ? '<span class="chip">' + esc(it.cat) + '</span>' : '') +
+          '<span class="tiny muted issue-date nw">' + esc(issueWhen(it)) + '</span>' +
+        '</div>' +
+        '<div class="issue-ti">' + esc(it.title || it.summary) + '</div>' +
+        (it.title && it.summary ? '<div class="issue-sum tiny muted">' + esc(it.summary) + '</div>' : '') +
+      '</div>';
+    }).join("");
+
+    box.innerHTML =
+      '<div class="card issues">' +
+        '<div class="card-head"><h2>📰 시장 공통 이슈</h2>' +
+          '<span class="aside">' + esc(asOfTxt) + ' · ' + items.length + '건</span></div>' +
+        '<div class="issue-list">' + html + '</div>' +
+        '<p class="tiny muted" style="margin:8px 0 0">시장·정책·수급 공통 재료입니다. 종목별 뉴스는 아래 각 종목 상세에 따로 표시됩니다.</p>' +
+      '</div>';
+  }
+
   function scoreBars(s) {
     var cells = [["수급·매집", s.a1], ["추세·이평", s.a2], ["모멘텀", s.a3], ["가격구조", s.a4]];
     return '<div class="scorebars">' + cells.map(function (c) {
@@ -633,6 +778,25 @@
     }).join("");
   }
 
+  function pickIssuesHtml(p) {
+    var list = p.issues || p.news;
+    if (!Array.isArray(list)) return "";
+    list = list.filter(function (x) { return x && (x.title || x.summary); });
+    if (!list.length) return "";
+    return '<div class="pick-news">' +
+      '<h4>📰 종목 주요 이슈 · 뉴스</h4>' +
+      '<div class="issue-list">' + list.map(function (it) {
+        return '<div class="issue">' +
+          '<div class="issue-top">' + issueImpactPill(it.impact) +
+            '<span class="tiny muted issue-date nw">' + esc(issueWhen(it)) + '</span>' +
+          '</div>' +
+          '<div class="issue-ti">' + esc(it.title || it.summary) + '</div>' +
+          (it.title && it.summary ? '<div class="issue-sum tiny muted">' + esc(it.summary) + '</div>' : '') +
+        '</div>';
+      }).join("") + '</div>' +
+    '</div>';
+  }
+
   function pickCardHtml(p, trackId) {
     var isB = trackId === "B";
     var stopLbl = isB ? "-7%" : "-5%";
@@ -651,6 +815,7 @@
       '</button>' +
       '<div class="pick-body">' +
         (p.summary ? '<p class="pick-sum">' + esc(p.summary) + '</p>' : '') +
+        pickIssuesHtml(p) +
         '<div class="chart-head">' +
           '<h4>최근 60거래일 일봉 · 20일선</h4>' +
           '<div class="chart-links">' +
@@ -2194,7 +2359,9 @@
     renderOneLiner();
     renderIntraday();
     renderMarket();
+    renderCommonIssues();
     renderCompare();
+    renderReplacements();
     renderPicks();
     renderTrackB();
     renderHoldings();
