@@ -15,26 +15,20 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-11-30",
     "baseDateLabel": "11/30(월) 종가 기준",
-    "updatedAt": "2026-12-01T08:08:05+09:00",
-    "updatedLabel": "2026-12-01 08:08 갱신",
+    "updatedAt": "2026-12-01T08:53:36+09:00",
+    "updatedLabel": "2026-12-01 08:53 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
         "id": "morning",
         "label": "아침 시초가 갭 점검",
-        "when": "12/01(화) 08:52",
+        "when": "12/2(수) 08:52",
         "status": "pending"
       },
       {
         "id": "evening",
         "label": "저녁 퀀트 재분석",
-        "when": "12/01(화) 17:55",
-        "status": "pending"
-      },
-      {
-        "id": "weekly",
-        "label": "주간 A/B 성적 총평가",
-        "when": "12/04(금) 19:00",
+        "when": "12/1(화) 17:55",
         "status": "pending"
       }
     ]
@@ -1962,56 +1956,101 @@ window.KRX_DATA = {
   },
   "morning": {
     "status": "done",
-    "statusLabel": "11/30(월) 08:52 점검 완료",
-    "lastRun": "2026-11-30 08:54",
+    "statusLabel": "12/1(화) 08:52 점검 완료",
+    "lastRun": "2026-12-01 08:54",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "미 증시 반등(나스닥 +2.31%·반도체 +4.69%)·원/달러 1,333원·증안펀드 10.7조 회의로 갭상승 출발 가능성. 공개 API상 동시호가 예상체결가는 미제공이라 09:30 장중 점검에서 실제 시가 확정(신규 악재 공시 0건).",
+    "note": "미 증시 나스닥 +1.45%·필라델피아 +2.74% 강세, 환율 1,326원대 안정. Track A 5종목·Track B 5종목 전 종목 시초가 갭 -1.76%~+1.21% 보합권으로 갭 과열·악재 공시 없음(전 종목 기준 충족).",
     "gapRule": ["Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할", "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"],
     "checks": [
       {
-        "name": "셀트리온",
-        "code": "068270",
-        "prevClose": 221000,
-        "preOpen": 221000,
-        "gapPct": 0.0,
-        "verdictA": "09:00 시가 +5% 미만 시 진입",
-        "verdictB": "09:00 시가 +2% 미만 시 진입"
-      },
-      {
-        "name": "RFHIC",
-        "code": "218410",
-        "prevClose": 66200,
-        "preOpen": 66200,
-        "gapPct": 0.0,
-        "verdictA": "09:00 시가 +5% 미만 시 진입",
-        "verdictB": "09:00 시가 +2% 미만 시 진입"
+        "name": "에스에이엠티",
+        "code": "031330",
+        "prevClose": 7380,
+        "preOpen": 7250,
+        "gapPct": -1.76,
+        "verdictA": "진입 가능",
+        "verdictB": null
       },
       {
         "name": "한미사이언스",
         "code": "008930",
-        "prevClose": 58200,
-        "preOpen": 58200,
-        "gapPct": 0.0,
-        "verdictA": "09:00 시가 +5% 미만 시 진입",
-        "verdictB": "09:00 시가 +2% 미만 시 진입"
+        "prevClose": 60300,
+        "preOpen": 60600,
+        "gapPct": 0.5,
+        "verdictA": "진입 가능",
+        "verdictB": null
       },
       {
         "name": "이수스페셜티케미컬",
         "code": "457190",
-        "prevClose": 86200,
-        "preOpen": 86200,
-        "gapPct": 0.0,
-        "verdictA": "09:00 시가 +5% 미만 시 진입",
-        "verdictB": "09:00 시가 +2% 미만 시 진입"
+        "prevClose": 89600,
+        "preOpen": 89700,
+        "gapPct": 0.11,
+        "verdictA": "진입 가능",
+        "verdictB": null
       },
       {
-        "name": "SFA",
-        "code": "056190",
-        "prevClose": 27100,
-        "preOpen": 27100,
-        "gapPct": 0.0,
-        "verdictA": "09:00 시가 +5% 미만 시 진입",
-        "verdictB": "09:00 시가 +2% 미만 시 진입"
+        "name": "쏠리드",
+        "code": "050890",
+        "prevClose": 9970,
+        "preOpen": 9960,
+        "gapPct": -0.1,
+        "verdictA": "진입 가능",
+        "verdictB": null
+      },
+      {
+        "name": "삼성생명",
+        "code": "032830",
+        "prevClose": 259000,
+        "preOpen": 261500,
+        "gapPct": 0.97,
+        "verdictA": "진입 가능",
+        "verdictB": null
+      },
+      {
+        "name": "기업은행",
+        "code": "024110",
+        "prevClose": 18960,
+        "preOpen": 19190,
+        "gapPct": 1.21,
+        "verdictA": null,
+        "verdictB": "진입 가능"
+      },
+      {
+        "name": "삼성카드",
+        "code": "029780",
+        "prevClose": 43500,
+        "preOpen": 43450,
+        "gapPct": -0.11,
+        "verdictA": null,
+        "verdictB": "진입 가능"
+      },
+      {
+        "name": "NH투자증권",
+        "code": "005940",
+        "prevClose": 25300,
+        "preOpen": 25000,
+        "gapPct": -1.19,
+        "verdictA": null,
+        "verdictB": "진입 가능"
+      },
+      {
+        "name": "삼성증권",
+        "code": "016360",
+        "prevClose": 82500,
+        "preOpen": 81100,
+        "gapPct": -1.7,
+        "verdictA": null,
+        "verdictB": "진입 가능"
+      },
+      {
+        "name": "코리안리",
+        "code": "003690",
+        "prevClose": 11920,
+        "preOpen": 11830,
+        "gapPct": -0.76,
+        "verdictA": null,
+        "verdictB": "진입 가능"
       }
     ],
     "postReview": [
