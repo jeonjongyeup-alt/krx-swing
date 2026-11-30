@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-11-30",
     "baseDateLabel": "11/30(월) 종가 기준",
-    "updatedAt": "2026-11-30T19:58:27+09:00",
-    "updatedLabel": "2026-11-30 19:58 갱신",
+    "updatedAt": "2026-12-01T08:01:45+09:00",
+    "updatedLabel": "2026-12-01 08:01 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -73,7 +73,20 @@ window.KRX_DATA = {
         "atr": 4.4
       }
     ],
-    "breadth": "유동성 통과 576종목 중 200EMA 위 174개(30.2%) · 60EMA 위 39.9% · 중위 RSI 51.9 · 중위 ATR 7.4%",
+    "breadth": {
+      "asOf": "2026-11-30",
+      "universe": 1202,
+      "short": 70.1,
+      "mid": 30.9,
+      "long": 18.6,
+      "above20": 843,
+      "above60": 372,
+      "above200": 224,
+      "label": "보수적",
+      "tone": "bad",
+      "note": "분석 유니버스 1,202종목 종가 기준 · 20일선 위 70.1% · 60일선 위 30.9% · 200일선 위 18.6%",
+      "rule": "🟢 20일선 위 60%↑ 그리고 60일선 위 50%↑ / 🔴 20일선 위 35%↓ 또는 60일선 위 30%↓ 또는 200일선 위 25%↓ / 그 외 🟡"
+    },
     "notes": ["11/30 수급: 코스피 외국인 +2조8,791억(8/14 이후 최대)·개인 -2조6,994억·기관 -1조251억 / 코스닥 기관 +2,832억·외국인 -679억.", "외국인 매수는 삼성전자 9,500억·SK하이닉스 1조3,805억에 집중 — 종가 물량 4.45조가 마감 직전 체결되며 지수 급등.", "증안펀드 10조7,600억 납입 11/30 개시 + 규모 추가 확대 합의(구체 규모 미발표, 최대 20조 거론).", "직전 추천 5종목은 11/30 평균 +4.42%(RFHIC 목표 +10% 도달, SFA 진입 금지) — 코스피 +6.21% 대비 -1.79%p."],
     "events": [
       {
@@ -244,7 +257,61 @@ window.KRX_DATA = {
               "title": "당일 특이 공시·개별 악재 0건",
               "summary": "공시·뉴스상 악재는 확인되지 않았고, 외국인 5일 +75억·기관 +22억 수급만 확인됩니다."
             }
-          ]
+          ],
+          "profitStatus": "흑자",
+          "profitNote": "2026.3Q 영업이익 +863억 · 순이익 +716억",
+          "profitDetail": {
+            "period": "2026.3Q",
+            "op": 863.0,
+            "net": 716.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "눌림 대기",
+            "overheated": true,
+            "reason": "당일 +5.6% 급등",
+            "basis": 6990,
+            "zoneLow": 6760,
+            "zoneHigh": 6990,
+            "chaseCap": null,
+            "note": "종가 -8~-5%(6,760~6,990원) · 5일선 6,990원",
+            "ma5": 6990,
+            "ma20": 7160,
+            "dev20": 2.7
+          },
+          "firstTakeProfit": {
+            "price": 7330,
+            "pct": 5.0,
+            "basis": 6990,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어 (눌림 구간 상단 기준)"
+          },
+          "secondTakeProfit": {
+            "price": 8085,
+            "pct": 10.0,
+            "basis": 7350,
+            "note": "기존 목표가(종가 +10%) 그대로 · 눌림 진입 시 +15.7%"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 65,
+            "wins": 29,
+            "winRate": 44.6,
+            "hit5Pct": 53.8,
+            "avgHold": 2.9,
+            "avgWin": 9.44,
+            "avgLoss": -4.86,
+            "payoff": 1.94,
+            "ev": 1.52,
+            "targets": 26,
+            "stops": 35,
+            "times": 4,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+          }
         },
         {
           "rank": 2,
@@ -370,7 +437,61 @@ window.KRX_DATA = {
               "title": "자사주 448,286주(94억 원) 소각 변경상장",
               "summary": "11/30 변경상장으로 유통물량이 줄어 물량 부담이 사라졌습니다. 호재 소멸 뒤에도 수급은 유지되는지 확인이 필요합니다."
             }
-          ]
+          ],
+          "profitStatus": "흑자",
+          "profitNote": "2026.3Q 영업이익 +192억 · 순이익 +156억",
+          "profitDetail": {
+            "period": "2026.3Q",
+            "op": 192.0,
+            "net": 156.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "눌림 대기",
+            "overheated": true,
+            "reason": "20일선 +12.9% 이격",
+            "basis": 57000,
+            "zoneLow": 53200,
+            "zoneHigh": 57000,
+            "chaseCap": null,
+            "note": "종가 -8~-5%(53,200~57,000원) · 5일선 55,700원 · 20일선 53,200원",
+            "ma5": 55700,
+            "ma20": 53200,
+            "dev20": 12.9
+          },
+          "firstTakeProfit": {
+            "price": 59800,
+            "pct": 5.0,
+            "basis": 57000,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어 (눌림 구간 상단 기준)"
+          },
+          "secondTakeProfit": {
+            "price": 66110,
+            "pct": 10.0,
+            "basis": 60100,
+            "note": "기존 목표가(종가 +10%) 그대로 · 눌림 진입 시 +16.0%"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 46,
+            "wins": 19,
+            "winRate": 41.3,
+            "hit5Pct": 50.0,
+            "avgHold": 4.4,
+            "avgWin": 8.3,
+            "avgLoss": -4.81,
+            "payoff": 1.72,
+            "ev": 0.6,
+            "targets": 15,
+            "stops": 26,
+            "times": 5,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+          }
         },
         {
           "rank": 3,
@@ -496,7 +617,61 @@ window.KRX_DATA = {
               "title": "당일 특이 공시·개별 악재 0건",
               "summary": "개별 악재는 없고 기관 5일 +298억 순매수와 반도체 재료·부품 테마(+4.65%) 동행이 이어졌습니다."
             }
-          ]
+          ],
+          "profitStatus": "적자",
+          "profitNote": "2026.3Q 영업적자 -45억 · 순손실 -39억",
+          "profitDetail": {
+            "period": "2026.3Q",
+            "op": -45.0,
+            "net": -39.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "눌림 대기",
+            "overheated": true,
+            "reason": "20일선 +22.3% 이격",
+            "basis": 85200,
+            "zoneLow": 82500,
+            "zoneHigh": 85200,
+            "chaseCap": null,
+            "note": "종가 -8~-5%(82,500~85,200원) · 5일선 82,500원",
+            "ma5": 82500,
+            "ma20": 73300,
+            "dev20": 22.3
+          },
+          "firstTakeProfit": {
+            "price": 89400,
+            "pct": 5.0,
+            "basis": 85200,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어 (눌림 구간 상단 기준)"
+          },
+          "secondTakeProfit": {
+            "price": 98670,
+            "pct": 10.0,
+            "basis": 89700,
+            "note": "기존 목표가(종가 +10%) 그대로 · 눌림 진입 시 +15.8%"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 69,
+            "wins": 27,
+            "winRate": 39.1,
+            "hit5Pct": 52.2,
+            "avgHold": 2.6,
+            "avgWin": 9.51,
+            "avgLoss": -5.0,
+            "payoff": 1.9,
+            "ev": 0.68,
+            "targets": 25,
+            "stops": 42,
+            "times": 2,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+          }
         },
         {
           "rank": 4,
@@ -622,7 +797,61 @@ window.KRX_DATA = {
               "title": "스페이스X 8만 곳 기지국 구축 보도 → 통신장비 +6.3%",
               "summary": "북미 DAS 수주 기대(한국투자증권)로 업종이 동반 강세였습니다. 업종 재료라 다음 날 갭 관리가 핵심입니다."
             }
-          ]
+          ],
+          "profitStatus": "혼조",
+          "profitNote": "2026.3Q 영업이익 +51억 · 순손실 -94억",
+          "profitDetail": {
+            "period": "2026.3Q",
+            "op": 51.0,
+            "net": -94.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "눌림 대기",
+            "overheated": true,
+            "reason": "당일 +6.7% 급등 · 20일선 +23.0% 이격",
+            "basis": 9530,
+            "zoneLow": 9230,
+            "zoneHigh": 9530,
+            "chaseCap": null,
+            "note": "종가 -8~-5%(9,230~9,530원)",
+            "ma5": 8650,
+            "ma20": 8160,
+            "dev20": 23.0
+          },
+          "firstTakeProfit": {
+            "price": 10000,
+            "pct": 5.0,
+            "basis": 9530,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어 (눌림 구간 상단 기준)"
+          },
+          "secondTakeProfit": {
+            "price": 11044,
+            "pct": 10.0,
+            "basis": 10040,
+            "note": "기존 목표가(종가 +10%) 그대로 · 눌림 진입 시 +15.9%"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 61,
+            "wins": 19,
+            "winRate": 31.1,
+            "hit5Pct": 55.7,
+            "avgHold": 3.1,
+            "avgWin": 9.27,
+            "avgLoss": -5.0,
+            "payoff": 1.85,
+            "ev": -0.56,
+            "targets": 17,
+            "stops": 42,
+            "times": 2,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+          }
         },
         {
           "rank": 5,
@@ -748,7 +977,61 @@ window.KRX_DATA = {
               "title": "보험업 +7% · 증안펀드 확대 기대",
               "summary": "금융·보험 섹터 동반 강세와 기관 5일 +110억이 겹쳤습니다. 다만 당일 +9.98% 급등해 시초가 갭 관리가 필요합니다."
             }
-          ]
+          ],
+          "profitStatus": "흑자",
+          "profitNote": "2026.2Q 영업이익 +6,226억 · 순이익 +7,274억",
+          "profitDetail": {
+            "period": "2026.2Q",
+            "op": 6226.0,
+            "net": 7274.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "눌림 대기",
+            "overheated": true,
+            "reason": "당일 +10.0% 급등",
+            "basis": 246000,
+            "zoneLow": 238000,
+            "zoneHigh": 246000,
+            "chaseCap": null,
+            "note": "종가 -8~-5%(238,000~246,000원) · 20일선 244,500원",
+            "ma5": 234500,
+            "ma20": 244500,
+            "dev20": 6.0
+          },
+          "firstTakeProfit": {
+            "price": 258000,
+            "pct": 5.0,
+            "basis": 246000,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어 (눌림 구간 상단 기준)"
+          },
+          "secondTakeProfit": {
+            "price": 284900,
+            "pct": 10.0,
+            "basis": 259000,
+            "note": "기존 목표가(종가 +10%) 그대로 · 눌림 진입 시 +15.8%"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 60,
+            "wins": 24,
+            "winRate": 40.0,
+            "hit5Pct": 56.7,
+            "avgHold": 3.2,
+            "avgWin": 9.14,
+            "avgLoss": -4.92,
+            "payoff": 1.86,
+            "ev": 0.7,
+            "targets": 21,
+            "stops": 35,
+            "times": 4,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+          }
         }
       ]
     },
@@ -896,7 +1179,61 @@ window.KRX_DATA = {
               "title": "금융·보험 섹터 동반 강세 (증안펀드 확대 기대)",
               "summary": "증안펀드 10.76조 납입 개시와 추가 확대 합의 기대 속 금융·보험 섹터 동반 강세. 다만 Track B 5종목이 전원 금융이라 한 섹터 쏠림은 유의."
             }
-          ]
+          ],
+          "profitStatus": "흑자",
+          "profitNote": "2026.2Q 영업이익 +9,151억 · 순이익 +6,895억",
+          "profitDetail": {
+            "period": "2026.2Q",
+            "op": 9151.0,
+            "net": 6895.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "즉시·분할 가능",
+            "overheated": false,
+            "reason": "",
+            "basis": 18950,
+            "zoneLow": null,
+            "zoneHigh": null,
+            "chaseCap": 19320,
+            "note": "종가 부근 1차 + 당일 눌림 2차로 분할 매수",
+            "ma5": 18750,
+            "ma20": 19010,
+            "dev20": -0.3
+          },
+          "firstTakeProfit": {
+            "price": 19890,
+            "pct": 5.0,
+            "basis": 18950,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어"
+          },
+          "secondTakeProfit": {
+            "price": 20845,
+            "pct": 10.0,
+            "basis": 18950,
+            "note": "기존 목표가(종가 +10%) 그대로"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 20,
+            "wins": 8,
+            "winRate": 40.0,
+            "hit5Pct": 35.0,
+            "avgHold": 11.6,
+            "avgWin": 6.36,
+            "avgLoss": -4.35,
+            "payoff": 1.46,
+            "ev": -0.07,
+            "targets": 3,
+            "stops": 5,
+            "times": 12,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+          }
         },
         {
           "rank": 2,
@@ -1022,7 +1359,61 @@ window.KRX_DATA = {
               "title": "금융·보험 섹터 동반 강세 (증안펀드 확대 기대)",
               "summary": "증안펀드 10.76조 납입 개시와 추가 확대 합의 기대 속 금융·보험 섹터 동반 강세. 다만 Track B 5종목이 전원 금융이라 한 섹터 쏠림은 유의."
             }
-          ]
+          ],
+          "profitStatus": "흑자",
+          "profitNote": "2026.2Q 영업이익 +2,086억 · 순이익 +1,542억",
+          "profitDetail": {
+            "period": "2026.2Q",
+            "op": 2086.0,
+            "net": 1542.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "즉시·분할 가능",
+            "overheated": false,
+            "reason": "",
+            "basis": 43400,
+            "zoneLow": null,
+            "zoneHigh": null,
+            "chaseCap": 44250,
+            "note": "종가 부근 1차 + 당일 눌림 2차로 분할 매수",
+            "ma5": 41400,
+            "ma20": 41400,
+            "dev20": 4.8
+          },
+          "firstTakeProfit": {
+            "price": 45550,
+            "pct": 5.0,
+            "basis": 43400,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어"
+          },
+          "secondTakeProfit": {
+            "price": 47740,
+            "pct": 10.0,
+            "basis": 43400,
+            "note": "기존 목표가(종가 +10%) 그대로"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 20,
+            "wins": 8,
+            "winRate": 40.0,
+            "hit5Pct": 50.0,
+            "avgHold": 11.6,
+            "avgWin": 6.51,
+            "avgLoss": -5.47,
+            "payoff": 1.19,
+            "ev": -0.67,
+            "targets": 4,
+            "stops": 8,
+            "times": 8,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+          }
         },
         {
           "rank": 3,
@@ -1148,7 +1539,61 @@ window.KRX_DATA = {
               "title": "금융·보험 섹터 동반 강세 (증안펀드 확대 기대)",
               "summary": "증안펀드 10.76조 납입 개시와 추가 확대 합의 기대 속 금융·보험 섹터 동반 강세. 다만 Track B 5종목이 전원 금융이라 한 섹터 쏠림은 유의."
             }
-          ]
+          ],
+          "profitStatus": "흑자",
+          "profitNote": "2026.2Q 영업이익 +6,812억 · 순이익 +4,894억",
+          "profitDetail": {
+            "period": "2026.2Q",
+            "op": 6812.0,
+            "net": 4894.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "눌림 대기",
+            "overheated": true,
+            "reason": "20일선 +10.0% 이격",
+            "basis": 23900,
+            "zoneLow": 22900,
+            "zoneHigh": 23900,
+            "chaseCap": null,
+            "note": "종가 -8~-5%(22,900~23,900원) · 5일선 23,100원 · 20일선 22,900원",
+            "ma5": 23100,
+            "ma20": 22900,
+            "dev20": 10.0
+          },
+          "firstTakeProfit": {
+            "price": 25050,
+            "pct": 5.0,
+            "basis": 23900,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어 (눌림 구간 상단 기준)"
+          },
+          "secondTakeProfit": {
+            "price": 27720,
+            "pct": 10.0,
+            "basis": 25200,
+            "note": "기존 목표가(종가 +10%) 그대로 · 눌림 진입 시 +16.0%"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 32,
+            "wins": 14,
+            "winRate": 43.8,
+            "hit5Pct": 68.8,
+            "avgHold": 6.8,
+            "avgWin": 7.94,
+            "avgLoss": -6.07,
+            "payoff": 1.31,
+            "ev": 0.06,
+            "targets": 11,
+            "stops": 15,
+            "times": 6,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+          }
         },
         {
           "rank": 4,
@@ -1274,7 +1719,61 @@ window.KRX_DATA = {
               "title": "금융·보험 섹터 동반 강세 (증안펀드 확대 기대)",
               "summary": "증안펀드 10.76조 납입 개시와 추가 확대 합의 기대 속 금융·보험 섹터 동반 강세. 다만 Track B 5종목이 전원 금융이라 한 섹터 쏠림은 유의."
             }
-          ]
+          ],
+          "profitStatus": "흑자",
+          "profitNote": "2026.2Q 영업이익 +6,758억 · 순이익 +4,882억",
+          "profitDetail": {
+            "period": "2026.2Q",
+            "op": 6758.0,
+            "net": 4882.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "눌림 대기",
+            "overheated": true,
+            "reason": "당일 +8.4% 급등 · 20일선 +11.1% 이격",
+            "basis": 77600,
+            "zoneLow": 73500,
+            "zoneHigh": 77600,
+            "chaseCap": null,
+            "note": "종가 -8~-5%(73,500~77,600원) · 20일선 73,500원",
+            "ma5": 72800,
+            "ma20": 73500,
+            "dev20": 11.1
+          },
+          "firstTakeProfit": {
+            "price": 81400,
+            "pct": 5.0,
+            "basis": 77600,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어 (눌림 구간 상단 기준)"
+          },
+          "secondTakeProfit": {
+            "price": 89870,
+            "pct": 10.0,
+            "basis": 81700,
+            "note": "기존 목표가(종가 +10%) 그대로 · 눌림 진입 시 +15.8%"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 38,
+            "wins": 15,
+            "winRate": 39.5,
+            "hit5Pct": 63.2,
+            "avgHold": 5.6,
+            "avgWin": 9.37,
+            "avgLoss": -6.62,
+            "payoff": 1.42,
+            "ev": -0.31,
+            "targets": 14,
+            "stops": 21,
+            "times": 3,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+          }
         },
         {
           "rank": 5,
@@ -1400,7 +1899,61 @@ window.KRX_DATA = {
               "title": "금융·보험 섹터 동반 강세 (증안펀드 확대 기대)",
               "summary": "증안펀드 10.76조 납입 개시와 추가 확대 합의 기대 속 금융·보험 섹터 동반 강세. 다만 Track B 5종목이 전원 금융이라 한 섹터 쏠림은 유의."
             }
-          ]
+          ],
+          "profitStatus": "흑자",
+          "profitNote": "2026.2Q 영업이익 +1,750억 · 순이익 +1,326억",
+          "profitDetail": {
+            "period": "2026.2Q",
+            "op": 1750.0,
+            "net": 1326.0,
+            "kind": "분기",
+            "source": "네이버 금융 분기 실적"
+          },
+          "pullbackEntry": {
+            "mode": "즉시·분할 가능",
+            "overheated": false,
+            "reason": "",
+            "basis": 11860,
+            "zoneLow": null,
+            "zoneHigh": null,
+            "chaseCap": 12090,
+            "note": "종가 부근 1차 + 당일 눌림 2차로 분할 매수",
+            "ma5": 11700,
+            "ma20": 12730,
+            "dev20": -6.9
+          },
+          "firstTakeProfit": {
+            "price": 12450,
+            "pct": 5.0,
+            "basis": 11860,
+            "weight": "절반",
+            "note": "절반 매도 후 나머지는 본전 손절로 방어"
+          },
+          "secondTakeProfit": {
+            "price": 13046,
+            "pct": 10.0,
+            "basis": 11860,
+            "note": "기존 목표가(종가 +10%) 그대로"
+          },
+          "winRate1y": {
+            "status": "ok",
+            "start": "2025-11-20",
+            "end": "2026-11-30",
+            "bars": 251,
+            "trades": 24,
+            "wins": 13,
+            "winRate": 54.2,
+            "hit5Pct": 41.7,
+            "avgHold": 9.5,
+            "avgWin": 5.62,
+            "avgLoss": -5.84,
+            "payoff": 0.96,
+            "ev": 0.37,
+            "targets": 5,
+            "stops": 8,
+            "times": 11,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+          }
         }
       ],
       "asOf": "2026-11-30",

@@ -977,6 +977,39 @@
     document.title = (m.title || "KRX 스윙 퀀트") + " · " + (m.baseDateLabel || "");
   }
 
+  /* ---- v4: 시장 폭(20/60/200일선 위 비율) — 1줄 칩 ---- */
+  function breadthTone(b) {
+    var t = String((b && b.tone) || "");
+    var lb = String((b && b.label) || "");
+    if (t === "good" || /좋은/.test(lb)) return { cls: "good", ico: "🟢" };
+    if (t === "bad" || /보수/.test(lb)) return { cls: "bad", ico: "🔴" };
+    return { cls: "neutral", ico: "🟡" };
+  }
+  function breadthPct(v) {
+    var n = Number(v);
+    return isNaN(n) ? "—" : (Math.round(n * 10) / 10) + "%";
+  }
+  function breadthHtml(mk) {
+    var b = (mk || {}).breadth;
+    if (!b) return "";
+    if (typeof b === "string") return '<p class="tiny muted" style="margin:8px 0 0">' + esc(b) + '</p>';
+    var tone = breadthTone(b);
+    return '<div class="breadth" role="group" aria-label="시장 폭">' +
+      '<span class="bt-temp ' + tone.cls + '">' + tone.ico + " " + esc(b.label || "중립") + '</span>' +
+      '<span class="bt-i">20일선 위 <b class="num">' + breadthPct(b.short) + '</b></span>' +
+      '<span class="bt-i">60일선 위 <b class="num">' + breadthPct(b.mid) + '</b></span>' +
+      '<span class="bt-i">200일선 위 <b class="num">' + breadthPct(b.long) + '</b></span>' +
+      (b.universe ? '<span class="bt-n">' + nf(Number(b.universe)) + '종목</span>' : '') +
+      '</div>';
+  }
+  function breadthNoteHtml(mk) {
+    var b = (mk || {}).breadth;
+    if (!b) return "";
+    if (typeof b === "string") return '<p class="tiny muted" style="margin:8px 0 0">' + esc(b) + '</p>';
+    return '<p class="tiny muted" style="margin:8px 0 0">' + esc(b.note || "") +
+      (b.rule ? '<br>기준 ' + esc(b.rule) : '') + '</p>';
+  }
+
   function renderMarket() {
     var mk = D.market || {};
     var rows = (mk.indices || []).map(function (ix) {
@@ -1009,13 +1042,14 @@
         '<div class="card-head"><h2>시장 국면</h2><span class="aside">' + esc(mk.date || "") + ' 종가</span></div>' +
         '<div class="banner"><span class="ico">📉</span><div><b>' + esc(mk.regime || "") + '</b> — ' + esc(mk.regimeNote || "") + '</div></div>' +
         '<div class="idx-strip">' + strip + '</div>' +
+        breadthHtml(mk) +
         hintsRow(["ema200", "high52", "rsi"]) +
         '<details class="fold">' +
           '<summary>지수 상세 · 메모 · 이번 주 변수 ' + (mk.events || []).length + '건</summary>' +
           '<div class="tbl-wrap" style="margin-top:6px"><table class="min"><thead><tr>' +
             '<th>지수</th><th class="r">종가</th><th class="r">등락</th><th class="r">200EMA</th><th class="r">52주고점</th><th class="r hide-xs">RSI14</th>' +
           '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
-          '<p class="tiny muted" style="margin:8px 0 0">' + esc(mk.breadth || "") + '</p>' +
+          breadthNoteHtml(mk) +
           (notes ? '<div class="sec-title">메모</div><ul class="small" style="margin:0;padding-left:16px;color:var(--txt-2);line-height:1.6">' + notes + '</ul>' : '') +
           '<div class="sec-title">이번 주 변수</div>' +
           '<div class="tbl-wrap"><table class="min"><tbody>' + ev + '</tbody></table></div>' +
@@ -1213,11 +1247,15 @@
 
   function pickSummaryTable(list, stopLabel, stopKey) {
     return (list || []).map(function (p) {
+      var tp1 = (p.firstTakeProfit && p.firstTakeProfit.price) || Math.round((p.close || 0) * 1.05);
+      var tp2 = (p.secondTakeProfit && p.secondTakeProfit.price) || p.target;
       return '<tr>' +
         '<td class="c">' + p.rank + '</td>' +
-        '<td><b>' + esc(p.name) + '</b><div class="tiny muted">' + esc(p.code) + ' · ' + esc(p.market) + '</div></td>' +
+        '<td class="nm-cell"><b>' + esc(p.name) + '</b>' + profitBadge(p, true) +
+          '<div class="tiny muted hide-xs">' + esc(p.code) + ' · ' + esc(p.market) + '</div></td>' +
         '<td class="r num">' + nf(p.close) + '<div class="tiny ' + signCls(p.change) + '">' + pct(p.change) + '</div></td>' +
-        '<td class="r num up">' + nf(p.target) + '</td>' +
+        '<td class="r num up">' + nf(tp1) + '</td>' +
+        '<td class="r num up">' + nf(tp2) + '</td>' +
         '<td class="r num down">' + nf(p[stopKey]) + '</td>' +
         '<td class="r num hide-xs">' + (p.atr || 0).toFixed(1) + '%</td>' +
       '</tr>';
@@ -1249,6 +1287,69 @@
     return '<span class="heat" title="과열 주의 · ' + esc(flags.join(" / ")) + '">🔥 과열</span>';
   }
 
+  /* ---- v4: 재무 건전성 배지 (✅ 흑자 / ⚠️ 적자 / ⚪ 혼조 / 확인 안 되면 미표시) ---- */
+  function profitBadge(p, compact) {
+    var s = p && (p.profitStatus || (p.profit && p.profit.status));
+    s = String(s || "").trim();
+    if (!s || /미확인|모름/.test(s)) return "";
+    var cls = /흑자/.test(s) ? "ok" : /적자/.test(s) ? "bad" : "neu";
+    var ico = /흑자/.test(s) ? "✅" : /적자/.test(s) ? "⚠️" : "⚪";
+    var txt = /흑자/.test(s) ? "흑자" : /적자/.test(s) ? "적자" : "혼조";
+    var title = [txt, p.profitNote, p.profitDetail && p.profitDetail.source].filter(function (x) { return !!x; }).join(" · ");
+    return '<span class="pb ' + cls + (compact ? " only" : "") + '" title="' + esc(title) + '">' + ico +
+      (compact ? "" : " " + txt) + '</span>';
+  }
+
+  /* ---- v4: 매수 진입 구간(눌림 대기/즉시) + 1차·2차 익절 + 1년 승률 ---- */
+  function planHtml(p) {
+    var e = p.pullbackEntry, f = p.firstTakeProfit, s2 = p.secondTakeProfit, w = p.winRate1y;
+    if (!e && !f && !w) return "";
+    var html = '<div class="planbox">';
+    if (e) {
+      var wait = !!e.overheated || /눌림/.test(String(e.mode || ""));
+      var price = (wait && e.zoneLow && e.zoneHigh)
+        ? nf(e.zoneLow) + " ~ " + nf(e.zoneHigh) + "원"
+        : nf(e.basis) + "원 부근";
+      html += '<div class="plan-e ' + (wait ? "wait" : "now") + '">' +
+        '<span class="ptag2">' + (wait ? "눌림 대기" : "즉시·분할 가능") + '</span>' +
+        '<div class="plan-main">' +
+          '<b class="num">' + price + '</b>' +
+          (e.chaseCap ? ' <span class="tiny muted">· 추격 상한 ' + nf(e.chaseCap) + '원</span>' : '') +
+          (e.note ? '<div class="tiny muted">' + esc(e.note) + '</div>' : '') +
+          (e.reason ? '<div class="why">🔥 ' + esc(e.reason) + '</div>' : '') +
+        '</div></div>';
+    }
+    var tps = [];
+    if (f && f.price) {
+      tps.push('<div class="tp"><span>1차 절반 익절 <b>+' + (f.pct || 5).toFixed(1) + '%</b></span>' +
+        '<b class="num up">' + nf(f.price) + '원</b></div>');
+    }
+    var t2 = (s2 && s2.price) || p.target;
+    if (t2) {
+      tps.push('<div class="tp"><span>2차 최종 목표 <b>+' + ((s2 && s2.pct) || 10).toFixed(1) + '%</b></span>' +
+        '<b class="num up">' + nf(t2) + '원</b></div>');
+    }
+    if (tps.length) html += '<div class="tps">' + tps.join("") + '</div>';
+    if (f && f.note) html += '<div class="tiny muted" style="margin-top:4px">' + esc(f.note) + '</div>';
+    if (w && w.status === "ok") {
+      html += '<div class="win">' +
+        '<span class="wk">📊 최근 1년 승률</span>' +
+        '<b class="num ' + (Number(w.winRate) >= 50 ? "up" : "") + '">' + w.winRate + '%</b>' +
+        '<span class="tiny muted">' + w.wins + '/' + w.trades + '회</span>' +
+        '<span class="tiny muted">손익비 ' + (w.payoff === null || w.payoff === undefined ? "—" : w.payoff) + '</span>' +
+        '<span class="tiny muted">평균 ' + w.avgHold + '일</span>' +
+        '<span class="tiny muted">+5% 도달 ' + w.hit5Pct + '%</span>' +
+        '</div>' +
+        '<div class="tiny muted" style="margin-top:2px">' + esc(w.start || "") + '~' + esc(w.end || "") +
+          ' · ' + esc(w.rule || "") + ' 단순 시궐미션 — 과거 결과이며 미래 수익을 보장하지 않습니다.</div>';
+    } else if (w && w.status) {
+      html += '<div class="win"><span class="wk">📊 최근 1년 승률</span>' +
+        '<span class="tiny muted">' + esc(w.status) + (w.note ? " · " + esc(w.note) : "") + '</span></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
   function pickCardHtml(p, trackId) {
     var isB = trackId === "B";
     var stopLbl = isB ? "-7%" : "-5%";
@@ -1261,13 +1362,14 @@
     return '<div class="pick" data-pick="' + p.rank + '" data-code="' + code + '">' +
       '<button type="button" class="pick-head" aria-expanded="false">' +
         '<span class="rno">' + p.rank + '</span>' +
-        '<span class="nm"><b>' + esc(p.name) + '</b><span class="tiny muted">' + esc(p.market) + '</span>' + heatPill(p, trackId) + '</span>' +
+        '<span class="nm"><b>' + esc(p.name) + '</b><span class="tiny muted">' + esc(p.market) + '</span>' + profitBadge(p) + heatPill(p, trackId) + '</span>' +
         '<span class="px"><span class="p num">' + nf(p.close) + '</span> <span class="d num ' + signCls(p.change) + '">' + pct(p.change) + '</span></span>' +
         '<span class="chev" aria-hidden="true">▾</span>' +
       '</button>' +
       '<div class="pick-body">' +
         (p.summary ? '<p class="pick-sum">' + esc(p.summary) + '</p>' : '') +
         pickIssuesHtml(p) +
+        planHtml(p) +
         '<div class="chart-head">' +
           '<h4>최근 60거래일 일봉 · 20일선</h4>' +
           '<div class="chart-links">' +
@@ -1290,7 +1392,13 @@
         '<h4>매매 기준 · Track ' + trackId + ' (손절 ' + stopLbl + ')</h4>' +
         '<div class="tbl-wrap"><table class="min"><tbody>' +
           '<tr><th>기준가 ' + hint("base") + '</th><td class="r num">' + won(p.close) + '</td></tr>' +
+          (p.pullbackEntry && p.pullbackEntry.zoneHigh
+            ? '<tr><th>눌림 매수 구간</th><td class="r num">' + won(p.pullbackEntry.zoneLow) + ' ~ ' + won(p.pullbackEntry.zoneHigh) + '</td></tr>'
+            : (p.pullbackEntry && p.pullbackEntry.chaseCap
+              ? '<tr><th>추격 금지 상한</th><td class="r num">' + won(p.pullbackEntry.chaseCap) + ' 이상</td></tr>' : '')) +
           '<tr><th>목표가 (+10%) ' + hint("target") + '</th><td class="r num up">' + won(p.target) + '</td></tr>' +
+          (p.firstTakeProfit && p.firstTakeProfit.price
+            ? '<tr><th>1차 절반 익절 (+5%)</th><td class="r num up">' + won(p.firstTakeProfit.price) + '</td></tr>' : '') +
           '<tr><th>손절가 ' + stopLbl + ' ' + hint("stop") + '</th><td class="r num down">' + won(stopVal) + '</td></tr>' +
           '<tr><th>' + refLbl + '</th><td class="r num muted">' + refVal + '</td></tr>' +
           '<tr><th>진입 금지 (시초가) ' + hint("ban") + '</th><td class="r num">' + won(isB ? p.gapBanB : p.gapBanA) + ' 이상</td></tr>' +
@@ -1471,10 +1579,10 @@
       '<div class="card">' +
         '<div class="card-head"><h2>' + esc(A.label) + ' · TOP ' + all.length + '</h2><span class="aside">' + esc(A.asOf || "") + ' 종가 기준' + esc(countTxt) + '</span></div>' +
         (picks.length
-          ? '<div class="tbl-wrap"><table class="min"><thead><tr>' +
-              '<th class="c">순위</th><th>종목</th><th class="r">종가</th><th class="r">목표 +10%</th><th class="r">손절 -5%</th><th class="r hide-xs">ATR</th>' +
+          ? '<div class="tbl-wrap"><table class="min picks-tbl"><thead><tr>' +
+              '<th class="c">순위</th><th>종목</th><th class="r">종가</th><th class="r">1차 +5%</th><th class="r">2차 +10%</th><th class="r">손절 -5%</th><th class="r hide-xs">ATR</th>' +
             '</tr></thead><tbody>' + pickSummaryTable(picks, "-5%", "stop") + '</tbody></table></div>' +
-            '<p class="tiny muted" style="margin:8px 0 0">종목을 눌러 상세(이슈·차트·투입금 계산기·근거)를 펼침니다. 가격은 원 단위.</p>' +
+            '<p class="tiny muted" style="margin:8px 0 0">종목을 눌러 상세(이슈·차트·투입금 계산기·근거)를 펼침니다. 가격은 원 단위. 1차(+5%)·2차(+10%)는 <b>매수 계획가</b> 기준(눌림 대기 종목은 눌림 구간 상단)입니다.</p>' +
             '<div class="sec-title">종목 상세</div>' +
             picks.map(function (p) { return pickCardHtml(p, "A"); }).join("")
           : filteredEmptyHtml("Track A", f.hidden)) +
@@ -1499,10 +1607,11 @@
         '<div class="card">' +
           '<div class="card-head"><h2>' + esc(B.label) + ' · TOP ' + all.length + '</h2><span class="aside">' + esc(B.asOf || "") + ' 종가 기준' + esc(countTxt) + '</span></div>' +
           (picks.length
-            ? '<div class="tbl-wrap"><table class="min"><thead><tr>' +
-                '<th class="c">순위</th><th>종목</th><th class="r">종가</th><th class="r">목표 +10%</th><th class="r">손절 -7%</th><th class="r hide-xs">ATR</th>' +
+            ? '<div class="tbl-wrap"><table class="min picks-tbl"><thead><tr>' +
+                '<th class="c">순위</th><th>종목</th><th class="r">종가</th><th class="r">1차 +5%</th><th class="r">2차 +10%</th><th class="r">손절 -7%</th><th class="r hide-xs">ATR</th>' +
               '</tr></thead><tbody>' + pickSummaryTable(picks, "-7%", "stop7") + '</tbody></table></div>' +
               (B.eta ? '<p class="tiny muted" style="margin:8px 0 0">' + esc(B.eta) + '</p>' : '') +
+              '<p class="tiny muted" style="margin:8px 0 0">1차(+5%)·2차(+10%)는 <b>매수 계획가</b> 기준(눌림 대기 종목은 눌림 구간 상단)입니다.</p>' +
               '<div class="sec-title">종목 상세</div>' +
               picks.map(function (p) { return pickCardHtml(p, "B"); }).join("")
             : filteredEmptyHtml("Track B", f.hidden)) +
@@ -2681,6 +2790,9 @@
       s.push('<text class="ch-tag-txt ' + txtCls + '" x="' + (tx + 5).toFixed(1) + '" y="' + (ty + 3.3).toFixed(1) + '">' + esc(text) + '</text>');
     }
     if (target) refTag(target, "ch-target", "ok", "목표 " + nf(target) + " (+" + (p.target ? "10" : "") + "%)", false);
+    var tp1 = p.firstTakeProfit && p.firstTakeProfit.price;
+    if (tp1 && (!target || Math.abs(tp1 - target) > target * 0.012) && (!close || Math.abs(tp1 - close) > close * 0.012))
+      refTag(tp1, "ch-tp1", "gold", "1차 +5% " + nf(tp1), false);
     if (stopVal) refTag(stopVal, "ch-stop", "up", "손절 " + nf(stopVal) + " (" + (isB ? "-7%" : "-5%") + ")", true);
     if (close) refTag(close, "ch-close", "acc", "현재 " + nf(close), false);
 
