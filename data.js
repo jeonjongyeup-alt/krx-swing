@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-11-30",
     "baseDateLabel": "11/30(월) 종가 기준",
-    "updatedAt": "2026-12-01T08:06:07+09:00",
-    "updatedLabel": "2026-12-01 08:06 갱신",
+    "updatedAt": "2026-12-01T08:08:05+09:00",
+    "updatedLabel": "2026-12-01 08:08 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
