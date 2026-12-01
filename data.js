@@ -15,14 +15,14 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-01",
     "baseDateLabel": "12/1(화) 종가 기준",
-    "updatedAt": "2026-12-01T18:23:30+09:00",
-    "updatedLabel": "2026-12-01 18:23 갱신",
+    "updatedAt": "2026-12-02T08:53:59+09:00",
+    "updatedLabel": "2026-12-02 08:53 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
         "id": "morning",
         "label": "아침 시초가 갭 점검",
-        "when": "12/2(수) 08:52",
+        "when": "12/3(목) 08:52",
         "status": "pending"
       },
       {
@@ -85,8 +85,7 @@ window.KRX_DATA = {
       "label": "보수적",
       "tone": "bad",
       "note": "2026-12-01 종가 기준 · 분석 유니버스 1,212종목의 20일선 위 71.2% · 60일선 위 31.3% · 200일선 위 18.3%",
-      "rule": "🟢 20일선 위 60%↑ 그리고 60일선 위 50%↑ / 🔴 20일선 위 35%↓ 또는 60일선 위 30%↓ 또는 200일선 위 25%↓ / 그 외 🟡",
-      "legacy": "유동성 통과 588종목 중 20EMA 위 70.6% · 60EMA 위 39.1% · 200EMA 위 30.3% · 중위 RSI 52.3 · 중위 ATR 7.3%"
+      "rule": "🟢 20일선 위 60%↑ 그리고 60일선 위 50%↑ / 🔴 20일선 위 35%↓ 또는 60일선 위 30%↓ 또는 200일선 위 25%↓ / 그 외 🟡"
     },
     "notes": ["12/01 수급: 코스피 외국인 +9,331억(3일 연속)·연기금 +4,745억·기타법인 +8,665억 / 개인 -1조3,336억·기관 -4,580억. 코스닥 외국인 +1,436억.", "장중 +3.29%(5,393.06) → 종가 +1.21% — 개인 차익실현으로 상승분 2/3 반납. 상승 종목 251 vs 하락 324로 폭은 좁았습니다.", "증안펀드 10조7,600억 납입 개시(11/30), 산은·업권 중심 최대 40조 확대 기대(구체 규모 미정).", "직전 추천: Track A 평균 -0.22%(삼성생명 +5.98%, 이수스페셜티 -4.57%) / Track B 평균 +0.55% — Track B 승."],
     "events": [
@@ -2087,100 +2086,100 @@ window.KRX_DATA = {
   },
   "morning": {
     "status": "done",
-    "statusLabel": "12/1(화) 08:52 점검 완료",
-    "lastRun": "2026-12-01 08:54",
+    "statusLabel": "12/2(수) 08:52 점검 완료",
+    "lastRun": "2026-12-02 08:52",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "미 증시 나스닥 +1.45%·필라델피아 +2.74% 강세, 환율 1,326원대 안정. Track A 5종목·Track B 5종목 전 종목 시초가 갭 -1.76%~+1.21% 보합권으로 갭 과열·악재 공시 없음(전 종목 기준 충족).",
+    "note": "나스닥 +1.31% 반등·미10년물 5.05% 돌파·환율 1,328.4원. NXT 프리마켓(08:50) 기준 Track A 5종목 진입 가능(HLB이노·계룡 09:00 확인), Track B 4종목 진입 가능·삼성증권(+2.16%) 진입 금지.",
     "gapRule": ["Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할", "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"],
     "checks": [
       {
-        "name": "에스에이엠티",
-        "code": "031330",
-        "prevClose": 7380,
-        "preOpen": 7250,
-        "gapPct": -1.76,
+        "name": "HLB이노베이션",
+        "code": "024850",
+        "prevClose": 19220,
+        "preOpen": 19220,
+        "gapPct": 0.0,
         "verdictA": "진입 가능",
-        "verdictB": null
+        "verdictB": ""
       },
       {
-        "name": "한미사이언스",
-        "code": "008930",
-        "prevClose": 60300,
-        "preOpen": 60600,
-        "gapPct": 0.5,
+        "name": "계룡건설",
+        "code": "013580",
+        "prevClose": 26900,
+        "preOpen": 26900,
+        "gapPct": 0.0,
         "verdictA": "진입 가능",
-        "verdictB": null
+        "verdictB": ""
       },
       {
-        "name": "이수스페셜티케미컬",
-        "code": "457190",
-        "prevClose": 89600,
-        "preOpen": 89700,
-        "gapPct": 0.11,
+        "name": "한국콜마",
+        "code": "161890",
+        "prevClose": 137900,
+        "preOpen": 138300,
+        "gapPct": 0.29,
         "verdictA": "진입 가능",
-        "verdictB": null
-      },
-      {
-        "name": "쏠리드",
-        "code": "050890",
-        "prevClose": 9970,
-        "preOpen": 9960,
-        "gapPct": -0.1,
-        "verdictA": "진입 가능",
-        "verdictB": null
+        "verdictB": ""
       },
       {
         "name": "삼성생명",
         "code": "032830",
-        "prevClose": 259000,
-        "preOpen": 261500,
-        "gapPct": 0.97,
+        "prevClose": 274500,
+        "preOpen": 278500,
+        "gapPct": 1.46,
         "verdictA": "진입 가능",
-        "verdictB": null
+        "verdictB": ""
+      },
+      {
+        "name": "한미사이언스",
+        "code": "008930",
+        "prevClose": 61300,
+        "preOpen": 61300,
+        "gapPct": 0.0,
+        "verdictA": "진입 가능",
+        "verdictB": ""
       },
       {
         "name": "기업은행",
         "code": "024110",
-        "prevClose": 18960,
-        "preOpen": 19190,
-        "gapPct": 1.21,
-        "verdictA": null,
+        "prevClose": 18950,
+        "preOpen": 18970,
+        "gapPct": 0.11,
+        "verdictA": "",
         "verdictB": "진입 가능"
       },
       {
         "name": "삼성카드",
         "code": "029780",
-        "prevClose": 43500,
-        "preOpen": 43450,
-        "gapPct": -0.11,
-        "verdictA": null,
+        "prevClose": 43550,
+        "preOpen": 43600,
+        "gapPct": 0.11,
+        "verdictA": "",
         "verdictB": "진입 가능"
       },
       {
         "name": "NH투자증권",
         "code": "005940",
-        "prevClose": 25300,
-        "preOpen": 25000,
-        "gapPct": -1.19,
-        "verdictA": null,
+        "prevClose": 25250,
+        "preOpen": 25500,
+        "gapPct": 0.99,
+        "verdictA": "",
         "verdictB": "진입 가능"
       },
       {
         "name": "삼성증권",
         "code": "016360",
-        "prevClose": 82500,
-        "preOpen": 81100,
-        "gapPct": -1.7,
-        "verdictA": null,
-        "verdictB": "진입 가능"
+        "prevClose": 83500,
+        "preOpen": 85300,
+        "gapPct": 2.16,
+        "verdictA": "",
+        "verdictB": "진입 금지"
       },
       {
         "name": "코리안리",
         "code": "003690",
-        "prevClose": 11920,
-        "preOpen": 11830,
-        "gapPct": -0.76,
-        "verdictA": null,
+        "prevClose": 11860,
+        "preOpen": 11890,
+        "gapPct": 0.25,
+        "verdictA": "",
         "verdictB": "진입 가능"
       }
     ],
