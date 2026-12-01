@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-11-30",
     "baseDateLabel": "11/30(월) 종가 기준",
-    "updatedAt": "2026-12-01T08:53:36+09:00",
-    "updatedLabel": "2026-12-01 08:53 갱신",
+    "updatedAt": "2026-12-01T09:36:58+09:00",
+    "updatedLabel": "2026-12-01 09:36 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -2457,86 +2457,161 @@ window.KRX_DATA = {
     "checklist": ["개장 전: 금융위 시장안정 회의 결과(증안펀드) · 신규 공시 · 미국 선물/야간 · 시초가 갭", "보유 중: 목표가·손절가 도달 여부만 확인, 뉴스에 따른 임의 연장 금지", "청산 후: 같은 종목 재진입은 다음 날 새 시그널부터(검증은 종목당 1회 진입 기준)"]
   },
   "intraday": {
-    "asOf": "2026-11-30 14:31",
-    "date": "2026-11-30",
-    "label": "11/30(월) 14:31 장중",
+    "asOf": "2026-12-01 09:36",
+    "date": "2026-12-01",
+    "label": "12/1(화) 09:36 장중",
     "status": "open",
-    "note": "장중 현재가는 실시간/지연 시세입니다. RFHIC 장중 고가 73,500원(+11.03%)으로 목표가(+10%, 72,820원) 도달.",
+    "note": "장중 현재가는 실시간 지연 시세 기준입니다.",
     "rows": [
       {
-        "code": "068270",
-        "name": "셀트리온",
+        "code": "031330",
+        "name": "에스에이엠티",
         "track": "A",
-        "base": 221000,
-        "price": 221500,
-        "ret": 0.23,
-        "baseRet": 0.23,
-        "dayHigh": 222500,
-        "dayLow": 217000,
-        "goal": 243100,
-        "stop": 209950,
+        "base": 7350,
+        "price": 7250,
+        "ret": 0.0,
+        "baseRet": -1.36,
+        "dayHigh": 7450,
+        "dayLow": 7180,
+        "goal": 8085,
+        "stop": 6982,
         "state": "정상 범위",
-        "note": "시가 220,500(-0.23%) · 정상 범위"
-      },
-      {
-        "code": "218410",
-        "name": "RFHIC",
-        "track": "A",
-        "base": 66200,
-        "price": 71200,
-        "ret": 7.55,
-        "baseRet": 7.55,
-        "dayHigh": 73500,
-        "dayLow": 67400,
-        "goal": 72820,
-        "stop": 62890,
-        "state": "목표 도달(+10%)",
-        "note": "장중 고가 73,500원(+11.03%)으로 목표가 72,820원(+10%) 도달 · 기보유자 분할 익절 구간, 신규 추격 금지"
+        "note": ""
       },
       {
         "code": "008930",
         "name": "한미사이언스",
         "track": "A",
-        "base": 58200,
-        "price": 59700,
-        "ret": 2.58,
-        "baseRet": 2.58,
-        "dayHigh": 61600,
-        "dayLow": 58300,
-        "goal": 64020,
-        "stop": 55290,
+        "base": 60100,
+        "price": 61900,
+        "ret": 2.15,
+        "baseRet": 3.0,
+        "dayHigh": 62700,
+        "dayLow": 59900,
+        "goal": 66110,
+        "stop": 57095,
         "state": "정상 범위",
-        "note": "시가 58,300(+0.17%) · 정상 범위"
+        "note": ""
       },
       {
         "code": "457190",
         "name": "이수스페셜티케미컬",
         "track": "A",
-        "base": 86200,
-        "price": 89600,
-        "ret": 3.94,
-        "baseRet": 3.94,
-        "dayHigh": 90200,
-        "dayLow": 84500,
-        "goal": 94820,
-        "stop": 81890,
+        "base": 89700,
+        "price": 89000,
+        "ret": -0.78,
+        "baseRet": -0.78,
+        "dayHigh": 91700,
+        "dayLow": 88600,
+        "goal": 98670,
+        "stop": 85215,
         "state": "정상 범위",
-        "note": "시가 86,000(-0.23%) · 정상 범위"
+        "note": ""
       },
       {
-        "code": "056190",
-        "name": "SFA",
+        "code": "050890",
+        "name": "쏠리드",
         "track": "A",
-        "base": 27100,
-        "price": 28800,
-        "ret": 6.27,
-        "baseRet": 6.27,
-        "dayHigh": 29500,
-        "dayLow": 27500,
-        "goal": 29810,
-        "stop": 25745,
-        "state": "급등(+7%)",
-        "note": "시가 +5.17% 갭 과열 + 장중 고가 29,500원(+8.86%) · 신규 진입 제외, 기보유자 목표가(29,810원) 근접 분할 익절 검토"
+        "base": 10040,
+        "price": 9850,
+        "ret": -1.1,
+        "baseRet": -1.89,
+        "dayHigh": 10100,
+        "dayLow": 9760,
+        "goal": 11044,
+        "stop": 9538,
+        "state": "정상 범위",
+        "note": ""
+      },
+      {
+        "code": "032830",
+        "name": "삼성생명",
+        "track": "A",
+        "base": 259000,
+        "price": 272000,
+        "ret": 4.02,
+        "baseRet": 5.02,
+        "dayHigh": 273000,
+        "dayLow": 263500,
+        "goal": 284900,
+        "stop": 246050,
+        "state": "정상 범위",
+        "note": ""
+      },
+      {
+        "code": "024110",
+        "name": "기업은행",
+        "track": "B",
+        "base": 18950,
+        "price": 19150,
+        "ret": -0.21,
+        "baseRet": 1.06,
+        "dayHigh": 19330,
+        "dayLow": 18930,
+        "goal": 20845,
+        "stop": 18002,
+        "state": "정상 범위",
+        "note": ""
+      },
+      {
+        "code": "029780",
+        "name": "삼성카드",
+        "track": "B",
+        "base": 43400,
+        "price": 44100,
+        "ret": 1.5,
+        "baseRet": 1.61,
+        "dayHigh": 44400,
+        "dayLow": 43200,
+        "goal": 47740,
+        "stop": 41230,
+        "state": "정상 범위",
+        "note": ""
+      },
+      {
+        "code": "005940",
+        "name": "NH투자증권",
+        "track": "B",
+        "base": 25200,
+        "price": 25650,
+        "ret": 2.6,
+        "baseRet": 1.79,
+        "dayHigh": 25900,
+        "dayLow": 25300,
+        "goal": 27720,
+        "stop": 23940,
+        "state": "정상 범위",
+        "note": ""
+      },
+      {
+        "code": "016360",
+        "name": "삼성증권",
+        "track": "B",
+        "base": 81700,
+        "price": 84300,
+        "ret": 3.95,
+        "baseRet": 3.18,
+        "dayHigh": 85200,
+        "dayLow": 81400,
+        "goal": 89870,
+        "stop": 77615,
+        "state": "정상 범위",
+        "note": ""
+      },
+      {
+        "code": "003690",
+        "name": "코리안리",
+        "track": "B",
+        "base": 11860,
+        "price": 11910,
+        "ret": 0.68,
+        "baseRet": 0.42,
+        "dayHigh": 12000,
+        "dayLow": 11850,
+        "goal": 13046,
+        "stop": 11267,
+        "state": "정상 범위",
+        "note": ""
       }
     ]
   },
@@ -2871,15 +2946,15 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "008930": {
-      "price": 59700,
-      "date": "2026-11-30",
-      "label": "11/30(월) 14:31 장중",
+      "price": 61900,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
       "source": "intraday"
     },
     "457190": {
-      "price": 89600,
-      "date": "2026-11-30",
-      "label": "11/30(월) 14:31 장중",
+      "price": 89000,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
       "source": "intraday"
     },
     "056190": {
@@ -2889,52 +2964,52 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "031330": {
-      "price": 7350,
-      "date": "2026-11-30",
-      "label": "11/30(월) 종가 기준",
-      "source": "picks"
+      "price": 7250,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
+      "source": "intraday"
     },
     "050890": {
-      "price": 10040,
-      "date": "2026-11-30",
-      "label": "11/30(월) 종가 기준",
-      "source": "picks"
+      "price": 9850,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
+      "source": "intraday"
     },
     "032830": {
-      "price": 259000,
-      "date": "2026-11-30",
-      "label": "11/30(월) 종가 기준",
-      "source": "picks"
+      "price": 272000,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
+      "source": "intraday"
     },
     "024110": {
-      "price": 18950,
-      "date": "2026-11-30",
-      "label": "11/30(월) 종가 기준",
-      "source": "picks"
+      "price": 19150,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
+      "source": "intraday"
     },
     "029780": {
-      "price": 43400,
-      "date": "2026-11-30",
-      "label": "11/30(월) 종가 기준",
-      "source": "picks"
+      "price": 44100,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
+      "source": "intraday"
     },
     "005940": {
-      "price": 25200,
-      "date": "2026-11-30",
-      "label": "11/30(월) 종가 기준",
-      "source": "picks"
+      "price": 25650,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
+      "source": "intraday"
     },
     "016360": {
-      "price": 81700,
-      "date": "2026-11-30",
-      "label": "11/30(월) 종가 기준",
-      "source": "picks"
+      "price": 84300,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
+      "source": "intraday"
     },
     "003690": {
-      "price": 11860,
-      "date": "2026-11-30",
-      "label": "11/30(월) 종가 기준",
-      "source": "picks"
+      "price": 11910,
+      "date": "2026-12-01",
+      "label": "12/1(화) 09:36 장중",
+      "source": "intraday"
     }
   },
   "replacements": [
