@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-02",
     "baseDateLabel": "12/2(수) 종가 기준",
-    "updatedAt": "2026-12-03T12:16:11+09:00",
-    "updatedLabel": "2026-12-03 12:16 갱신",
+    "updatedAt": "2026-12-03T14:39:14+09:00",
+    "updatedLabel": "2026-12-03 14:39 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -2653,9 +2653,9 @@ window.KRX_DATA = {
     "checklist": ["개장 전: 금융위 시장안정 회의 결과(증안펀드) · 신규 공시 · 미국 선물/야간 · 시초가 갭", "보유 중: 목표가·손절가 도달 여부만 확인, 뉴스에 따른 임의 연장 금지", "청산 후: 같은 종목 재진입은 다음 날 새 시그널부터(검증은 종목당 1회 진입 기준)"]
   },
   "intraday": {
-    "asOf": "2026-12-03 12:15",
+    "asOf": "2026-12-03 14:35",
     "date": "2026-12-03",
-    "label": "12/3(목) 12:15 장중",
+    "label": "12/3(목) 14:35 장중",
     "status": "open",
     "note": "장중 현재가는 지연 시세일 수 있습니다.",
     "rows": [
@@ -2664,39 +2664,39 @@ window.KRX_DATA = {
         "name": "계룡건설",
         "track": "A",
         "base": 27900,
-        "price": 29850,
-        "ret": 7.76,
-        "baseRet": 6.99,
-        "dayHigh": 29850,
+        "price": 29450,
+        "ret": 6.32,
+        "baseRet": 5.56,
+        "dayHigh": 29900,
         "dayLow": 27700,
         "goal": 30690,
         "stop": 26505,
-        "state": "급등(+7%)",
-        "note": "장중 +7.76%"
+        "state": "정상 범위",
+        "note": "장중 고가 29,900원(+7.17%) 터치 후 +5.56%대 유지"
       },
       {
         "code": "103590",
         "name": "일진전기",
         "track": "A",
         "base": 63100,
-        "price": 69100,
-        "ret": 9.16,
-        "baseRet": 9.51,
-        "dayHigh": 69600,
+        "price": 69500,
+        "ret": 9.64,
+        "baseRet": 10.14,
+        "dayHigh": 70700,
         "dayLow": 63600,
         "goal": 69410,
         "stop": 59945,
         "state": "목표 도달(+10%)",
-        "note": "장중 고가 69,600원(+10.3%)"
+        "note": "장중 고가 70,700원·현재가 69,500원으로 목표가(69,410원) 돌파"
       },
       {
         "code": "161890",
         "name": "한국콜마",
         "track": "A",
         "base": 141000,
-        "price": 142200,
-        "ret": 0.92,
-        "baseRet": 0.85,
+        "price": 141300,
+        "ret": 0.35,
+        "baseRet": 0.21,
         "dayHigh": 144000,
         "dayLow": 137100,
         "goal": 155100,
@@ -2709,25 +2709,25 @@ window.KRX_DATA = {
         "name": "한미사이언스",
         "track": "A",
         "base": 60900,
-        "price": 57500,
-        "ret": -5.89,
-        "baseRet": -5.58,
+        "price": 56300,
+        "ret": -7.86,
+        "baseRet": -7.55,
         "dayHigh": 62300,
         "dayLow": 55800,
         "goal": 66990,
         "stop": 57855,
         "state": "손절 터치(-5%)",
-        "note": "장중 저가 55,800원(-8.37%)"
+        "note": "장중 저가 55,800원·현재가 56,300원(-7.55%)으로 손절선(57,855원) 이탈"
       },
       {
         "code": "032830",
         "name": "삼성생명",
         "track": "A",
         "base": 277000,
-        "price": 284000,
-        "ret": 1.43,
-        "baseRet": 2.53,
-        "dayHigh": 284500,
+        "price": 282000,
+        "ret": 0.54,
+        "baseRet": 1.81,
+        "dayHigh": 285000,
         "dayLow": 277000,
         "goal": 304700,
         "stop": 263150,
@@ -2745,7 +2745,7 @@ window.KRX_DATA = {
         "dayHigh": 19140,
         "dayLow": 18900,
         "goal": 20900,
-        "stop": 18050,
+        "stop": 17670,
         "state": "정상 범위",
         "note": ""
       },
@@ -2754,13 +2754,13 @@ window.KRX_DATA = {
         "name": "삼성카드",
         "track": "B",
         "base": 43100,
-        "price": 42750,
+        "price": 42700,
         "ret": -0.35,
-        "baseRet": -0.81,
+        "baseRet": -0.93,
         "dayHigh": 43250,
         "dayLow": 42500,
         "goal": 47410,
-        "stop": 40945,
+        "stop": 40083,
         "state": "정상 범위",
         "note": ""
       },
@@ -2769,13 +2769,13 @@ window.KRX_DATA = {
         "name": "NH투자증권",
         "track": "B",
         "base": 24550,
-        "price": 25200,
-        "ret": 3.07,
-        "baseRet": 2.65,
-        "dayHigh": 25300,
+        "price": 25300,
+        "ret": 3.48,
+        "baseRet": 3.05,
+        "dayHigh": 25400,
         "dayLow": 24250,
         "goal": 27005,
-        "stop": 23322,
+        "stop": 22832,
         "state": "정상 범위",
         "note": ""
       },
@@ -2784,13 +2784,13 @@ window.KRX_DATA = {
         "name": "삼성증권",
         "track": "B",
         "base": 81100,
-        "price": 82000,
-        "ret": 1.11,
-        "baseRet": 1.11,
+        "price": 82500,
+        "ret": 1.6,
+        "baseRet": 1.73,
         "dayHigh": 82700,
         "dayLow": 79900,
         "goal": 89210,
-        "stop": 77045,
+        "stop": 75423,
         "state": "정상 범위",
         "note": ""
       },
@@ -2799,13 +2799,13 @@ window.KRX_DATA = {
         "name": "코리안리",
         "track": "B",
         "base": 11950,
-        "price": 11910,
-        "ret": -0.33,
-        "baseRet": -0.33,
-        "dayHigh": 12010,
+        "price": 12010,
+        "ret": 0.59,
+        "baseRet": 0.5,
+        "dayHigh": 12070,
         "dayLow": 11750,
         "goal": 13145,
-        "stop": 11352,
+        "stop": 11114,
         "state": "정상 범위",
         "note": ""
       }
@@ -3570,9 +3570,9 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "008930": {
-      "price": 57500,
+      "price": 56300,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "457190": {
@@ -3600,39 +3600,39 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "032830": {
-      "price": 284000,
+      "price": 282000,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "024110": {
       "price": 19030,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "029780": {
-      "price": 42750,
+      "price": 42700,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "005940": {
-      "price": 25200,
+      "price": 25300,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "016360": {
-      "price": 82000,
+      "price": 82500,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "003690": {
-      "price": 11910,
+      "price": 12010,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "024850": {
@@ -3642,21 +3642,21 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "013580": {
-      "price": 29850,
+      "price": 29450,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "161890": {
-      "price": 142200,
+      "price": 141300,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     },
     "103590": {
-      "price": 69100,
+      "price": 69500,
       "date": "2026-12-03",
-      "label": "12/3(목) 12:15 장중",
+      "label": "12/3(목) 14:35 장중",
       "source": "intraday"
     }
   },
