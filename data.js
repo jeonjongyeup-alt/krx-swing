@@ -15,14 +15,14 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-03",
     "baseDateLabel": "12/3(목) 종가 기준",
-    "updatedAt": "2026-12-03T18:19:10+09:00",
-    "updatedLabel": "2026-12-03 18:19 갱신",
+    "updatedAt": "2026-12-04T08:53:22+09:00",
+    "updatedLabel": "2026-12-04 08:53 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
         "id": "morning",
         "label": "아침 시초가 갭 점검",
-        "when": "12/4(금) 08:52",
+        "when": "12/7(월) 08:52",
         "status": "pending"
       },
       {
@@ -2040,100 +2040,90 @@ window.KRX_DATA = {
   },
   "morning": {
     "status": "done",
-    "statusLabel": "12/3(목) 08:52 점검 완료",
-    "lastRun": "2026-12-03 08:52",
+    "statusLabel": "12/4(금) 08:52 점검 완료",
+    "lastRun": "2026-12-04 08:52",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "뉴욕증시 반도체 급락(-2.59%)·다우(+0.63%)/금융 강세 혼조. Track A 4종목 진입 가능·일진전기(+2.54%) 1/3 축소, Track B 5종목 전원 진입 가능(신규 악재 공시 없음).",
+    "note": "미 증시 혼조 속 반도체 +3.90%·원/달러 1,318원대. Track A 5종목(+0.17~+1.05%)·Track B 5종목(0.00~+0.60%) 전원 진입 가능, 치명적 공시 없음.",
     "gapRule": ["Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할", "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"],
     "checks": [
       {
         "name": "계룡건설",
         "code": "013580",
-        "prevClose": 27900,
-        "preOpen": 27700,
-        "gapPct": -0.72,
-        "verdictA": "진입 가능",
-        "verdictB": null
+        "prevClose": 29350,
+        "preOpen": 29400,
+        "gapPct": 0.17,
+        "verdictA": "진입 가능"
       },
       {
-        "name": "일진전기",
-        "code": "103590",
-        "prevClose": 63100,
-        "preOpen": 64700,
-        "gapPct": 2.54,
-        "verdictA": "축소(1/3)",
-        "verdictB": null
+        "name": "GS글로벌",
+        "code": "001250",
+        "prevClose": 2860,
+        "preOpen": 2890,
+        "gapPct": 1.05,
+        "verdictA": "진입 가능"
       },
       {
-        "name": "한국콜마",
-        "code": "161890",
-        "prevClose": 141000,
-        "preOpen": 142300,
+        "name": "DB",
+        "code": "012030",
+        "prevClose": 2595,
+        "preOpen": 2620,
+        "gapPct": 0.96,
+        "verdictA": "진입 가능"
+      },
+      {
+        "name": "LG전자",
+        "code": "066570",
+        "prevClose": 162500,
+        "preOpen": 164000,
         "gapPct": 0.92,
-        "verdictA": "진입 가능",
-        "verdictB": null
-      },
-      {
-        "name": "한미사이언스",
-        "code": "008930",
-        "prevClose": 60900,
-        "preOpen": 61800,
-        "gapPct": 1.48,
-        "verdictA": "진입 가능",
-        "verdictB": null
+        "verdictA": "진입 가능"
       },
       {
         "name": "삼성생명",
         "code": "032830",
-        "prevClose": 277000,
-        "preOpen": 279500,
-        "gapPct": 0.9,
-        "verdictA": "진입 가능",
-        "verdictB": null
+        "prevClose": 279000,
+        "preOpen": 280000,
+        "gapPct": 0.36,
+        "verdictA": "진입 가능"
       },
       {
         "name": "기업은행",
         "code": "024110",
-        "prevClose": 19000,
-        "preOpen": 19040,
-        "gapPct": 0.21,
-        "verdictA": null,
+        "prevClose": 19040,
+        "preOpen": 19140,
+        "gapPct": 0.53,
         "verdictB": "진입 가능"
       },
       {
         "name": "삼성카드",
         "code": "029780",
-        "prevClose": 43100,
-        "preOpen": 43050,
-        "gapPct": -0.12,
-        "verdictA": null,
+        "prevClose": 42700,
+        "preOpen": 42900,
+        "gapPct": 0.47,
         "verdictB": "진입 가능"
       },
       {
         "name": "NH투자증권",
         "code": "005940",
-        "prevClose": 24550,
-        "preOpen": 24550,
-        "gapPct": 0.0,
-        "verdictA": null,
+        "prevClose": 25100,
+        "preOpen": 25250,
+        "gapPct": 0.6,
         "verdictB": "진입 가능"
       },
       {
         "name": "삼성증권",
         "code": "016360",
-        "prevClose": 81100,
-        "preOpen": 81000,
-        "gapPct": -0.12,
-        "verdictA": null,
+        "prevClose": 82400,
+        "preOpen": 82400,
+        "gapPct": 0.0,
         "verdictB": "진입 가능"
       },
       {
         "name": "코리안리",
         "code": "003690",
-        "prevClose": 11950,
-        "preOpen": 12000,
-        "gapPct": 0.42,
-        "verdictA": null,
+        "prevClose": 12000,
+        "preOpen": 12020,
+        "gapPct": 0.17,
         "verdictB": "진입 가능"
       }
     ],
