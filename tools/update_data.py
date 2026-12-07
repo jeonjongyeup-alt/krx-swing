@@ -303,10 +303,15 @@ def main():
     base_changed = bool(new_base and new_base != old_base)
 
     # 1) 기준일이 바뀌면 직전 추천을 history 에 남깁니다(병합 전 상태).
-    archive_previous(data, new_base)
+    archived = archive_previous(data, new_base)
 
     # 2) 병합
     deep_merge(data, payload)
+
+    # payload 가 history 배열을 통째로 줬는데 직전 기준일 항목이 빠져 있으면 방금 남긴 스냅샷을 되살립니다.
+    if archived and archived.get("date") not in history_keys(data):
+        data.setdefault("history", []).append(archived)
+        print(f"  · payload history 에 {archived.get('date')} 가 없어 누적 스냅샷을 유지합니다")
 
     now = datetime.now(KST)
     data.setdefault("meta", {})
