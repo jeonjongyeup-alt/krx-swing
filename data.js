@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-04",
     "baseDateLabel": "12/4(금) 종가 기준",
-    "updatedAt": "2026-12-07T09:44:39+09:00",
-    "updatedLabel": "2026-12-07 09:44 갱신",
+    "updatedAt": "2026-12-07T09:48:23+09:00",
+    "updatedLabel": "2026-12-07 09:48 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -8284,33 +8284,33 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "024110": {
-      "price": 18790,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
+      "price": 18740,
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
       "source": "intraday"
     },
     "029780": {
-      "price": 42350,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
+      "price": 42400,
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
       "source": "intraday"
     },
     "005940": {
-      "price": 24000,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
+      "price": 23900,
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
       "source": "intraday"
     },
     "016360": {
-      "price": 79000,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
+      "price": 78200,
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
       "source": "intraday"
     },
     "003690": {
-      "price": 11760,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
+      "price": 12030,
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
       "source": "intraday"
     },
     "024850": {
@@ -8321,8 +8321,8 @@ window.KRX_DATA = {
     },
     "013580": {
       "price": 28800,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
       "source": "intraday"
     },
     "161890": {
@@ -8357,27 +8357,27 @@ window.KRX_DATA = {
     },
     "079160": {
       "price": 5470,
-      "date": "2026-12-04",
-      "label": "12/4(금) 종가 기준",
-      "source": "picks"
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
+      "source": "intraday"
     },
     "002790": {
-      "price": 28600,
-      "date": "2026-12-04",
-      "label": "12/4(금) 종가 기준",
-      "source": "picks"
+      "price": 29400,
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
+      "source": "intraday"
     },
     "280360": {
-      "price": 133100,
-      "date": "2026-12-04",
-      "label": "12/4(금) 종가 기준",
-      "source": "picks"
+      "price": 137800,
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
+      "source": "intraday"
     },
     "028050": {
-      "price": 66800,
-      "date": "2026-12-04",
-      "label": "12/4(금) 종가 기준",
-      "source": "picks"
+      "price": 67800,
+      "date": "2026-12-07",
+      "label": "12/7(월) 09:43 장중",
+      "source": "intraday"
     }
   },
   "replacements": [
