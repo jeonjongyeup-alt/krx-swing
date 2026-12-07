@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-04",
     "baseDateLabel": "12/4(금) 종가 기준",
-    "updatedAt": "2026-12-07T09:48:23+09:00",
-    "updatedLabel": "2026-12-07 09:48 갱신",
+    "updatedAt": "2026-12-07T12:18:47+09:00",
+    "updatedLabel": "2026-12-07 12:18 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -3315,6 +3315,13 @@ window.KRX_DATA = {
             }
           ],
           "issues": [
+            {
+              "date": "2026-12-07",
+              "time": "10:30",
+              "impact": "주의",
+              "title": "KDB생명 인수 검토 공식 인정 — \"확정된 사항 없다\"(풍문·보도 해명)",
+              "summary": "비은행 부문 경쟁력 강화 방안의 하나로 KDB생명 인수를 검토 중이라고 10:30 공시로 밝혔습니다. 구체적 결정은 없습니다(미확정). 성사 시 자본비율 부담과 비은행 확장 기대가 맞서 변동성이 커질 수 있습니다."
+            },
             {
               "date": "2026-12-04",
               "impact": "호재",
@@ -6903,9 +6910,9 @@ window.KRX_DATA = {
     ]
   },
   "intraday": {
-    "asOf": "2026-12-07 09:43",
+    "asOf": "2026-12-07 12:18",
     "date": "2026-12-07",
-    "label": "12/7(월) 09:43 장중",
+    "label": "12/7(월) 12:18 장중",
     "status": "open",
     "note": "장중 현재가는 지연 시세일 수 있습니다.",
     "rows": [
@@ -6914,10 +6921,10 @@ window.KRX_DATA = {
         "name": "CJ CGV",
         "track": "A",
         "base": 5470,
-        "price": 5470,
-        "ret": 0.0,
-        "baseRet": 0.0,
-        "dayHigh": 5540,
+        "price": 5570,
+        "ret": 1.64,
+        "baseRet": 1.83,
+        "dayHigh": 5580,
         "dayLow": 5400,
         "goal": 6017,
         "stop": 5196,
@@ -6929,9 +6936,9 @@ window.KRX_DATA = {
         "name": "계룡건설",
         "track": "A",
         "base": 28650,
-        "price": 28800,
-        "ret": 0.52,
-        "baseRet": 0.52,
+        "price": 29350,
+        "ret": 2.26,
+        "baseRet": 2.44,
         "dayHigh": 29400,
         "dayLow": 28300,
         "goal": 31515,
@@ -6944,11 +6951,11 @@ window.KRX_DATA = {
         "name": "아모레퍼시픽홀딩스",
         "track": "A",
         "base": 28600,
-        "price": 29400,
-        "ret": 2.8,
-        "baseRet": 2.8,
-        "dayHigh": 29500,
-        "dayLow": 28650,
+        "price": 29700,
+        "ret": 3.12,
+        "baseRet": 3.85,
+        "dayHigh": 29750,
+        "dayLow": 28900,
         "goal": 31460,
         "stop": 27170,
         "state": "정상 범위",
@@ -6959,56 +6966,56 @@ window.KRX_DATA = {
         "name": "롯데웰푸드",
         "track": "A",
         "base": 133100,
-        "price": 137800,
-        "ret": 3.53,
-        "baseRet": 3.53,
-        "dayHigh": 138400,
-        "dayLow": 131400,
+        "price": 139800,
+        "ret": 4.88,
+        "baseRet": 5.03,
+        "dayHigh": 140800,
+        "dayLow": 133500,
         "goal": 146410,
         "stop": 126445,
         "state": "정상 범위",
-        "note": ""
+        "note": "Track A 최대 상승 — 목표가(146,410원)까지 4.5% 남음"
       },
       {
         "code": "028050",
         "name": "삼성E&A",
         "track": "A",
         "base": 66800,
-        "price": 67800,
-        "ret": 1.5,
-        "baseRet": 1.5,
+        "price": 68900,
+        "ret": 2.68,
+        "baseRet": 3.14,
         "dayHigh": 69800,
-        "dayLow": 67200,
+        "dayLow": 66700,
         "goal": 73480,
         "stop": 63460,
         "state": "정상 범위",
-        "note": "장중 거래대금 343억 — 20일 평균 1,478억 대비 활발(09:43 기준)"
+        "note": "거래대금 760억 — 09:43 343억에서 증가"
       },
       {
         "code": "024110",
         "name": "기업은행",
         "track": "B",
         "base": 18860,
-        "price": 18740,
-        "ret": -0.64,
-        "baseRet": -0.64,
-        "dayHigh": 18960,
-        "dayLow": 18720,
+        "price": 18900,
+        "ret": 0.16,
+        "baseRet": 0.21,
+        "dayHigh": 19020,
+        "dayLow": 18670,
         "goal": 20746,
         "stop": 17540,
         "state": "정상 범위",
-        "note": ""
+        "note": "10:30 KDB생명 인수 검토 공식 해명(미확정) — 주가는 보합"
       },
       {
         "code": "029780",
         "name": "삼성카드",
         "track": "B",
         "base": 42400,
-        "price": 42400,
-        "ret": 0.0,
-        "baseRet": 0.0,
-        "dayHigh": 42850,
-        "dayLow": 42000,
+        "price": 43350,
+        "ret": 2.6,
+        "baseRet": 2.24,
+        "dayHigh": 43500,
+        "dayLow": 42150,
         "goal": 46640,
         "stop": 39432,
         "state": "정상 범위",
@@ -7019,11 +7026,11 @@ window.KRX_DATA = {
         "name": "NH투자증권",
         "track": "B",
         "base": 24150,
-        "price": 23900,
-        "ret": -1.04,
-        "baseRet": -1.04,
-        "dayHigh": 24500,
-        "dayLow": 23850,
+        "price": 24650,
+        "ret": 1.65,
+        "baseRet": 2.07,
+        "dayHigh": 24650,
+        "dayLow": 23750,
         "goal": 26565,
         "stop": 22460,
         "state": "정상 범위",
@@ -7034,11 +7041,11 @@ window.KRX_DATA = {
         "name": "삼성증권",
         "track": "B",
         "base": 79000,
-        "price": 78200,
-        "ret": -1.01,
-        "baseRet": -1.01,
-        "dayHigh": 80600,
-        "dayLow": 78200,
+        "price": 81000,
+        "ret": 3.05,
+        "baseRet": 2.53,
+        "dayHigh": 81300,
+        "dayLow": 77400,
         "goal": 86900,
         "stop": 73470,
         "state": "정상 범위",
@@ -7049,11 +7056,11 @@ window.KRX_DATA = {
         "name": "코리안리",
         "track": "B",
         "base": 11770,
-        "price": 12030,
-        "ret": 2.21,
-        "baseRet": 2.21,
-        "dayHigh": 12100,
-        "dayLow": 11720,
+        "price": 12260,
+        "ret": 3.81,
+        "baseRet": 4.16,
+        "dayHigh": 12300,
+        "dayLow": 11750,
         "goal": 12947,
         "stop": 10946,
         "state": "정상 범위",
@@ -8236,33 +8243,33 @@ window.KRX_DATA = {
   ],
   "quotes": {
     "068270": {
-      "price": 221500,
-      "date": "2026-11-30",
-      "label": "11/30(월) 14:31 장중",
+      "price": 216500,
+      "date": "2026-12-07",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "218410": {
-      "price": 71200,
-      "date": "2026-11-30",
-      "label": "11/30(월) 14:31 장중",
+      "price": 67100,
+      "date": "2026-12-07",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "008930": {
-      "price": 56300,
-      "date": "2026-12-03",
-      "label": "12/3(목) 14:35 장중",
+      "price": 56800,
+      "date": "2026-12-07",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "457190": {
-      "price": 87000,
-      "date": "2026-12-01",
-      "label": "12/1(화) 14:35 장중",
+      "price": 73300,
+      "date": "2026-12-07",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "056190": {
-      "price": 28800,
-      "date": "2026-11-30",
-      "label": "11/30(월) 14:31 장중",
+      "price": 27700,
+      "date": "2026-12-07",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "031330": {
@@ -8284,33 +8291,33 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "024110": {
-      "price": 18740,
+      "price": 18900,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "029780": {
-      "price": 42400,
+      "price": 43350,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "005940": {
-      "price": 23900,
+      "price": 24650,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "016360": {
-      "price": 78200,
+      "price": 81000,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "003690": {
-      "price": 12030,
+      "price": 12260,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "024850": {
@@ -8320,9 +8327,9 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "013580": {
-      "price": 28800,
+      "price": 29350,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "161890": {
@@ -8356,27 +8363,27 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "079160": {
-      "price": 5470,
+      "price": 5570,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "002790": {
-      "price": 29400,
+      "price": 29700,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "280360": {
-      "price": 137800,
+      "price": 139800,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     },
     "028050": {
-      "price": 67800,
+      "price": 68900,
       "date": "2026-12-07",
-      "label": "12/7(월) 09:43 장중",
+      "label": "12/7(월) 12:18 장중",
       "source": "intraday"
     }
   },
@@ -8448,6 +8455,14 @@ window.KRX_DATA = {
   ],
   "replacementsAsOf": "2026-12-04",
   "commonIssues": [
+    {
+      "date": "2026-12-07",
+      "time": "12:18",
+      "cat": "시장",
+      "impact": "참고",
+      "title": "코스피 5,307.53(+1.26%) 반등 — 5,128 저점 후 낙폭 회복",
+      "summary": "코스피가 5,341.38(+1.90%)로 출발해 5,128.12까지 밀렸다가 12:18 현재 5,307.53(+1.26%)로 회복했습니다. 코스닥은 714.33(+0.41%). 09:41 -0.51%에서 낙폭을 되돌린 흐름으로, 추천 10종목 전원이 플러스입니다."
+    },
     {
       "date": "2026-12-07",
       "time": "09:41",
