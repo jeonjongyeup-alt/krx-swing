@@ -15,14 +15,14 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
-    "updatedAt": "2026-12-07T18:12:43+09:00",
-    "updatedLabel": "2026-12-07 18:12 갱신",
+    "updatedAt": "2026-12-08T09:02:24+09:00",
+    "updatedLabel": "2026-12-08 09:02 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
         "id": "morning",
         "label": "아침 시초가 갭 점검",
-        "when": "12/8(화) 08:52",
+        "when": "12/9(수) 08:52",
         "status": "pending"
       },
       {
@@ -120,7 +120,7 @@ window.KRX_DATA = {
         "kind": "정기"
       }
     ],
-    "oneLiner": "지수 -0.34%지만 상승 625 vs 하락 242의 순환매장 — 반도체 대신 지주사·운송·금속으로 돈이 옮겨 갔습니다. 시초가 +2% 넘는 갭업은 사지 말고, Track B는 -2~0% 보합 출발에서만."
+    "oneLiner": "간밤 반도체 급락(SOX -3.96%)·야간선물 -1.10%로 코스피 -2.26%(5,105.98) 출발 — 추천 8종목은 -1.66~+0.99% 소폭 갭으로 전원 진입 가능. 단 계룡건설은 개장 후 낙폭이 커지고 있어 1차만."
   },
   "tracks": {
     "A": {
@@ -249,8 +249,8 @@ window.KRX_DATA = {
             "chaseCap": 5768,
             "note": "추격 상한 5,768원(+3%)",
             "ma5": 5428,
-            "ma20": 5323,
-            "dev20": 5.2
+            "ma20": 5280,
+            "dev20": 6.1
           },
           "firstTakeProfit": {
             "price": 5880,
@@ -270,14 +270,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 39,
-            "winRate": 15.6,
-            "hit5Pct": 45.6,
-            "avgHold": 6.7,
-            "payoff": 5.75,
-            "ev": -0.08,
-            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+            "trades": 38,
+            "wins": 16,
+            "winRate": 42.1,
+            "hit5Pct": 42.1,
+            "avgHold": 5.6,
+            "payoff": 1.31,
+            "ev": -0.35,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5.0% / 보유 10거래일"
           },
           "chart": [
             [
@@ -857,8 +857,8 @@ window.KRX_DATA = {
             "chaseCap": 33012,
             "note": "추격 상한 33,012원(+3%)",
             "ma5": 31150,
-            "ma20": 30757,
-            "dev20": 4.2
+            "ma20": 31270,
+            "dev20": 2.5
           },
           "firstTakeProfit": {
             "price": 33652,
@@ -878,14 +878,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 70,
-            "winRate": 28.0,
-            "hit5Pct": 50.0,
-            "avgHold": 5.7,
-            "payoff": 3.72,
-            "ev": 0.85,
-            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+            "trades": 37,
+            "wins": 19,
+            "winRate": 51.4,
+            "hit5Pct": 48.6,
+            "avgHold": 5.8,
+            "payoff": 1.38,
+            "ev": 0.87,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5.0% / 보유 10거래일"
           },
           "chart": [
             [
@@ -1457,15 +1457,15 @@ window.KRX_DATA = {
           "pullbackEntry": {
             "mode": "눌림 대기",
             "overheated": true,
-            "reason": "20일선 이격 +10.3%",
+            "reason": "20일선 이격 +11.4%",
             "basis": 27550,
             "zoneLow": 26680,
             "zoneHigh": 27550,
             "chaseCap": null,
             "note": "종가 -5~-8%(26,680~27,550원)",
             "ma5": 28320,
-            "ma20": 26298,
-            "dev20": 10.3
+            "ma20": 26032,
+            "dev20": 11.4
           },
           "firstTakeProfit": {
             "price": 28928,
@@ -1485,14 +1485,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 82,
-            "winRate": 32.8,
-            "hit5Pct": 52.4,
-            "avgHold": 4.4,
-            "payoff": 2.82,
-            "ev": 0.78,
-            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+            "trades": 54,
+            "wins": 23,
+            "winRate": 42.6,
+            "hit5Pct": 53.7,
+            "avgHold": 3.6,
+            "payoff": 1.91,
+            "ev": 0.91,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5.0% / 보유 10거래일"
           },
           "chart": [
             [
@@ -2064,15 +2064,15 @@ window.KRX_DATA = {
           "pullbackEntry": {
             "mode": "눌림 대기",
             "overheated": true,
-            "reason": "당일 +5.2% 급등 · 5일선 130,240원 포함 · 20일선 130,338원 포함",
+            "reason": "당일 +5.2% 급등 · 5일선 130,240원 포함 · 20일선 131,350원 포함",
             "basis": 133000,
             "zoneLow": 128800,
             "zoneHigh": 133000,
             "chaseCap": null,
             "note": "종가 -5~-8%(128,800~133,000원)",
             "ma5": 130240,
-            "ma20": 130338,
-            "dev20": 7.4
+            "ma20": 131350,
+            "dev20": 6.6
           },
           "firstTakeProfit": {
             "price": 139650,
@@ -2092,14 +2092,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 58,
-            "winRate": 23.2,
-            "hit5Pct": 52.4,
-            "avgHold": 6.4,
-            "payoff": 3.89,
-            "ev": 0.21,
-            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+            "trades": 35,
+            "wins": 14,
+            "winRate": 40.0,
+            "hit5Pct": 51.4,
+            "avgHold": 6.2,
+            "payoff": 1.53,
+            "ev": -0.17,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5.0% / 보유 10거래일"
           },
           "chart": [
             [
@@ -2678,8 +2678,8 @@ window.KRX_DATA = {
             "chaseCap": 30591,
             "note": "추격 상한 30,591원(+3%)",
             "ma5": 29150,
-            "ma20": 28060,
-            "dev20": 5.8
+            "ma20": 27870,
+            "dev20": 6.6
           },
           "firstTakeProfit": {
             "price": 31185,
@@ -2699,14 +2699,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 58,
-            "winRate": 23.2,
-            "hit5Pct": 47.6,
-            "avgHold": 6.1,
-            "payoff": 4.06,
-            "ev": 0.33,
-            "rule": "종가 진입 · 목표 +10% / 손절 -5% / 보유 10거래일"
+            "trades": 39,
+            "wins": 19,
+            "winRate": 48.7,
+            "hit5Pct": 48.7,
+            "avgHold": 5.4,
+            "payoff": 1.29,
+            "ev": 0.35,
+            "rule": "종가 진입 · 목표 +10% / 손절 -5.0% / 보유 10거래일"
           },
           "chart": [
             [
@@ -3306,8 +3306,8 @@ window.KRX_DATA = {
             "chaseCap": 19370,
             "note": "추격 상한 19,370원(+2%)",
             "ma5": 18978,
-            "ma20": 19001,
-            "dev20": -0.1
+            "ma20": 18950,
+            "dev20": 0.2
           },
           "firstTakeProfit": {
             "price": 19940,
@@ -3327,14 +3327,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 44,
-            "winRate": 17.6,
-            "hit5Pct": 31.2,
-            "avgHold": 12.0,
-            "payoff": 4.72,
-            "ev": -0.21,
-            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+            "trades": 21,
+            "wins": 9,
+            "winRate": 42.9,
+            "hit5Pct": 28.6,
+            "avgHold": 11.0,
+            "payoff": 1.11,
+            "ev": -0.68,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7.0% / 보유 15거래일"
           },
           "chart": [
             [
@@ -3912,8 +3912,8 @@ window.KRX_DATA = {
             "chaseCap": 12444,
             "note": "추격 상한 12,444원(+2%)",
             "ma5": 11956,
-            "ma20": 12341,
-            "dev20": -1.1
+            "ma20": 12311,
+            "dev20": -0.9
           },
           "firstTakeProfit": {
             "price": 12810,
@@ -3933,14 +3933,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 60,
-            "winRate": 24.0,
-            "hit5Pct": 50.8,
-            "avgHold": 10.0,
-            "payoff": 3.25,
-            "ev": -0.15,
-            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+            "trades": 24,
+            "wins": 13,
+            "winRate": 54.2,
+            "hit5Pct": 50.0,
+            "avgHold": 9.5,
+            "payoff": 0.98,
+            "ev": 0.23,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7.0% / 보유 15거래일"
           },
           "chart": [
             [
@@ -4512,22 +4512,22 @@ window.KRX_DATA = {
           "pullbackEntry": {
             "mode": "눌림 대기",
             "overheated": true,
-            "reason": "당일 +7.8% 급등 · 5일선 10,818원 포함",
-            "basis": 10820,
+            "reason": "당일 +7.8% 급등 · 5일선 10,818원 포함 · 20일선 10,992원 포함",
+            "basis": 10992,
             "zoneLow": 10479,
-            "zoneHigh": 10820,
+            "zoneHigh": 10992,
             "chaseCap": null,
-            "note": "종가 -5~-8%(10,479~10,820원)",
+            "note": "종가 -5~-8%(10,479~10,992원)",
             "ma5": 10818,
-            "ma20": 11044,
-            "dev20": 3.1
+            "ma20": 10992,
+            "dev20": 3.6
           },
           "firstTakeProfit": {
-            "price": 11361,
+            "price": 11542,
             "pct": 5.0,
-            "basis": 10820,
+            "basis": 10992,
             "weight": "절반",
-            "note": "매수 계획가 10,820원 × 1.05 — 도달 시 절반 익절"
+            "note": "매수 계획가 10,992원 × 1.05 — 도달 시 절반 익절"
           },
           "secondTakeProfit": {
             "price": 12529,
@@ -4540,14 +4540,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 95,
-            "winRate": 38.0,
-            "hit5Pct": 58.8,
+            "trades": 33,
+            "wins": 15,
+            "winRate": 45.5,
+            "hit5Pct": 63.6,
             "avgHold": 6.6,
-            "payoff": 1.83,
-            "ev": 0.21,
-            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+            "payoff": 1.36,
+            "ev": 0.25,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7.0% / 보유 15거래일"
           },
           "chart": [
             [
@@ -5124,8 +5124,8 @@ window.KRX_DATA = {
             "chaseCap": 5712,
             "note": "추격 상한 5,712원(+2%)",
             "ma5": 5428,
-            "ma20": 5323,
-            "dev20": 5.2
+            "ma20": 5280,
+            "dev20": 6.1
           },
           "firstTakeProfit": {
             "price": 5880,
@@ -5145,14 +5145,14 @@ window.KRX_DATA = {
             "start": "2025-11-27",
             "end": "2026-12-07",
             "bars": 251,
-            "trades": 250,
-            "wins": 59,
-            "winRate": 23.6,
+            "trades": 25,
+            "wins": 14,
+            "winRate": 56.0,
             "hit5Pct": 56.0,
-            "avgHold": 10.4,
-            "payoff": 4.5,
-            "ev": 0.72,
-            "rule": "종가 진입 · 목표 +10% / 손절 -7% / 보유 15거래일"
+            "avgHold": 9.0,
+            "payoff": 1.25,
+            "ev": 1.04,
+            "rule": "종가 진입 · 목표 +10% / 손절 -7.0% / 보유 15거래일"
           },
           "chart": [
             [
@@ -5644,10 +5644,10 @@ window.KRX_DATA = {
   },
   "morning": {
     "status": "done",
-    "statusLabel": "12/7(월) 08:52 점검 완료",
-    "lastRun": "2026-12-07 08:52",
+    "statusLabel": "12/8(화) 09:00 시초가 점검 완료",
+    "lastRun": "2026-12-08 09:00",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "코스피 예상 +2.1%(반도체 반발매수·야간선물 +1.6%) 속 A·B 10종목은 -1.3~+0.5% 소폭 갭. 두 트랙 전원 진입 가능, +2% 이상 갭·치명적 신규 공시 0건. 다만 지수 상승은 반도체 대형주 주도로 우리 종목은 소외.",
+    "note": "코스피 -2.26%(5,105.98)·코스닥 -2.31% 급락 출발 — 간밤 나스닥 -1.49%·SOX -3.96%·코스피200 야간선물 -1.10%·원/달러 1,312.4원 반영. 그런데 A·B 8종목은 -1.66~+0.99% 소폭 갭으로 전원 규칙 안(+2% 이상 갭 0건), 신규 악재 공시 0건. prevClose는 12/07 KRX 확정 종가(네이버 투자자별 매매동향)로, 12/07 저녁 보고서 기준가와 0.2~1.1% 차이가 있습니다.",
     "gapRule": [
       "Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할",
       "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"
@@ -5656,89 +5656,75 @@ window.KRX_DATA = {
       {
         "name": "CJ CGV",
         "code": "079160",
-        "prevClose": 5480,
-        "preOpen": 5420,
-        "gapPct": -1.09,
+        "prevClose": 5660,
+        "preOpen": 5600,
+        "gapPct": -1.06,
         "verdictA": "진입 가능",
-        "note": "50%+50% 분할"
+        "verdictB": "진입 가능",
+        "note": "A 50%+50% · B 선호 -2~0% 구간"
+      },
+      {
+        "name": "대한항공",
+        "code": "003490",
+        "prevClose": 32200,
+        "preOpen": 32000,
+        "gapPct": -0.62,
+        "verdictA": "진입 가능",
+        "note": "A 단독 · 52주 고점 32,950원 -2.9% 저항 바로 위"
       },
       {
         "name": "계룡건설",
         "code": "013580",
-        "prevClose": 28700,
-        "preOpen": 28700,
-        "gapPct": 0.0,
+        "prevClose": 29200,
+        "preOpen": 29050,
+        "gapPct": -0.51,
         "verdictA": "진입 가능",
-        "note": "보합 출발"
-      },
-      {
-        "name": "아모레퍼시픽홀딩스",
-        "code": "002790",
-        "prevClose": 28800,
-        "preOpen": 28950,
-        "gapPct": 0.52,
-        "verdictA": "진입 가능"
+        "note": "A 단독 · 개장 후 28,600원(-2.05%)까지 밀려 1차만 권고"
       },
       {
         "name": "롯데웰푸드",
         "code": "280360",
-        "prevClose": 133300,
-        "preOpen": 133500,
-        "gapPct": 0.15,
+        "prevClose": 140000,
+        "preOpen": 140600,
+        "gapPct": 0.43,
         "verdictA": "진입 가능",
-        "note": "전일 +6.1% 급등 → 보합 출발 조건 충족"
+        "note": "A 단독 · 전일 +5.2% 급등 뒤 보합 출발로 조건 충족"
       },
       {
-        "name": "삼성E&A",
-        "code": "028050",
-        "prevClose": 67100,
-        "preOpen": 66200,
-        "gapPct": -1.34,
-        "verdictA": "진입 가능"
+        "name": "아모레퍼시픽홀딩스",
+        "code": "002790",
+        "prevClose": 29750,
+        "preOpen": 29800,
+        "gapPct": 0.17,
+        "verdictA": "진입 가능",
+        "note": "A 단독"
       },
       {
         "name": "기업은행",
         "code": "024110",
-        "prevClose": 18870,
-        "preOpen": 18870,
-        "gapPct": 0.0,
+        "prevClose": 19030,
+        "preOpen": 19080,
+        "gapPct": 0.26,
         "verdictB": "진입 가능",
-        "note": "보합 출발"
-      },
-      {
-        "name": "삼성카드",
-        "code": "029780",
-        "prevClose": 42250,
-        "preOpen": 42200,
-        "gapPct": -0.12,
-        "verdictB": "진입 가능"
-      },
-      {
-        "name": "NH투자증권",
-        "code": "005940",
-        "prevClose": 24250,
-        "preOpen": 24050,
-        "gapPct": -0.82,
-        "verdictB": "진입 가능",
-        "note": "선호 -2~0% 구간"
-      },
-      {
-        "name": "삼성증권",
-        "code": "016360",
-        "prevClose": 78600,
-        "preOpen": 78600,
-        "gapPct": 0.0,
-        "verdictB": "진입 가능",
-        "note": "보합 출발"
+        "note": "B 보유 6거래일차(12/01 진입)"
       },
       {
         "name": "코리안리",
         "code": "003690",
-        "prevClose": 11810,
-        "preOpen": 11720,
-        "gapPct": -0.76,
+        "prevClose": 12180,
+        "preOpen": 12300,
+        "gapPct": 0.99,
         "verdictB": "진입 가능",
-        "note": "선호 -2~0% 구간"
+        "note": "B 보유 6거래일차 · +1.32%로 가장 강함"
+      },
+      {
+        "name": "현대지에프홀딩스",
+        "code": "005440",
+        "prevClose": 11420,
+        "preOpen": 11230,
+        "gapPct": -1.66,
+        "verdictB": "진입 가능",
+        "note": "B 신규 · -2~0% 선호 구간 충족"
       }
     ],
     "postReview": [
