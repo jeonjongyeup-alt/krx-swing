@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
-    "updatedAt": "2026-12-08T14:33:40+09:00",
-    "updatedLabel": "2026-12-08 14:33 갱신",
+    "updatedAt": "2026-12-09T09:01:10+09:00",
+    "updatedLabel": "2026-12-09 09:01 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -28,14 +28,8 @@ window.KRX_DATA = {
       {
         "id": "evening",
         "label": "저녁 퀀트 재분석",
-        "when": "12/8(화) 17:55",
+        "when": "12/9(수) 17:55",
         "status": "pending"
-      },
-      {
-        "id": "weekly",
-        "label": "주간 A/B 성적 총평가",
-        "when": "12/4(금) 19:00",
-        "status": "done"
       }
     ]
   },
@@ -5686,10 +5680,10 @@ window.KRX_DATA = {
   },
   "morning": {
     "status": "done",
-    "statusLabel": "12/8(화) 09:00 시초가 점검 완료",
-    "lastRun": "2026-12-08 09:00",
+    "statusLabel": "12/9(수) 08:52 점검 완료",
+    "lastRun": "2026-12-09 08:52",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "코스피 -2.26%(5,105.98)·코스닥 -2.31% 급락 출발 — 간밤 나스닥 -1.49%·SOX -3.96%·코스피200 야간선물 -1.10%·원/달러 1,312.4원 반영. 그런데 A·B 8종목은 -1.66~+0.99% 소폭 갭으로 전원 규칙 안(+2% 이상 갭 0건), 신규 악재 공시 0건. prevClose는 12/07 KRX 확정 종가(네이버 투자자별 매매동향)로, 12/07 저녁 보고서 기준가와 0.2~1.1% 차이가 있습니다.",
+    "note": "코스피 -1.64%(5,240.86)·코스닥 -1.26%(720.31) 약세 출발 — 간밤 나스닥 +0.84%에도 필라델피아 반도체 -0.65%·코스피200 야간선물 -0.85%·원/달러 1,319.5원 반영. A·B 8종목 전원 갭 -1.07~+1.18%로 규칙 안, 진입 금지 0건(A 5/5·B 4/4 진입 가능), 12/08 장 마감 이후 신규 공시 0건. prevClose는 12/08 네이버 일별시세 종가.",
     "gapRule": [
       "Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할",
       "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"
@@ -5698,75 +5692,82 @@ window.KRX_DATA = {
       {
         "name": "CJ CGV",
         "code": "079160",
-        "prevClose": 5660,
-        "preOpen": 5600,
-        "gapPct": -1.06,
+        "prevClose": 5590,
+        "preOpen": 5530,
+        "gapPct": -1.07,
         "verdictA": "진입 가능",
         "verdictB": "진입 가능",
-        "note": "A 50%+50% · B 선호 -2~0% 구간"
+        "note": "A 2회 분할 · B 선호 -2~0% 구간 / A·B 중복 노출 — 한쪽만"
       },
       {
         "name": "대한항공",
         "code": "003490",
-        "prevClose": 32200,
-        "preOpen": 32000,
-        "gapPct": -0.62,
+        "prevClose": 31350,
+        "preOpen": 31350,
+        "gapPct": 0.0,
         "verdictA": "진입 가능",
-        "note": "A 단독 · 52주 고점 32,950원 -2.9% 저항 바로 위"
+        "verdictB": "—",
+        "note": "A 단독 · 보합 출발, 52주 고점(32,950원) -4.9% 저항"
       },
       {
         "name": "계룡건설",
         "code": "013580",
-        "prevClose": 29200,
-        "preOpen": 29050,
-        "gapPct": -0.51,
+        "prevClose": 30700,
+        "preOpen": 30900,
+        "gapPct": 0.65,
         "verdictA": "진입 가능",
-        "note": "A 단독 · 개장 후 28,600원(-2.05%)까지 밀려 1차만 권고"
+        "verdictB": "—",
+        "note": "A 단독 · 12/08 +5.1% 급등 후 ATR 5.4%, 1/3 비중 권고"
       },
       {
         "name": "롯데웰푸드",
         "code": "280360",
-        "prevClose": 140000,
-        "preOpen": 140600,
-        "gapPct": 0.43,
+        "prevClose": 139800,
+        "preOpen": 141100,
+        "gapPct": 0.93,
         "verdictA": "진입 가능",
-        "note": "A 단독 · 전일 +5.2% 급등 뒤 보합 출발로 조건 충족"
+        "verdictB": "—",
+        "note": "A 단독 · 원칙은 보합~-2%, +0.9%는 1차 1/2만"
       },
       {
         "name": "아모레퍼시픽홀딩스",
         "code": "002790",
-        "prevClose": 29750,
-        "preOpen": 29800,
-        "gapPct": 0.17,
+        "prevClose": 28900,
+        "preOpen": 29200,
+        "gapPct": 1.04,
         "verdictA": "진입 가능",
-        "note": "A 단독"
+        "verdictB": "—",
+        "note": "A 단독 · ATR 3.7% 저변동, 2회 분할"
       },
       {
         "name": "기업은행",
         "code": "024110",
-        "prevClose": 19030,
-        "preOpen": 19080,
-        "gapPct": 0.26,
+        "prevClose": 19260,
+        "preOpen": 19160,
+        "gapPct": -0.52,
+        "verdictA": "—",
         "verdictB": "진입 가능",
-        "note": "B 보유 6거래일차(12/01 진입)"
+        "note": "B 보유 유지 · 선호 -2~0% 구간"
       },
       {
         "name": "코리안리",
         "code": "003690",
-        "prevClose": 12180,
-        "preOpen": 12300,
-        "gapPct": 0.99,
+        "prevClose": 12670,
+        "preOpen": 12650,
+        "gapPct": -0.16,
+        "verdictA": "—",
         "verdictB": "진입 가능",
-        "note": "B 보유 6거래일차 · +1.32%로 가장 강함"
+        "note": "B 보유 유지 · 보합 출발"
       },
       {
         "name": "현대지에프홀딩스",
         "code": "005440",
-        "prevClose": 11420,
-        "preOpen": 11230,
-        "gapPct": -1.66,
+        "prevClose": 12700,
+        "preOpen": 12850,
+        "gapPct": 1.18,
+        "verdictA": "—",
         "verdictB": "진입 가능",
-        "note": "B 신규 · -2~0% 선호 구간 충족"
+        "note": "B 신규 · 12/08 +10.9% 직후, +2% 미만이나 1/2만"
       }
     ],
     "postReview": [
