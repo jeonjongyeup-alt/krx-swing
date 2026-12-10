@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
-    "updatedAt": "2026-12-10T12:13:19+09:00",
-    "updatedLabel": "2026-12-10 12:13 갱신",
+    "updatedAt": "2026-12-10T12:15:20+09:00",
+    "updatedLabel": "2026-12-10 12:15 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -7854,9 +7854,9 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "024110": {
-      "price": 19390,
+      "price": 19470,
       "date": "2026-12-10",
-      "label": "12/10(목) 09:37 장중",
+      "label": "12/10(목) 12:13 장중",
       "source": "intraday"
     },
     "029780": {
@@ -7878,9 +7878,9 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "003690": {
-      "price": 12660,
+      "price": 12940,
       "date": "2026-12-10",
-      "label": "12/10(목) 09:37 장중",
+      "label": "12/10(목) 12:13 장중",
       "source": "intraday"
     },
     "024850": {
@@ -7890,9 +7890,9 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "013580": {
-      "price": 29150,
+      "price": 29500,
       "date": "2026-12-10",
-      "label": "12/10(목) 09:37 장중",
+      "label": "12/10(목) 12:13 장중",
       "source": "intraday"
     },
     "161890": {
@@ -7926,21 +7926,21 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "079160": {
-      "price": 5460,
+      "price": 5410,
       "date": "2026-12-10",
-      "label": "12/10(목) 09:37 장중",
+      "label": "12/10(목) 12:13 장중",
       "source": "intraday"
     },
     "002790": {
-      "price": 29350,
+      "price": 29400,
       "date": "2026-12-10",
-      "label": "12/10(목) 09:37 장중",
+      "label": "12/10(목) 12:13 장중",
       "source": "intraday"
     },
     "280360": {
-      "price": 143400,
+      "price": 143900,
       "date": "2026-12-10",
-      "label": "12/10(목) 09:37 장중",
+      "label": "12/10(목) 12:13 장중",
       "source": "intraday"
     },
     "028050": {
@@ -7950,15 +7950,21 @@ window.KRX_DATA = {
       "source": "intraday"
     },
     "003490": {
-      "price": 31100,
+      "price": 31550,
       "date": "2026-12-10",
-      "label": "12/10(목) 09:37 장중",
+      "label": "12/10(목) 12:13 장중",
       "source": "intraday"
     },
     "005440": {
-      "price": 12830,
+      "price": 12740,
       "date": "2026-12-10",
-      "label": "12/10(목) 09:37 장중",
+      "label": "12/10(목) 12:13 장중",
+      "source": "intraday"
+    },
+    "049630": {
+      "price": 5920,
+      "date": "2026-12-10",
+      "label": "12/10(목) 12:13 장중",
       "source": "intraday"
     }
   },
