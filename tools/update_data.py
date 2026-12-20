@@ -38,6 +38,7 @@ import subprocess
 import sys
 import time
 import traceback
+from copy import deepcopy
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
@@ -59,6 +60,17 @@ SEQ_NAME = ".snapshot_run_id"
 REQUIRED_PICK_FIELDS = ("rank", "name", "code", "close", "change", "target", "stop", "stop7",
                         "gapBanA", "gapBanB", "holdA", "holdB", "atr")
 STALE_BUSINESS_DAYS = 2
+# 규칙 상태 기계(riskState) — 2026-12-20 합의안(고점 2개 분리 · 히스테리시스 · 낡은 시세 재개 차단)
+RISK_STATE_SCHEMA = 1
+RISK_MODEL = "split-peak-hysteresis-v1"
+RISK_RULES = {
+    "operationalPeakResetOnStage1Resume": True,   # 1단계 재개 시 운영 고점을 현재 자산으로 리셋
+    "globalPeakReset": False,                      # 전역 고점은 리셋하지 않음(2단계 최종 차단선)
+    "ddStage1Pct": -10.0, "ddStage2Pct": -18.0, "resumeCooldownDays": 5,
+    "fracLowPct": 10.0, "fracHighPct": 20.0,
+    "expandPf": 1.10, "shrinkPf": 0.90, "minTrades": 20, "dwellDays": 10,
+}
+MAX_RISK_TRANSITIONS = 40
 PWA_KEYS = ("name", "short_name", "description", "start_url", "scope", "display", "orientation",
             "background_color", "theme_color", "lang", "icons")
 DEFAULT_PWA = {
@@ -510,6 +522,29 @@ def validate_snapshot(data, now=None):
         if mf.get("run_id") is not None and data.get("run_id") is not None \
                 and int(mf.get("run_id")) != int(data.get("run_id")):
             errs.append("data 와 manifest 의 run_id 불일치")
+
+    # 규칙 상태 기계(riskState) — 필드 형식·스냅샷 일치
+    rs = data.get("riskState")
+    if rs is not None:
+        if not isinstance(rs, dict):
+            errs.append("riskState 객체 아님")
+        else:
+            if rs.get("halt_state") not in ("normal", "stage1", "stage2"):
+                errs.append(f"riskState.halt_state 오류: {rs.get('halt_state')!r}")
+            for f in ("peak_equity", "global_peak", "halt_equity"):
+                v = rs.get(f)
+                if v is not None and (not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0):
+                    errs.append(f"riskState.{f} 값 오류: {v!r}")
+            fp = rs.get("frac_pct")
+            if fp is not None and (not isinstance(fp, (int, float)) or isinstance(fp, bool) or not (0 < fp <= 100)):
+                errs.append(f"riskState.frac_pct 값 오류: {fp!r}")
+            trs = rs.get("transitions")
+            if trs is not None and not isinstance(trs, list):
+                errs.append("riskState.transitions 배열 아님")
+            elif isinstance(trs, list) and len(trs) > 60:
+                errs.append("riskState.transitions 개수 초과")
+            if rs.get("snapshot_id") and data.get("snapshot_id") and rs.get("snapshot_id") != data.get("snapshot_id"):
+                errs.append("riskState 와 data 의 snapshot_id 불일치")
     return errs
 
 
@@ -770,6 +805,286 @@ def _weekdays_after(d0, d1):
     return n
 
 
+# ------------------------------------------------------------------ 규칙 상태 기계(riskState)
+def _add_business_days(date_str, n):
+    """YYYY-MM-DD 에서 평일(월~금) 기준 n영업일 뒤 날짜. 해석 실패 시 None."""
+    try:
+        d = datetime.strptime(str(date_str), "%Y-%m-%d").date()
+    except Exception:
+        return None
+    added = 0
+    while added < int(n):
+        d += timedelta(days=1)
+        if d.weekday() < 5:
+            added += 1
+    return d.isoformat()
+
+
+def default_risk_state(now=None, snapshot_id=None):
+    now = now or datetime.now(KST)
+    return {
+        "schemaVersion": RISK_STATE_SCHEMA,
+        "model": RISK_MODEL,
+        "appliesTo": "Track B 주력 후보 (페이퍼 규칙 상태 · 자동 주문 없음)",
+        "rules": dict(RISK_RULES),
+        "peak_equity": None,      # 운영 고점 — 1단계(-10%) 기준 · 1단계 재개 시 현재 자산으로 리셋
+        "global_peak": None,      # 전역 고점 — 2단계(-18%) 최종 차단선 · 리셋 없음
+        "halt_state": "normal",   # normal | stage1 | stage2
+        "halt_since": None,
+        "halt_equity": None,
+        "resume_eligible_after": None,
+        "peak_reset_count": 0,
+        "last_peak_reset_at": None,
+        "frac_mode": "low",
+        "frac_pct": 10.0,
+        "segment_trades": 0,
+        "segment_pf": None,
+        "segment_pos_sum": 0.0,
+        "segment_neg_sum": 0.0,
+        "segment_started_at": None,
+        "last_switch_at": None,
+        "snapshot_id": snapshot_id,
+        "initialized_at": iso_kst(now),
+        "last_evaluated_at": iso_kst(now),
+        "last_evaluation_date": None,
+        "evaluated_trades": 0,
+        "resume_guard": {"blocked": False, "reason": None, "required_date": None,
+                          "latest_observation_at": None, "checked_at": None},
+        "transitions": [],
+    }
+
+
+def risk_state_freshness(data, required_date):
+    """낡은 시세 감지 — 최신 관측(observed_at) 날짜가 required_date 보다 이전이면 stale."""
+    obs = _latest_observation(data)
+    if obs is None:
+        return {"fresh": False, "reason": "no_observation",
+                "latestObservationAt": None, "latestObservationDate": None,
+                "requiredDate": required_date}
+    od = obs.date().isoformat()
+    fresh = True
+    reason = None
+    if required_date and od < str(required_date):
+        fresh = False
+        reason = "stale_quotes"
+    return {"fresh": fresh, "reason": reason, "latestObservationAt": iso_kst(obs),
+            "latestObservationDate": od, "requiredDate": required_date}
+
+
+def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
+    """규칙 상태 기계 전이 · 전이 감사 로그를 계산해 data['riskState'] 에 기록한다.
+
+    incoming(payload.riskState)은 선택이며 없으면 심박(heartbeat) 감사만 한다.
+      · asOf        : 평가 기준일 YYYY-MM-DD (없으면 최신 관측일)
+      · equity      : 규칙 포트폴리오 평가 자산(지수, 시작 100)
+      · closedTrades: [{retPct: ...}] 새로 완료된 거래 수익률(%)
+      · manualResume: 2단계(전역 고점 -18%)에서 주간 총평가가 수동 재개를 결정할 때
+    전이 규칙(시뮬레이션 work/bt/sim_portfolio.py v2와 동일):
+      · 정상 → 1단계: 운영 고점 대비 dd ≤ -10% (신규 진입 중단, 5영업일 뒤 재개 가능)
+      · 정상/1단계 → 2단계: 전역 고점 대비 dd ≤ -18% (보유 전량 청산 · 수동 재개)
+      · 1단계 재개: 5영업일 경과 + **최신 관측이 asOf 이상으로 신선할 때만** 운영 고점을 현재 자산으로 리셋
+        (낡은 시세면 재개·고점 리셋을 차단하고 resume_blocked 기록)
+      · 비중: 10%↔20% 히스테리시스(확대 PF ≥ 1.10 / 축소 PF < 0.90 · 표본 20건 · 10거래일 유지)
+    """
+    now = now or datetime.now(KST)
+    defaults = default_risk_state(now, snapshot_id)
+    cur = data.get("riskState")
+    rs = deepcopy(defaults)
+    if isinstance(cur, dict):
+        for k, v in cur.items():
+            rs[k] = deepcopy(v)
+    for k, v in defaults.items():
+        if k not in rs:
+            rs[k] = deepcopy(v)
+    rs["rules"] = dict(RISK_RULES)
+    rs["snapshot_id"] = snapshot_id or rs.get("snapshot_id")
+    rs["transitions"] = list(rs.get("transitions") or [])[-MAX_RISK_TRANSITIONS:]
+    inc = incoming if isinstance(incoming, dict) else {}
+    obs = _latest_observation(data)
+    obs_iso = iso_kst(obs) if obs else None
+
+    as_of = str(inc.get("asOf") or inc.get("date") or "")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", as_of):
+        as_of = obs.date().isoformat() if obs else None
+
+    def emit(etype, **kw):
+        ev = {"at": iso_kst(now), "snapshot_id": rs.get("snapshot_id"), "type": etype, "asOf": as_of}
+        ev.update(kw)
+        rs["transitions"].append(ev)
+
+    guard_blocked, guard_reason, guard_required = False, None, None
+
+    # --- (A) 단계 비중 히스테리시스 — 완료 거래 표본 기준
+    trades = inc.get("closedTrades")
+    if isinstance(trades, list) and trades:
+        add_pos = add_neg = 0.0
+        n_new = 0
+        for tr in trades:
+            if not isinstance(tr, dict):
+                continue
+            try:
+                ret = float(tr.get("retPct"))
+            except (TypeError, ValueError):
+                continue
+            n_new += 1
+            if ret > 0:
+                add_pos += ret
+            elif ret < 0:
+                add_neg += -ret
+        if n_new:
+            rs["segment_trades"] = int(rs.get("segment_trades") or 0) + n_new
+            pos = float(rs.get("segment_pos_sum") or 0.0) + add_pos
+            neg = float(rs.get("segment_neg_sum") or 0.0) + add_neg
+            rs["segment_pos_sum"], rs["segment_neg_sum"] = round(pos, 4), round(neg, 4)
+            pf = (pos / neg) if neg > 0 else (None if pos <= 0 else float("inf"))
+            rs["segment_pf"] = (round(pf, 3) if (pf is not None and pf != float("inf")) else None)
+            rs["evaluated_trades"] = int(rs.get("evaluated_trades") or 0) + n_new
+            if not rs.get("segment_started_at"):
+                rs["segment_started_at"] = as_of
+            dwell_ok = True
+            if rs.get("last_switch_at") and as_of:
+                try:
+                    d0 = datetime.strptime(str(rs["last_switch_at"]), "%Y-%m-%d").date()
+                    d1 = datetime.strptime(str(as_of), "%Y-%m-%d").date()
+                    dwell_ok = _weekdays_after(d0, d1) >= int(RISK_RULES["dwellDays"])
+                except Exception:
+                    dwell_ok = True
+            if (rs["segment_trades"] >= int(RISK_RULES["minTrades"]) and dwell_ok and pf is not None):
+                mode = rs.get("frac_mode") or "low"
+                if mode == "low" and pf >= float(RISK_RULES["expandPf"]):
+                    rs["frac_mode"], rs["frac_pct"] = "high", float(RISK_RULES["fracHighPct"])
+                    rs["last_switch_at"] = as_of
+                    emit("frac_expand", fromPct=float(RISK_RULES["fracLowPct"]), toPct=float(RISK_RULES["fracHighPct"]),
+                         trades=rs["segment_trades"], pf=(round(pf, 3) if pf != float("inf") else None))
+                    rs["segment_trades"], rs["segment_pf"] = 0, None
+                    rs["segment_pos_sum"], rs["segment_neg_sum"] = 0.0, 0.0
+                    rs["segment_started_at"] = as_of
+                elif mode == "high" and pf < float(RISK_RULES["shrinkPf"]):
+                    rs["frac_mode"], rs["frac_pct"] = "low", float(RISK_RULES["fracLowPct"])
+                    rs["last_switch_at"] = as_of
+                    emit("frac_shrink", fromPct=float(RISK_RULES["fracHighPct"]), toPct=float(RISK_RULES["fracLowPct"]),
+                         trades=rs["segment_trades"], pf=round(pf, 3))
+                    rs["segment_trades"], rs["segment_pf"] = 0, None
+                    rs["segment_pos_sum"], rs["segment_neg_sum"] = 0.0, 0.0
+                    rs["segment_started_at"] = as_of
+
+    # --- (B) 자산 고점 · 중단 상태 전이 (고점 2개 분리)
+    eq_in = inc.get("equity")
+    has_eq = isinstance(eq_in, (int, float)) and not isinstance(eq_in, bool) and eq_in > 0
+    if has_eq:
+        eq = float(eq_in)
+        if rs.get("peak_equity") is None:
+            rs["peak_equity"] = round(eq, 4)
+            rs["global_peak"] = round(eq, 4)
+            emit("state_init", equity=round(eq, 4), note="운영·전역 고점을 현재 자산으로 초기화")
+        else:
+            rs["peak_equity"] = round(max(float(rs["peak_equity"]), eq), 4)
+            rs["global_peak"] = round(max(float(rs.get("global_peak") or rs["peak_equity"]), eq), 4)
+        dd_op = eq / float(rs["peak_equity"]) - 1.0
+        dd_g = eq / float(rs["global_peak"]) - 1.0
+        state = rs.get("halt_state") or "normal"
+
+        def _to_stage1():
+            due = _add_business_days(as_of, RISK_RULES["resumeCooldownDays"])
+            rs["halt_state"] = "stage1"
+            rs["halt_since"] = as_of
+            rs["halt_equity"] = round(eq, 4)
+            rs["resume_eligible_after"] = due
+            emit("stage1_trigger", ddOperationalPct=round(dd_op * 100, 2), ddGlobalPct=round(dd_g * 100, 2),
+                 equity=round(eq, 4), peak_equity=rs["peak_equity"], global_peak=rs["global_peak"],
+                 resume_eligible_after=due,
+                 note="운영 고점 대비 -10% — 신규 진입 중단, 기존 보유는 규칙대로 청산")
+
+        def _to_stage2():
+            rs["halt_state"] = "stage2"
+            rs["halt_since"] = as_of
+            rs["halt_equity"] = round(eq, 4)
+            rs["resume_eligible_after"] = None
+            emit("stage2_trigger", ddOperationalPct=round(dd_op * 100, 2), ddGlobalPct=round(dd_g * 100, 2),
+                 equity=round(eq, 4), peak_equity=rs["peak_equity"], global_peak=rs["global_peak"],
+                 note="전역 고점 대비 -18% — 전량 청산·중단, 주간 총평가에서 재개 결정")
+
+        if state == "normal":
+            if dd_g <= -0.18:
+                _to_stage2()
+            elif dd_op <= -0.10:
+                _to_stage1()
+        elif state == "stage1":
+            if dd_g <= -0.18:
+                _to_stage2()
+            elif as_of and rs.get("resume_eligible_after") and as_of >= str(rs["resume_eligible_after"]):
+                fr = risk_state_freshness(data, as_of)
+                if fr["fresh"]:
+                    before = float(rs["peak_equity"])
+                    g_peak = float(rs.get("global_peak") or eq)
+                    rs["peak_equity"] = round(eq, 4)          # 운영 고점 리셋(합의안)
+                    rs["global_peak"] = round(max(g_peak, eq), 4)  # 전역 고점은 리셋 없음
+                    rs["peak_reset_count"] = int(rs.get("peak_reset_count") or 0) + 1
+                    rs["last_peak_reset_at"] = as_of
+                    rs["halt_state"] = "normal"
+                    rs["halt_since"] = None
+                    rs["halt_equity"] = None
+                    rs["resume_eligible_after"] = None
+                    rs["frac_mode"], rs["frac_pct"] = "low", float(RISK_RULES["fracLowPct"])
+                    rs["last_switch_at"] = as_of
+                    rs["segment_trades"], rs["segment_pf"] = 0, None
+                    rs["segment_pos_sum"], rs["segment_neg_sum"] = 0.0, 0.0
+                    rs["segment_started_at"] = as_of
+                    emit("stage1_resume", equity=round(eq, 4), peak_equity_before=round(before, 4),
+                         peak_equity_after=rs["peak_equity"], global_peak=rs["global_peak"],
+                         peak_reset_count=rs["peak_reset_count"], fracResetTo=float(RISK_RULES["fracLowPct"]),
+                         latest_observation_at=fr["latestObservationAt"],
+                         note="5영업일 경과 + 신선한 시세 확인 — 운영 고점 리셋·10% 재개")
+                else:
+                    guard_blocked, guard_reason, guard_required = True, fr["reason"], as_of
+                    emit("resume_blocked", reason=fr["reason"], required_as_of=as_of,
+                         latest_observation_at=fr["latestObservationAt"],
+                         note="낡은 시세로는 자동 재개·운영 고점 리셋을 하지 않음")
+        elif state == "stage2":
+            if inc.get("manualResume"):
+                fr = risk_state_freshness(data, as_of)
+                if fr["fresh"]:
+                    before = float(rs["peak_equity"])
+                    g_peak = float(rs.get("global_peak") or eq)
+                    rs["peak_equity"] = round(eq, 4)
+                    rs["global_peak"] = round(max(g_peak, eq), 4)
+                    rs["peak_reset_count"] = int(rs.get("peak_reset_count") or 0) + 1
+                    rs["last_peak_reset_at"] = as_of
+                    rs["halt_state"] = "normal"
+                    rs["halt_since"] = None
+                    rs["halt_equity"] = None
+                    rs["resume_eligible_after"] = None
+                    rs["frac_mode"], rs["frac_pct"] = "low", float(RISK_RULES["fracLowPct"])
+                    rs["last_switch_at"] = as_of
+                    rs["segment_trades"], rs["segment_pf"] = 0, None
+                    rs["segment_pos_sum"], rs["segment_neg_sum"] = 0.0, 0.0
+                    rs["segment_started_at"] = as_of
+                    emit("stage2_manual_resume", equity=round(eq, 4), peak_equity_before=round(before, 4),
+                         peak_equity_after=rs["peak_equity"], global_peak=rs["global_peak"],
+                         latest_observation_at=fr["latestObservationAt"],
+                         note="주간 총평가 수동 재개 + 신선한 시세 확인 — 운영 고점 리셋·10% 재개")
+                else:
+                    guard_blocked, guard_reason, guard_required = True, fr["reason"], as_of
+                    emit("resume_blocked", reason=fr["reason"], required_as_of=as_of,
+                         latest_observation_at=fr["latestObservationAt"],
+                         note="낡은 시세로는 수동 재개도 반영하지 않음")
+
+    rs["transitions"] = rs["transitions"][-MAX_RISK_TRANSITIONS:]
+    rs["resume_guard"] = {
+        "blocked": bool(guard_blocked), "reason": guard_reason, "required_date": guard_required,
+        "latest_observation_at": obs_iso,
+        "latest_observation_date": (obs.date().isoformat() if obs else None),
+        "checked_at": iso_kst(now),
+    }
+    rs["last_evaluated_at"] = iso_kst(now)
+    rs["last_evaluation_date"] = as_of
+    data["riskState"] = rs
+    return {"halt_state": rs.get("halt_state"), "peak_equity": rs.get("peak_equity"),
+            "global_peak": rs.get("global_peak"), "frac_pct": rs.get("frac_pct"),
+            "frac_mode": rs.get("frac_mode"), "resume_blocked": bool(guard_blocked),
+            "transitions": len(rs["transitions"]), "snapshot_id": rs.get("snapshot_id")}
+
+
 def build_coverage(data):
     """전체 커버리지(추천 종목 기준) — 부분 실패해도 무엇이 빠졌는지 한눈에 보이게."""
     picks = []
@@ -844,6 +1159,18 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
         "components": components or {},
         "validation": {"ok": True, "errors": []},
     }
+    rs = data.get("riskState")
+    if isinstance(rs, dict):
+        m["riskState"] = {
+            "halt_state": rs.get("halt_state"),
+            "peak_equity": rs.get("peak_equity"),
+            "global_peak": rs.get("global_peak"),
+            "frac_pct": rs.get("frac_pct"),
+            "frac_mode": rs.get("frac_mode"),
+            "resume_blocked": bool((rs.get("resume_guard") or {}).get("blocked")),
+            "transitions": len(rs.get("transitions") or []),
+            "snapshot_id": rs.get("snapshot_id"),
+        }
     return m
 
 
@@ -907,6 +1234,8 @@ def publish_snapshot(data, data_path, header, manifest, now=None):
         data["snapshot_id"] = snap_id
         data["run_id"] = run_id
         data["manifest"] = manifest
+        if isinstance(data.get("riskState"), dict):
+            data["riskState"]["snapshot_id"] = snap_id
 
         errs = validate_snapshot(data, now=now)
         if errs:
@@ -1165,6 +1494,17 @@ def main():
         warnings.append(f"시세 누락 {len(coverage['missingQuotes'])}종목 — 종목 유지·직전 값 보존(0원 처리 안 함)")
     components["coverage"] = {"overall": coverage.get("overall"), "total": coverage.get("total")}
 
+    # 6c) 규칙 상태 기계 · 전이 감사 — 고점 2개 분리 · 단계 비중 · 낡은 시세 재개 차단
+    try:
+        rs_in = payload.get("riskState") if isinstance(payload.get("riskState"), dict) else None
+        components["riskState"] = evaluate_risk_state(data, rs_in, now=now, snapshot_id=snapshot_id)
+        if components["riskState"].get("resume_blocked"):
+            warnings.append("낡은 시세 — 규칙 상태 자동 재개·운영 고점 리셋 차단됨")
+    except Exception as e:
+        warnings.append(f"riskState 평가 실패: {type(e).__name__} — 직전 상태 유지")
+        print(f"  ! riskState 평가 실패(계속): {type(e).__name__}: {e}")
+        traceback.print_exc(limit=2)
+
     # 7) manifest + 검증 + 원자적 공개
     manifest = build_manifest(data, now=now, warnings=warnings, components=components,
                               run_id=run_id, snapshot_id=snapshot_id,
@@ -1191,6 +1531,19 @@ def main():
                 tmp = _atomic_tmp(m, body)
                 os.replace(tmp, m)
                 print(f"  · 미니앱 동기화 {os.path.relpath(m, WS)}")
+        # data.json · manifest.json 도 같은 미니앱 폴더에 동기화(스냅샷 본체와 같은 내용)
+        try:
+            dj_txt = open(os.path.join(REPO, "data.json"), encoding="utf-8").read()
+            mf_txt = open(os.path.join(REPO, "manifest.json"), encoding="utf-8").read()
+            for base in {os.path.dirname(m) for m in MIRRORS}:
+                if os.path.isdir(base):
+                    for nm, txt in (("data.json", dj_txt), ("manifest.json", mf_txt)):
+                        p = os.path.join(base, nm)
+                        tmp = _atomic_tmp(p, txt)
+                        os.replace(tmp, p)
+                    print(f"  · 미니앱 동기화 {os.path.relpath(base, WS)}/data.json · manifest.json")
+        except Exception as e:
+            print(f"  ! 미니앱 data.json·manifest.json 동기화 실패: {type(e).__name__}: {e}")
 
     if no_push or custom_data:
         print("--no-push: 커밋/푸시 생략")

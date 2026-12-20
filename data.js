@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
-    "updatedAt": "2026-12-20T14:12:45+09:00",
-    "updatedLabel": "2026-12-20 14:12 갱신",
+    "updatedAt": "2026-12-20T14:49:40+09:00",
+    "updatedLabel": "2026-12-20 14:49 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -6439,6 +6439,588 @@ window.KRX_DATA = {
         "payoff": 1.33,
         "maxConsecLoss": 21
       }
+    },
+    "portfolioSim": {
+      "method": "Track B 포트폴리오 규칙 재실험 v2 — 동점 보조 정렬 고정(4축 점수↓ → 거래대금↓ → 종목코드↑) · 고점 2개 분리(운영 고점 vs 전역 고점) · 히스테리시스 10↔20% · 2×2 분리 실험 · 임계값 민감도",
+      "source": "work/bt/sim_portfolio.py v2 · work/bt/out/sim_portfolio_v2.json (sig.npz 1,166종목 · 왕복 0.23%)",
+      "asOf": "2026-11-27",
+      "windows": {
+        "full2y": {
+          "start": "2024-11-08",
+          "end": "2026-11-27",
+          "tradingDays": 500
+        },
+        "recent6m": {
+          "start": "2026-05-28",
+          "end": "2026-11-27",
+          "tradingDays": 125
+        }
+      },
+      "consensus": "reset_half",
+      "rules": {
+        "peaks": "고점 2개 분리 — 운영 고점(1단계 -10% 기준, 1단계 재개 시 현재 자산으로 리셋) vs 전역 고점(리셋 없음, 2단계 -18% 최종 차단선)",
+        "staging": "10%로 시작 → 완료 거래 20건 이상 & 구간 PF ≥ 1.10이면 20%로 확대 / 구간 PF < 0.90이면 10%로 축소(0.90~1.10은 유지) · 모드 전환 뒤 최소 10거래일 유지 · 중단 재개 시 10%·표본 리셋",
+        "halt": "1단계(운영 고점 -10%): 신규 진입 중단·기존 보유는 규칙대로 청산, 발동일로부터 5거래일 경과 후 재개(운영 고점 리셋) / 2단계(전역 고점 -18%): 보유 전량 그날 종가 청산, 창 종료까지 중단(실전에서는 주간 총평가에서 재개 결정)",
+        "position": "동시 보유 최대 4종목 · 현금 20% 이상 · 종목당 기본 20%(절반 모드 10%, 시초가 갭 2~5%는 1/3) · 동일 섹터 최대 2종목은 sig.npz에 섹터 필드가 없어 미적용",
+        "sizingNote": "'리셋 O/X'는 1단계 재개 시 운영 고점 리셋 여부, '절반 비중 O/X'는 히스테리시스 단계 비중(10↔20%) 적용 여부다. 전역 고점(-18%)은 네 칸 모두 리셋 없이 적용."
+      },
+      "grid2x2": {
+        "noreset_full": {
+          "label": "리셋 X · 절반 비중 X (종목당 20% 고정, 운영 고점=전역 고점)",
+          "resetOperationalPeak": false,
+          "stagedHalf": false,
+          "full2y": {
+            "totalReturnPct": 46.84,
+            "mddPct": -16.8,
+            "pf": 1.291,
+            "winRatePct": 48.1,
+            "nTrades": 208,
+            "stage1Triggers": 17,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 85,
+            "maxRecoveryDays": 195,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -16.8,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 0
+          },
+          "recent6m": {
+            "totalReturnPct": 6.78,
+            "mddPct": -8.2,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -8.2,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 0
+          }
+        },
+        "reset_full": {
+          "label": "리셋 O · 절반 비중 X (종목당 20% 고정, 1단계 재개 시 운영 고점 리셋)",
+          "resetOperationalPeak": true,
+          "stagedHalf": false,
+          "full2y": {
+            "totalReturnPct": 71.47,
+            "mddPct": -10.55,
+            "pf": 1.422,
+            "winRatePct": 49.8,
+            "nTrades": 223,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 10,
+            "maxRecoveryDays": 104,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -10.55,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 0
+          },
+          "recent6m": {
+            "totalReturnPct": 6.78,
+            "mddPct": -8.2,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -8.2,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 0
+          }
+        },
+        "noreset_half": {
+          "label": "리셋 X · 절반 비중 O (10↔20% 히스테리시스, 운영 고점 리셋 없음)",
+          "resetOperationalPeak": false,
+          "stagedHalf": true,
+          "full2y": {
+            "totalReturnPct": 32.88,
+            "mddPct": -10.55,
+            "pf": 1.437,
+            "winRatePct": 50.0,
+            "nTrades": 222,
+            "stage1Triggers": 3,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 15,
+            "maxRecoveryDays": 142,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -10.55,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 6
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        "reset_half": {
+          "label": "리셋 O · 절반 비중 O (10↔20% 히스테리시스 + 1단계 재개 시 운영 고점 리셋 · 최종 합의안)",
+          "resetOperationalPeak": true,
+          "stagedHalf": true,
+          "full2y": {
+            "totalReturnPct": 34.16,
+            "mddPct": -10.55,
+            "pf": 1.422,
+            "winRatePct": 49.8,
+            "nTrades": 223,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 10,
+            "maxRecoveryDays": 142,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -10.55,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 6
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        }
+      },
+      "sensitivity": [
+        {
+          "ddStage1Pct": -8,
+          "cooldownDays": 3,
+          "full2y": {
+            "totalReturnPct": 31.59,
+            "mddPct": -10.36,
+            "pf": 1.353,
+            "winRatePct": 48.6,
+            "nTrades": 222,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 6,
+            "maxRecoveryDays": 106,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -10.36,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 5
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        {
+          "ddStage1Pct": -8,
+          "cooldownDays": 5,
+          "full2y": {
+            "totalReturnPct": 33.91,
+            "mddPct": -11.27,
+            "pf": 1.364,
+            "winRatePct": 49.3,
+            "nTrades": 225,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 10,
+            "maxRecoveryDays": 106,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -11.27,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 5
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        {
+          "ddStage1Pct": -8,
+          "cooldownDays": 10,
+          "full2y": {
+            "totalReturnPct": 44.68,
+            "mddPct": -9.24,
+            "pf": 1.436,
+            "winRatePct": 50.2,
+            "nTrades": 225,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 20,
+            "maxRecoveryDays": 127,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -9.24,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 5
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        {
+          "ddStage1Pct": -10,
+          "cooldownDays": 3,
+          "full2y": {
+            "totalReturnPct": 34.6,
+            "mddPct": -10.82,
+            "pf": 1.407,
+            "winRatePct": 50.0,
+            "nTrades": 224,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 6,
+            "maxRecoveryDays": 142,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -10.82,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 6
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        {
+          "ddStage1Pct": -10,
+          "cooldownDays": 5,
+          "full2y": {
+            "totalReturnPct": 34.16,
+            "mddPct": -10.55,
+            "pf": 1.422,
+            "winRatePct": 49.8,
+            "nTrades": 223,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 10,
+            "maxRecoveryDays": 142,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -10.55,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 6
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        {
+          "ddStage1Pct": -10,
+          "cooldownDays": 10,
+          "full2y": {
+            "totalReturnPct": 30.99,
+            "mddPct": -10.77,
+            "pf": 1.392,
+            "winRatePct": 49.8,
+            "nTrades": 219,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 20,
+            "maxRecoveryDays": 142,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -10.77,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 6
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        {
+          "ddStage1Pct": -12,
+          "cooldownDays": 3,
+          "full2y": {
+            "totalReturnPct": 39.24,
+            "mddPct": -10.55,
+            "pf": 1.33,
+            "winRatePct": 48.5,
+            "nTrades": 227,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 91,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -10.55,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 5
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        {
+          "ddStage1Pct": -12,
+          "cooldownDays": 5,
+          "full2y": {
+            "totalReturnPct": 39.24,
+            "mddPct": -10.55,
+            "pf": 1.33,
+            "winRatePct": 48.5,
+            "nTrades": 227,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 91,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -10.55,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 5
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        {
+          "ddStage1Pct": -12,
+          "cooldownDays": 10,
+          "full2y": {
+            "totalReturnPct": 39.24,
+            "mddPct": -10.55,
+            "pf": 1.33,
+            "winRatePct": 48.5,
+            "nTrades": 227,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 91,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -10.55,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 5
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        }
+      ],
+      "sensitivityAxes": {
+        "ddStage1Pct": [
+          -8,
+          -10,
+          -12
+        ],
+        "cooldownDays": [
+          3,
+          5,
+          10
+        ]
+      },
+      "tieBreakStats": {
+        "full2y": {
+          "signalDays": 485,
+          "daysWith2PlusCandidates": 265,
+          "daysWithScoreTie": 57,
+          "cutoffScoreTies": 13,
+          "cutoffByTurnover": 13,
+          "cutoffByCode": 0,
+          "candidateNanScore": 0,
+          "candidateNanTv": 0
+        },
+        "recent6m": {
+          "signalDays": 110,
+          "daysWith2PlusCandidates": 27,
+          "daysWithScoreTie": 5,
+          "cutoffScoreTies": 0,
+          "cutoffByTurnover": 0,
+          "cutoffByCode": 0,
+          "candidateNanScore": 0,
+          "candidateNanTv": 0
+        }
+      },
+      "tieBreakComparison": {
+        "newKey": {
+          "full2y": {
+            "totalReturnPct": 34.16,
+            "mddPct": -10.55,
+            "pf": 1.422,
+            "winRatePct": 49.8,
+            "nTrades": 223,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 10,
+            "maxRecoveryDays": 142,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -10.55,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 6
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        },
+        "oldKey": {
+          "full2y": {
+            "totalReturnPct": 30.68,
+            "mddPct": -13.13,
+            "pf": 1.382,
+            "winRatePct": 49.3,
+            "nTrades": 223,
+            "stage1Triggers": 2,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 10,
+            "maxRecoveryDays": 142,
+            "opPeakResets": 2,
+            "maxDdGlobalPct": -13.13,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 6
+          },
+          "recent6m": {
+            "totalReturnPct": 3.9,
+            "mddPct": -4.17,
+            "pf": 1.304,
+            "winRatePct": 51.1,
+            "nTrades": 45,
+            "stage1Triggers": 0,
+            "stage2Triggers": 0,
+            "totalHaltedDays": 0,
+            "maxRecoveryDays": 29,
+            "opPeakResets": 0,
+            "maxDdGlobalPct": -4.17,
+            "finalFrac": 0.2,
+            "fracSwitchesN": 1
+          }
+        }
+      },
+      "limits": [
+        "2단계(전역 고점 -18%)는 Track B 두 구간 모두 발동 0회 — 최종 차단선의 실전 효과는 아직 실측 미검증.",
+        "섹터 데이터가 없는 백테스트 원본(sig.npz)이라 동일 섹터 최대 2종목은 미적용.",
+        "같은 2년 데이터의 사후 시뮬레이션(과최적화 위험) · 최근 6개월은 45건으로 표본이 작다.",
+        "최근 6개월은 절반 비중(10↔20%)에서 누적 +3.90%·MDD -4.17%로 20% 고정(+6.78%·-8.20%)보다 수익이 작고 낙폭도 절반 — 위험 대비 비율은 비슷.",
+        "2년 전체에서는 합의안(리셋 O·절반 O) PF 1.422·MDD -10.55%·누적 +34.16%, 리셋만 O(20% 고정)는 +71.47%·-10.55%·PF 1.422로 절반 비중이 MDD를 더 줄이지 못하고 수익만 깎았다."
+      ]
     }
   },
   "principles": {
@@ -6505,7 +7087,7 @@ window.KRX_DATA = {
         "name": "동일 섹터 최대 2종목",
         "short": "동일 섹터 ≤2",
         "value": "최대 2종목",
-        "desc": "같은 섹터 추천은 2종목까지 — 섹터 쏠림 방지(2026-12-07부터 적용).",
+        "desc": "같은 섹터 추천은 2종목까지 — 섹터 쏠림 방지(2026-12-07부터 적용). 포트폴리오 재실험은 섹터 데이터가 없어 미적용(같은 시장 프록시만 민감도로 확인).",
         "status": "적용 중",
         "scope": "Track B"
       },
@@ -6514,7 +7096,7 @@ window.KRX_DATA = {
         "name": "동시 보유 종목 수 상한",
         "short": "동시 보유 ≤4종목",
         "value": "최대 4종목",
-        "desc": "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본 20% 이내(총 투입 80% 이하).",
+        "desc": "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본은 단계 비중으로 10% 또는 20% 이내(총 투입 최대 80%).",
         "status": "잠정 기준",
         "scope": "Track B"
       },
@@ -6529,29 +7111,38 @@ window.KRX_DATA = {
       },
       {
         "id": "halt_stage1",
-        "name": "중단 1단계 · 누적 -10%",
-        "short": "1단계 누적 -10% 신규 중단",
-        "value": "누적 -10%",
-        "desc": "계좌 누적 손실이 -10%에 닿으면 신규 진입만 멈춥니다. 기존 보유 종목은 규칙대로 청산·관리합니다.",
-        "status": "잠정 기준",
+        "name": "중단 1단계 · 운영 고점 대비 -10%",
+        "short": "1단계 운영 고점 -10% 신규 중단",
+        "value": "운영 고점 대비 -10%",
+        "desc": "운영 고점(1단계 전용 · 재개 시 현재 자산으로 리셋) 대비 -10%에 닿으면 신규 진입만 멈추고 기존 보유는 규칙대로 청산합니다. 발동일로부터 5거래일 경과 후 재개하며, 재개 시 운영 고점을 현재 자산으로 리셋합니다.",
+        "status": "합의 반영",
         "scope": "Track B"
       },
       {
         "id": "halt_stage2",
-        "name": "중단 2단계 · 누적 -18%",
-        "short": "2단계 누적 -18% 전량 중단",
-        "value": "누적 -18%",
-        "desc": "백테스트 MDD(-15.3%) 하단입니다. 여기에 닿으면 전량 중단(신규 진입 중지·보유 정리)하고 주간 총평가에서 재개 여부를 결정합니다.",
-        "status": "잠정 기준",
+        "name": "중단 2단계 · 전역 고점 대비 -18%",
+        "short": "2단계 전역 고점 -18% 전량 중단",
+        "value": "전역 고점 대비 -18%",
+        "desc": "전역 고점(리셋 없음) 대비 -18%는 최종 차단선입니다. 1단계 재개로 운영 고점이 리셋돼도 이 선은 내려가지 않습니다. 발동 시 보유 전량을 그날 종가에 청산하고 중단하며, 주간 총평가에서 재개 여부를 정합니다.",
+        "status": "합의 반영",
         "scope": "Track B"
       },
       {
-        "id": "pf_min",
-        "name": "PF < 1.00 중단 조건 · 최소 20건",
-        "short": "PF<1.00 (종료 20건+)",
-        "value": "PF < 1.00 · 종료 20건 이상",
-        "desc": "종료 거래가 최소 20건 이상 누적된 뒤 최근 구간 PF가 1.00 미만이면 중단합니다. 초반 소표본 흔들림으로 너무 일찍 멈추지 않기 위한 최소 표본입니다.",
-        "status": "잠정 기준",
+        "id": "staging",
+        "name": "단계적 비중 · 히스테리시스",
+        "short": "비중 10↔20% (PF 1.10↑ 확대 / 0.90↓ 축소)",
+        "value": "10% 시작 · 20건↑ & PF ≥ 1.10 → 20% / PF < 0.90 → 10%",
+        "desc": "절반 비중 10%로 시작합니다. 현재 구간 완료 거래 20건 이상 & PF ≥ 1.10이면 20%로 확대, PF < 0.90이면 10%로 축소합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 10%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다.",
+        "status": "합의 반영",
+        "scope": "Track B"
+      },
+      {
+        "id": "tiebreak",
+        "name": "동점 보조 정렬 고정",
+        "short": "동점: 점수→거래대금→종목코드",
+        "value": "4축 점수↓ → 거래대금↓ → 종목코드↑",
+        "desc": "후보가 여럿이면 4축 점수 내림차순 → 20일 평균 거래대금 내림차순 → 종목코드 오름차순으로 고정합니다. 결측값은 항상 맨 뒤. 같은 입력이면 항상 같은 종목이 뽑히는 결정적 정렬입니다.",
+        "status": "합의 반영",
         "scope": "Track B"
       }
     ]
@@ -8633,16 +9224,16 @@ window.KRX_DATA = {
   },
   "manifest": {
     "schemaVersion": 3,
-    "run_id": 2,
-    "snapshot_id": "20261220T141245-r2-b1ba22",
-    "generatedAt": "2026-12-20T14:12:45+09:00",
+    "run_id": 3,
+    "snapshot_id": "20261220T144940-r3-f42402",
+    "generatedAt": "2026-12-20T14:49:40+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
     "session": "intraday",
     "sessionLabel": "장중 점검",
     "sessionAsOf": "2026-12-10T12:13:00+09:00",
-    "updatedAt": "2026-12-20T14:12:45+09:00",
+    "updatedAt": "2026-12-20T14:49:40+09:00",
     "status": "stale",
     "partial": false,
     "stale": true,
@@ -8703,13 +9294,81 @@ window.KRX_DATA = {
       "coverage": {
         "overall": 100.0,
         "total": 9
+      },
+      "riskState": {
+        "halt_state": "normal",
+        "peak_equity": null,
+        "global_peak": null,
+        "frac_pct": 10.0,
+        "frac_mode": "low",
+        "resume_blocked": false,
+        "transitions": 0,
+        "snapshot_id": "20261220T144940-r3-f42402"
       }
     },
     "validation": {
       "ok": true,
       "errors": []
+    },
+    "riskState": {
+      "halt_state": "normal",
+      "peak_equity": null,
+      "global_peak": null,
+      "frac_pct": 10.0,
+      "frac_mode": "low",
+      "resume_blocked": false,
+      "transitions": 0,
+      "snapshot_id": "20261220T144940-r3-f42402"
     }
   },
-  "snapshot_id": "20261220T141245-r2-b1ba22",
-  "run_id": 2
+  "snapshot_id": "20261220T144940-r3-f42402",
+  "run_id": 3,
+  "riskState": {
+    "schemaVersion": 1,
+    "model": "split-peak-hysteresis-v1",
+    "appliesTo": "Track B 주력 후보 (페이퍼 규칙 상태 · 자동 주문 없음)",
+    "rules": {
+      "operationalPeakResetOnStage1Resume": true,
+      "globalPeakReset": false,
+      "ddStage1Pct": -10.0,
+      "ddStage2Pct": -18.0,
+      "resumeCooldownDays": 5,
+      "fracLowPct": 10.0,
+      "fracHighPct": 20.0,
+      "expandPf": 1.1,
+      "shrinkPf": 0.9,
+      "minTrades": 20,
+      "dwellDays": 10
+    },
+    "peak_equity": null,
+    "global_peak": null,
+    "halt_state": "normal",
+    "halt_since": null,
+    "halt_equity": null,
+    "resume_eligible_after": null,
+    "peak_reset_count": 0,
+    "last_peak_reset_at": null,
+    "frac_mode": "low",
+    "frac_pct": 10.0,
+    "segment_trades": 0,
+    "segment_pf": null,
+    "segment_pos_sum": 0.0,
+    "segment_neg_sum": 0.0,
+    "segment_started_at": null,
+    "last_switch_at": null,
+    "snapshot_id": "20261220T144940-r3-f42402",
+    "initialized_at": "2026-12-20T14:49:40+09:00",
+    "last_evaluated_at": "2026-12-20T14:49:40+09:00",
+    "last_evaluation_date": "2026-12-10",
+    "evaluated_trades": 0,
+    "resume_guard": {
+      "blocked": false,
+      "reason": null,
+      "required_date": null,
+      "latest_observation_at": "2026-12-10T12:13:00+09:00",
+      "latest_observation_date": "2026-12-10",
+      "checked_at": "2026-12-20T14:49:40+09:00"
+    },
+    "transitions": []
+  }
 };

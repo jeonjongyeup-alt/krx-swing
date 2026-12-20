@@ -381,6 +381,9 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         with open(self.data_path, "w", encoding="utf-8") as f:
             f.write(header + json.dumps(d, ensure_ascii=False, indent=2) + ";\n")
         self.paths = [self.data_path, os.path.join(self.td, "data.json"), os.path.join(self.td, "manifest.json")]
+        # 현재 공개본의 run_id 에서 출발(고정 숫자를 쓰면 실제 스냅샷이 올라갈수록 충돌)
+        self.base_run = u._read_published_ids(self.td)[0]
+        self.b1 = self.base_run + 1
 
     def tearDown(self):
         shutil.rmtree(self.td, ignore_errors=True)
@@ -399,17 +402,18 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         return u.publish_snapshot(d, self.data_path, self.header, man, now=now)
 
     def test_common_snapshot_id_and_run_id_across_three_files(self):
-        self._publish(run_id=7, snapshot_id="20261220T140000-r7-abc123")
+        r7 = self.b1
+        self._publish(run_id=r7, snapshot_id=f"20261220T140000-r{r7}-abc123")
         _, djs = u.load_data(self.data_path)
         djson = read_json(self.paths[1])
         man = read_json(self.paths[2])
-        self.assertEqual(djs["snapshot_id"], "20261220T140000-r7-abc123")
-        self.assertEqual(djs["run_id"], 7)
-        self.assertEqual(djs["manifest"]["snapshot_id"], "20261220T140000-r7-abc123")
-        self.assertEqual(djson["snapshot_id"], "20261220T140000-r7-abc123")
-        self.assertEqual(djson["run_id"], 7)
-        self.assertEqual(man["snapshot_id"], "20261220T140000-r7-abc123")
-        self.assertEqual(man["run_id"], 7)
+        self.assertEqual(djs["snapshot_id"], f"20261220T140000-r{r7}-abc123")
+        self.assertEqual(djs["run_id"], r7)
+        self.assertEqual(djs["manifest"]["snapshot_id"], f"20261220T140000-r{r7}-abc123")
+        self.assertEqual(djson["snapshot_id"], f"20261220T140000-r{r7}-abc123")
+        self.assertEqual(djson["run_id"], r7)
+        self.assertEqual(man["snapshot_id"], f"20261220T140000-r{r7}-abc123")
+        self.assertEqual(man["run_id"], r7)
         self.assertEqual(u.check_snapshot_set(self.data_path), [])
         self.assertIn("snapshot_id", man)
         self.assertIn("coverage", man)
@@ -417,9 +421,10 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         self.assertEqual(man["symbolErrors"], [])
 
     def test_interrupted_replace_restores_previous_good_set(self):
-        self._publish(run_id=3, snapshot_id="snap-good-3")
+        r1 = self.b1
+        self._publish(run_id=r1, snapshot_id="snap-good-1")
         before = {p: sha256_of(p) for p in self.paths}
-        d, man, now = self._snapshot(run_id=4, snapshot_id="snap-new-4",
+        d, man, now = self._snapshot(run_id=r1 + 1, snapshot_id="snap-new-2",
                                      mutate=lambda x: x["market"].__setitem__("oneLiner", "새 스냅샷"))
         orig = u.os.replace
         calls = {"n": 0}
@@ -443,9 +448,9 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         self.assertEqual([f for f in os.listdir(self.td) if ".tmp-" in f], [])
 
     def test_interrupted_before_any_replace_keeps_previous_good_set(self):
-        self._publish(run_id=3, snapshot_id="snap-good-3")
+        self._publish(run_id=self.b1, snapshot_id="snap-good-1")
         before = {p: sha256_of(p) for p in self.paths}
-        d, man, now = self._snapshot(run_id=4, snapshot_id="snap-new-4")
+        d, man, now = self._snapshot(run_id=self.b1 + 1, snapshot_id="snap-new-2")
         orig = u._atomic_tmp
         calls = {"n": 0}
 
@@ -465,23 +470,24 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         self.assertEqual([f for f in os.listdir(self.td) if ".tmp-" in f], [])
 
     def test_older_run_cannot_overwrite_newer_snapshot(self):
-        self._publish(run_id=5, snapshot_id="snap-5-newest")
+        r5 = self.b1 + 2
+        self._publish(run_id=r5, snapshot_id="snap-5-newest")
         before = {p: sha256_of(p) for p in self.paths}
-        # 늦게 끝난 이전 run(4) — 이미 run 5 가 공개돼 있으므로 덮어쓰지 못한다
-        d, man, now = self._snapshot(run_id=4, snapshot_id="snap-4-late")
+        # 늦게 끝난 이전 run(r5-1) — 이미 r5 가 공개돼 있으므로 덮어쓰지 못한다
+        d, man, now = self._snapshot(run_id=r5 - 1, snapshot_id="snap-4-late")
         with self.assertRaises(u.StaleRunError) as cm:
             u.publish_snapshot(d, self.data_path, self.header, man, now=now)
-        self.assertIn("run_id 5", str(cm.exception))
+        self.assertIn(f"run_id {r5}", str(cm.exception))
         self.assertEqual(before, {p: sha256_of(p) for p in self.paths})
-        self.assertEqual(read_json(self.paths[2])["run_id"], 5)
+        self.assertEqual(read_json(self.paths[2])["run_id"], r5)
         # 같은 run_id 인데 다른 snapshot_id 인 경우도 덮어쓰지 않는다
-        d, man, now = self._snapshot(run_id=5, snapshot_id="snap-5-other")
+        d, man, now = self._snapshot(run_id=r5, snapshot_id="snap-5-other")
         with self.assertRaises(u.StaleRunError):
             u.publish_snapshot(d, self.data_path, self.header, man, now=now)
         self.assertEqual(before, {p: sha256_of(p) for p in self.paths})
-        # 더 새로운 run(6)은 정상 공개
-        self._publish(run_id=6, snapshot_id="snap-6")
-        self.assertEqual(read_json(self.paths[2])["run_id"], 6)
+        # 더 새로운 run(r5+1)은 정상 공개
+        self._publish(run_id=r5 + 1, snapshot_id="snap-6")
+        self.assertEqual(read_json(self.paths[2])["run_id"], r5 + 1)
 
     def test_allocate_run_is_monotonic_and_unique(self):
         base = u._read_published_ids(self.td)[0]
@@ -522,7 +528,7 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         self.assertEqual(djs["meta"]["baseDate"], "2026-12-07")
 
     def test_check_snapshot_set_detects_mismatch(self):
-        self._publish(run_id=20, snapshot_id="snap-20-good")
+        self._publish(run_id=self.b1, snapshot_id="snap-20-good")
         self.assertEqual(u.check_snapshot_set(self.data_path), [])
         man = read_json(self.paths[2])
         man["snapshot_id"] = "snap-99-other"
@@ -535,7 +541,7 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         with open(self.paths[2], "w", encoding="utf-8") as f:
             json.dump(man, f, ensure_ascii=False)
         dj = read_json(self.paths[1])
-        dj["run_id"] = 99
+        dj["run_id"] = self.b1 + 99
         with open(self.paths[1], "w", encoding="utf-8") as f:
             json.dump(dj, f, ensure_ascii=False)
         errs = u.check_snapshot_set(self.data_path)
@@ -604,6 +610,278 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         d["quotes"][first]["price"] = 0
         errs = u.validate_snapshot(d, now=u.parse_kst("2026-12-20T14:00:00+09:00"))
         self.assertTrue(any("price 오류" in e for e in errs), errs)
+
+
+# ------------------------------------------------------------------
+# ⑥ 동점 보조 정렬 고정 · 고점 2개 분리 (work/bt/sim_portfolio.py v2)
+# ------------------------------------------------------------------
+WS = os.path.dirname(os.path.dirname(REPO))
+BT = os.path.join(WS, "work", "bt")
+if BT not in sys.path:
+    sys.path.insert(0, BT)
+import numpy as np  # noqa: E402
+import sim_portfolio as S  # noqa: E402
+
+
+def _synth_market(closes0, codes=None, tvs=None, scores=None, D=26):
+    """3종목 합성 시장: 0번 종목만 5일 저장 신호(M), 6일 시초가 100 진입 후 closes0 경로."""
+    closes0 = list(closes0)
+    D = len(closes0)
+    C = np.full((3, D), 100.0, dtype=np.float32)
+    C[0, :] = np.asarray(closes0, dtype=np.float32)
+    O, H, L = C.copy(), C.copy(), C.copy()
+    TV20 = np.full((3, D), 5e9, dtype=np.float32)
+    score = np.zeros((3, D), dtype=np.float32)
+    score[0, 5] = 3.0
+    shares = np.full(3, 2e9, dtype=np.float32)
+    z = dict(O=O, H=H, L=L, C=C, TV20=TV20, score=score, shares=shares,
+             codes=np.array(codes or ["000001", "000002", "000003"]),
+             names=np.array(["가", "나", "다"]), markets=np.array(["KOSPI"] * 3),
+             dates=np.array([f"202601{1 + i:02d}" for i in range(D)]))
+    M = np.zeros((3, D), dtype=bool)
+    M[0, 5] = True
+    return z, M
+
+
+class TieBreakRuleTest(unittest.TestCase):
+    """동점 시 4축 점수↓ → 20일 평균 거래대금↓ → 종목코드↑, 결측은 항상 뒤."""
+
+    def test_sort_key_order(self):
+        def c(sc, tv, code):
+            return (sc, 0, 100.0, 0.0, 1.0, 100.0, tv, code)
+        cands = [
+            c(2.0, float("nan"), "000001"),   # 점수 동률, 거래대금 결측 → 그룹 맨 뒤
+            c(2.0, 500.0, "000009"),
+            c(2.0, 500.0, "000002"),          # 점수·거래대금 동률 → 코드 오름차순이 앞
+            c(3.0, 10.0, "000099"),           # 점수가 높으면 거래대금이 작아도 먼저
+            c(float("nan"), 9999.0, "000000"),  # 점수 결측 → 전체 맨 뒤
+            c(2.0, 100.0, "000000"),
+        ]
+        got = [x[7] for x in sorted(cands, key=S._cand_sort_key_v2)]
+        self.assertEqual(got, ["000099", "000002", "000009", "000000", "000001", "000000"])
+
+    def test_portfolio_picks_higher_turnover_on_score_tie(self):
+        # 같은 점수 3.0: 인덱스 0(000001)이 거래대금 더 큼 → v2 는 000001, 기존 인덱스 큰 순은 000002
+        path = [100.0] * 26
+        z, M = _synth_market(path, codes=["000001", "000002", "000003"])
+        # 두 종목 모두 신호가 나도록 M 확장 → 0번은 거래대금 90억, 1번은 20억
+        self.assertTrue(M[0, 5])
+        M[1, 5] = True
+        z["TV20"][0, 5] = 9e9
+        z["TV20"][1, 5] = 2e9
+        z["score"][1, 5] = 3.0
+        kw = dict(hold=8, stop=0.5, t0=0, t1=25, max_pos=1, base_frac=0.5, cash_floor=0.0,
+                  use_breaker=False)
+        r_v2 = S.run_portfolio(z, M, tie_mode="v2", **kw)
+        r_legacy = S.run_portfolio(z, M, tie_mode="legacy", **kw)
+        self.assertEqual([t["code"] for t in r_v2["_trades"]], ["000001"])
+        self.assertEqual([t["code"] for t in r_legacy["_trades"]], ["000002"])
+
+    def test_portfolio_picks_lower_code_on_score_and_turnover_tie(self):
+        path = [100.0] * 26
+        z, M = _synth_market(path, codes=["000009", "000003", "000005"])
+        M[1, 5] = True
+        z["score"][1, 5] = 3.0  # 점수 동률
+        # TV20 동률(둘 다 5e9) → 종목코드 오름차순: 000003(1번)이 000009(0번)보다 먼저
+        r = S.run_portfolio(z, M, hold=8, stop=0.5, t0=0, t1=25, max_pos=1, base_frac=0.5,
+                            cash_floor=0.0, use_breaker=False, tie_mode="v2")
+        self.assertEqual([t["code"] for t in r["_trades"]], ["000003"])
+
+
+class SplitPeakTest(unittest.TestCase):
+    """고점 2개 분리: 운영 고점(재개 시 리셋) vs 전역 고점(리셋 없음 · 2단계 -18% 최종 차단)."""
+
+    PATH_A = [100.0] * 6 + [100.0] + [79.0] * 3 + [70.0] * 16       # 79에서 1단계, 70에서 멈춤
+    PATH_B = [100.0] * 6 + [100.0] + [79.0] * 3 + [70.0] + [60.0] * 15  # 60에서 전역 -18% 이탈
+
+    def _run(self, path, reset):
+        z, M = _synth_market(path)
+        return S.run_portfolio(z, M, hold=8, stop=0.5, t0=0, t1=25, max_pos=1, base_frac=0.5,
+                               cash_floor=0.0, dd1=0.10, dd2=0.18, cooldown=2, use_breaker=True,
+                               split_peaks=True, op_reset_stage1=reset, stage2_permanent=True,
+                               tie_mode="v2")
+
+    def test_stage1_resume_resets_operational_peak_only(self):
+        r = self._run(self.PATH_A, reset=True)
+        m = r["metrics"]
+        self.assertEqual(m["stage1Triggers"], 1)
+        self.assertEqual(m["stage2Triggers"], 0)
+        self.assertEqual(m["opPeakResets"], 1)
+        self.assertEqual(m["finalState"], 0)
+        self.assertFalse(m["haltedAtEnd"])
+        self.assertEqual(m["finalOperationalPeak"], 89.5)   # 재개 시점 자산으로 리셋
+        self.assertEqual(m["finalGlobalPeak"], 100.0)      # 전역 고점은 리셋하지 않음
+        res = [e for e in r["events"] if e["type"] == "stage1_resume"][0]
+        self.assertTrue(res["peakReset"])
+        self.assertEqual(res["globalPeak"], 100.0)
+
+    def test_without_reset_operational_peak_deadlocks_into_repeated_halts(self):
+        r = self._run(self.PATH_A, reset=False)
+        m = r["metrics"]
+        self.assertGreaterEqual(m["stage1Triggers"], 2)  # 재개 직후 같은 -15% 로 다시 발동
+        self.assertEqual(m["opPeakResets"], 0)
+        self.assertEqual(m["finalOperationalPeak"], 100.0)
+        self.assertTrue(m["haltedAtEnd"])
+
+    def test_global_peak_stage2_fires_even_after_operational_peak_reset(self):
+        r = self._run(self.PATH_B, reset=True)
+        m = r["metrics"]
+        self.assertEqual(m["opPeakResets"], 1)
+        self.assertEqual(m["stage1Triggers"], 1)
+        self.assertEqual(m["stage2Triggers"], 1)
+        self.assertEqual(m["finalState"], 2)
+        self.assertTrue(m["haltedAtEnd"])
+        self.assertEqual(m["finalGlobalPeak"], 100.0)
+        ev = [e for e in r["events"] if e["type"] == "stage2_trigger"][0]
+        self.assertLessEqual(ev["globalDdPct"], -18.0)
+
+
+# ------------------------------------------------------------------
+# ⑦ 규칙 상태 기계 · 전이 감사 (update_data.evaluate_risk_state)
+# ------------------------------------------------------------------
+class RiskStateMachineTest(unittest.TestCase):
+    def _fixture(self):
+        _, d = load_fixture()
+        d.pop("riskState", None)
+        d["meta"]["baseDate"] = "2026-12-07"
+        return d
+
+    def _set_fresh_obs(self, d, date_str):
+        d["intraday"] = {"asOf": f"{date_str} 12:10", "date": date_str, "label": "장중", "status": "open",
+                         "note": "테스트", "rows": []}
+        for q in d.get("quotes", {}).values():
+            if isinstance(q, dict):
+                q["observed_at"] = f"{date_str}T12:10:00+09:00"
+
+    def test_split_peaks_and_stale_quote_resume_block(self):
+        d = self._fixture()
+        now = u.parse_kst("2026-12-17T12:30:00+09:00")
+        # 1) 초기화
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 100.0}, now=now, snapshot_id="snap-t1")
+        self.assertEqual(s["halt_state"], "normal")
+        self.assertEqual(d["riskState"]["peak_equity"], 100.0)
+        self.assertEqual(d["riskState"]["global_peak"], 100.0)
+        self.assertEqual(d["riskState"]["frac_pct"], 10.0)
+        self.assertEqual(d["riskState"]["snapshot_id"], "snap-t1")
+        # 2) 운영 고점 대비 -10.5% → 1단계 발동 (재개 가능일 = 5영업일 뒤 12-17)
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 89.5}, now=now, snapshot_id="snap-t2")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage1")
+        self.assertEqual(rs["resume_eligible_after"], "2026-12-17")
+        # 3) 재개 예정일인데 시세가 12-10 에서 멈춰 있음(낡은 시세) → 재개·운영 고점 리셋 차단
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-17", "equity": 89.5}, now=now, snapshot_id="snap-t3")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage1")
+        self.assertTrue(rs["resume_guard"]["blocked"])
+        self.assertEqual(rs["resume_guard"]["reason"], "stale_quotes")
+        self.assertEqual(rs["peak_equity"], 100.0)
+        self.assertEqual(rs["peak_reset_count"], 0)
+        self.assertTrue(any(t["type"] == "resume_blocked" for t in rs["transitions"]))
+        # 4) 시세가 12-17 까지 신선해지면 재개: 운영 고점만 리셋, 전역 고점은 그대로
+        self._set_fresh_obs(d, "2026-12-17")
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-17", "equity": 89.5}, now=now, snapshot_id="snap-t4")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "normal")
+        self.assertEqual(rs["peak_equity"], 89.5)
+        self.assertEqual(rs["global_peak"], 100.0)
+        self.assertEqual(rs["peak_reset_count"], 1)
+        self.assertEqual(rs["frac_pct"], 10.0)
+        self.assertFalse(rs["resume_guard"]["blocked"])
+        # 5) 운영 고점 리셋 뒤에도 전역 고점 -18.1% 이면 2단계 최종 차단선이 걸린다
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-17", "equity": 81.9}, now=now, snapshot_id="snap-t5")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage2")
+        self.assertEqual(rs["global_peak"], 100.0)
+        # 6) 2단계는 낡은 시세의 수동 재개도 차단
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-18", "equity": 81.9, "manualResume": True},
+                                  now=now, snapshot_id="snap-t6")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage2")
+        self.assertTrue(rs["resume_guard"]["blocked"])
+        # 7) 신선한 시세면 수동 재개 가능
+        self._set_fresh_obs(d, "2026-12-18")
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-18", "equity": 81.9, "manualResume": True},
+                                  now=now, snapshot_id="snap-t7")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "normal")
+        self.assertEqual(rs["peak_equity"], 81.9)
+        self.assertEqual(rs["global_peak"], 100.0)
+        self.assertTrue(any(t["type"] == "stage2_manual_resume" for t in rs["transitions"]))
+        self.assertEqual(rs["snapshot_id"], "snap-t7")
+
+    def test_hysteresis_expand_shrink_with_min_trades_and_dwell(self):
+        d = self._fixture()
+        now = u.parse_kst("2026-12-20T12:00:00+09:00")
+        u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 100.0}, now=now, snapshot_id="s1")
+        self.assertEqual(d["riskState"]["frac_pct"], 10.0)
+        # 19건(전부 +2%) → 최소 표본 20건 미달 → 10% 유지
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "closedTrades": [{"retPct": 2.0}] * 19},
+                              now=now, snapshot_id="s2")
+        self.assertEqual(d["riskState"]["frac_pct"], 10.0)
+        self.assertEqual(d["riskState"]["segment_trades"], 19)
+        # 20건째 → PF ≫ 1.10 & 표본 20건 → 20% 확대(구간 표본은 새로 셈)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "closedTrades": [{"retPct": 2.0}]},
+                              now=now, snapshot_id="s3")
+        rs = d["riskState"]
+        self.assertEqual(rs["frac_pct"], 20.0)
+        self.assertEqual(rs["frac_mode"], "high")
+        self.assertEqual(rs["segment_trades"], 0)
+        self.assertTrue(any(t["type"] == "frac_expand" for t in rs["transitions"]))
+        # 전환 직후 20건 손실(PF 0 < 0.90)이어도 10거래일 유지 조건 미충족(12-15: 3영업일) → 20% 유지
+        u.evaluate_risk_state(d, {"asOf": "2026-12-15", "closedTrades": [{"retPct": -2.0}] * 20},
+                              now=now, snapshot_id="s4")
+        self.assertEqual(d["riskState"]["frac_pct"], 20.0)
+        # 10영업일 경과(12-28) 후에는 PF < 0.90 → 10% 축소
+        u.evaluate_risk_state(d, {"asOf": "2026-12-28", "closedTrades": [{"retPct": -2.0}]},
+                              now=now, snapshot_id="s5")
+        rs = d["riskState"]
+        self.assertEqual(rs["frac_pct"], 10.0)
+        self.assertEqual(rs["frac_mode"], "low")
+        self.assertTrue(any(t["type"] == "frac_shrink" for t in rs["transitions"]))
+
+    def test_hysteresis_band_hold(self):
+        d = self._fixture()
+        now = u.parse_kst("2026-12-20T12:00:00+09:00")
+        u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 100.0}, now=now, snapshot_id="h1")
+        # PF = 1.00 (0.90~1.10 완충 구간) → 확대하지 않음
+        u.evaluate_risk_state(d, {"asOf": "2026-12-10",
+                                  "closedTrades": [{"retPct": 1.0}, {"retPct": -1.0}] * 10},
+                              now=now, snapshot_id="h2")
+        rs = d["riskState"]
+        self.assertEqual(rs["frac_pct"], 10.0)
+        self.assertAlmostEqual(rs["segment_pf"], 1.0, places=3)
+
+    def test_validation_rejects_bad_risk_state(self):
+        _, d = load_fixture()
+        u.rebuild_quotes_detail(d)
+        now = u.parse_kst("2026-12-20T14:00:00+09:00")
+        d["riskState"] = dict(d.get("riskState") or u.default_risk_state(now, d.get("snapshot_id")))
+        d["riskState"]["halt_state"] = "weird"
+        errs = u.validate_snapshot(d, now=now)
+        self.assertTrue(any("halt_state" in e for e in errs), errs)
+        d["riskState"]["halt_state"] = "normal"
+        d["riskState"]["snapshot_id"] = "other-snap"
+        errs = u.validate_snapshot(d, now=now)
+        self.assertTrue(any("riskState 와 data 의 snapshot_id 불일치" in e for e in errs), errs)
+
+    def test_update_data_maintains_risk_state_and_matches_snapshot(self):
+        with tempfile.TemporaryDirectory() as td:
+            data_path = os.path.join(td, "data.js")
+            shutil.copyfile(os.path.join(REPO, "data.js"), data_path)
+            payload = os.path.join(td, "payload.json")
+            with open(payload, "w", encoding="utf-8") as f:
+                json.dump({"riskState": {"asOf": "2026-12-10", "equity": 100.0}}, f, ensure_ascii=False)
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, "update_data.py"), payload,
+                                "--no-push", "--no-charts", "--no-v4", "--data", data_path],
+                               text=True, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            dj = read_json(os.path.join(td, "data.json"))
+            man = read_json(os.path.join(td, "manifest.json"))
+            self.assertIn("riskState", dj)
+            self.assertEqual(dj["riskState"]["snapshot_id"], dj["snapshot_id"])
+            self.assertEqual(dj["riskState"]["snapshot_id"], man["snapshot_id"])
+            self.assertEqual(man.get("riskState", {}).get("halt_state"), dj["riskState"]["halt_state"])
+            self.assertEqual(u.check_snapshot_set(data_path), [])
 
 
 if __name__ == "__main__":

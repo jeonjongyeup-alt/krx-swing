@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 3,
-  "run_id": 2,
-  "snapshot_id": "20261220T141245-r2-b1ba22",
-  "generatedAt": "2026-12-20T14:12:45+09:00",
+  "run_id": 3,
+  "snapshot_id": "20261220T144940-r3-f42402",
+  "generatedAt": "2026-12-20T14:49:40+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-07",
   "baseDateLabel": "12/7(월) 종가 기준",
   "session": "intraday",
   "sessionLabel": "장중 점검",
   "sessionAsOf": "2026-12-10T12:13:00+09:00",
-  "updatedAt": "2026-12-20T14:12:45+09:00",
+  "updatedAt": "2026-12-20T14:49:40+09:00",
   "status": "stale",
   "partial": false,
   "stale": true,
@@ -100,10 +100,30 @@
     "coverage": {
       "overall": 100.0,
       "total": 9
+    },
+    "riskState": {
+      "halt_state": "normal",
+      "peak_equity": null,
+      "global_peak": null,
+      "frac_pct": 10.0,
+      "frac_mode": "low",
+      "resume_blocked": false,
+      "transitions": 0,
+      "snapshot_id": "20261220T144940-r3-f42402"
     }
   },
   "validation": {
     "ok": true,
     "errors": []
+  },
+  "riskState": {
+    "halt_state": "normal",
+    "peak_equity": null,
+    "global_peak": null,
+    "frac_pct": 10.0,
+    "frac_mode": "low",
+    "resume_blocked": false,
+    "transitions": 0,
+    "snapshot_id": "20261220T144940-r3-f42402"
   }
 }
