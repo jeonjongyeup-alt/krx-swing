@@ -255,15 +255,32 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁 재분석이 확정 판정을 남길 때는
 해당 날짜 항목의 `review` 를 채워 `history` 배열 전체를 payload 에 넣으십시오(배열은 통째 교체, 기존 날짜 항목은 보존).
 
-### quotes — 종목코드별 최신가
-`update_data.py` 가 매 갱신마다 `tracks.*.picks[].close`(기준일 종가)와 `intraday.rows[].price`(장중)에서 다시 만듭니다.
+### quotes — 종목코드별 최신가 (2026-12-20: observed_at 기준으로 변경)
+`update_data.py` 가 매 갱신마다 `tracks.*.picks[].close`(확정 종가)와 `intraday.rows[].price`(장중 현재가)에서 다시 만듭니다.
 💼 내 보유와 📅 성적표의 현재가가 이 맵을 가장 먼저 봅니다(없으면 intraday → morning → picks 순).
 
 ```json
-"quotes": {"068270": {"price": 221000, "date": "2026-11-27", "label": "11/27(금) 장 마감 시세", "source": "intraday"}}
+"quotes": {
+  "024110": {
+    "price": 19470, "date": "2026-12-10", "label": "12/10(목) 12:13 장중",
+    "source": "intraday", "session": "intraday", "observed_at": "2026-12-10T12:13:00+09:00",
+    "intraday_price": 19470, "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+    "intraday_date": "2026-12-10", "intraday_label": "12/10(목) 12:13 장중",
+    "close_price": 18990, "close_observed_at": "2026-12-07T15:30:00+09:00",
+    "close_date": "2026-12-07", "close_label": "12/7(월) 장 마감 시세"
+  }
+}
 ```
 
-`source` 는 `picks` 또는 `intraday`. 더 새로운 날짜가 아니면 덮어쓰지 않습니다.
+- **날짜 문자열 비교가 아니라 종목별 `observed_at`(관측 시각, KST ISO) 기준**으로 최신을 가립니다.
+  같은 날 장중에 09:37 → 12:13 으로 갱신되면 시각이 더 늦으므로 반영되고, 역순으로 늦게 도착한 09:37 응답은
+  더 오래된 `observed_at` 이라 최신값을 덮지 못합니다(같은 시각 재시도는 무시 = idempotent).
+- 장중 현재가(`intraday_*`)와 확정 종가(`close_*`)는 별도 필드로 함께 보관합니다.
+  확정 종가의 관측 시각은 기준일 장 마감 15:30 KST 이므로, 같은 날 장중가(예: 14:38)보다 늦어
+  저녁 재분석이 들어오면 대표 최신가(`price`)가 확정 종가로 전환되고, 다음 날 장중 점검(09:35)이 오면 다시 장중가로 바뀝니다.
+- 대표 필드(`price`·`date`·`label`·`source`·`session`·`observed_at`)는 두 후보 중 관측 시각이 더 늦은 쪽이며(같은 시각이면 확정 종가),
+  기존 UI 호환을 위해 그대로 유지합니다. `source` 는 `picks` 또는 `intraday`.
+- 구버전 quotes `observed_at` 이 없으면 `date` 와 `label` 의 `HH:MM` 에서 복원합니다.
 장 마감 뒤에도 마지막 체결가를 유지하므로 보유 종목 수익률은 ‘최신 확인 가격’ 기준으로 계산됩니다.
 
 ### oneLiner — 초보자용 한 줄 요약
@@ -402,6 +419,44 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 - `winRate1y`: 최근 251거래일 일봉으로 종가 진입·단일 포지션 회전 시뮬레이션. 같은 날 고가·저가가 목표와 손절을 모두 건드리면 **손절 우선**(보수적). 표본 3회 미만이면 `status:"데이터 부족"` 으로 승률을 표시하지 않습니다.
 - `market.breadth`: 일봉 200개 이상 있는 종목 전체(현재 1,202종목) 종가가 20/60/200일 단순이평 위인 비율. 🟢 20일선 60%↑ & 60일선 50%↑ / 🔴 20일선 35%↓·60일선 30%↓·200일선 25%↓ / 그 외 🟡.
 - 재무 조회가 실패하면 **직전 값을 유지**하고, 1년 시뮬레이션이 실패하면 직전 승률 값을 유지합니다(좋은 값을 `미확인`·`데이터 부족` 으로 덮지 않음).
+
+## 11) 스냅샷 검증 · manifest.json · 원자적 공개 (2026-12-20)
+
+`update_data.py` 는 병합·차트·v4·quotes 계산이 끝난 뒤 **임시 스냅샷을 검증**하고, 통과한 경우에만
+`data.js` · `data.json` · `manifest.json` 을 임시 파일 → `os.replace` 로 원자적 교체합니다.
+검증에 실패하면 0이 아닌 코드(3)로 끝나고 **직전 정상본을 그대로 유지**합니다(payload 형식 오류는 코드 2).
+
+### 검증 항목
+- `meta.baseDate`(YYYY-MM-DD)·`meta.updatedAt`(ISO) 존재·형식, 미래 시각 금지
+- `tracks.A/B.picks`: 배열 길이 0~5(전체 1개 이상), 종목코드 6자리·트랙 내 중복 금지, 순위 중복 금지,
+  필수 필드(`rank,name,code,close,change,target,stop,stop7,gapBanA,gapBanB,holdA,holdB,atr`)와 가격 순서(stop<close<target)
+- `quotes`: 키 6자리, `price>0`, `date`·`observed_at` 형식, `source` ∈ {intraday, picks}, 두 후보의 관측 시각과 대표 `source` 일치
+- `intraday.rows`: `code`·`price` 존재, `(code, track)` 중복 금지, `asOf` 시각 형식
+- `history`: 날짜 형식·중복 금지·오름차순 정렬
+
+### manifest.json (스키마 버전 2)
+기존 PWA manifest 필드(`name`·`icons`·`start_url`… )는 **그대로 보존**하고, 아래 스냅샷 필드를 함께 담습니다.
+같은 내용이 `data.js`/`data.json` 의 `manifest` 키에도 들어가 대시보드 ‘원칙·검증’ 탭 `📦 데이터 스냅샷 manifest` 카드와
+푸터에 표시됩니다.
+
+| 필드 | 뜻 |
+|---|---|
+| `schemaVersion` | 스냅샷 manifest 스키마 버전(현재 2) |
+| `tradeDate` · `baseDateLabel` | 추천 기준일(종가 기준)과 표시 라벨 |
+| `session` · `sessionLabel` · `sessionAsOf` | 실제 관측 시각 기준 최신 세션 `close`(종가 확정) / `gap`(아침 갭) / `intraday`(장중 점검) |
+| `generatedAt` | 이 스냅샷을 생성한 시각(KST ISO) |
+| `status` | `ok` / `partial`(비핵심 단계 부분 실패) / `stale`(지연) |
+| `partial` · `warnings[]` | 차트 미해결·v4 계산 실패 등 부분 실패 내역(직전 값은 유지한 채 공개) |
+| `stale` · `staleBusinessDays` · `staleThresholdBusinessDays` | 최신 관측 이후 경과 영업일. 기준 2영업일 이상이면 `stale: true` |
+| `latestObservationAt` | quotes·intraday·morning·종가 중 가장 늦은 관측 시각 |
+| `components` | `snapshot`(추천 수·quotes·history), `quotes`(갱신·무시 건수), `charts`, `v4` 상태 |
+| `validation` | 공개 전 검증 통과 여부 |
+
+### 자동 테스트
+```bash
+python3 tmp/stock-deploy/tests/test_pipeline.py -v
+```
+① 같은 날 장중 갱신 ② 역순 재시도 응답 ③ 부분 실패/검증 실패 시 직전 정상본 유지 ④ 장 마감 전후 전환을 검증합니다.
 
 ## 되돌리기
 

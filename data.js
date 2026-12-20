@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
-    "updatedAt": "2026-12-10T12:15:20+09:00",
-    "updatedLabel": "2026-12-10 12:15 갱신",
+    "updatedAt": "2026-12-20T13:52:38+09:00",
+    "updatedLabel": "2026-12-20 13:52 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -3220,7 +3220,10 @@ window.KRX_DATA = {
             ]
           ]
         }
-      ]
+      ],
+      "role": "비교 관찰군",
+      "roleLabel": "비교 관찰군",
+      "roleNote": "원안(4축 합산) 기준을 비교·관찰하기 위한 기록 트랙 — 2년 OOS PF 0.93 · MDD -50.9%. 주력 후보는 Track B입니다."
     },
     "B": {
       "id": "B",
@@ -5721,7 +5724,10 @@ window.KRX_DATA = {
         }
       ],
       "asOf": "2026-12-07",
-      "source": "downloads/krx-swing-quant-top5-2026-12-07.md"
+      "source": "downloads/krx-swing-quant-top5-2026-12-07.md",
+      "role": "주력 후보",
+      "roleLabel": "주력 후보",
+      "roleNote": "2년 OOS 검증을 통과한 주력 후보 트랙 — PF 1.31 · MDD -15.3%. Track A 4축 점수는 보조 참고 기록입니다."
     }
   },
   "morning": {
@@ -6297,6 +6303,44 @@ window.KRX_DATA = {
       "개장 전: 금융위 시장안정 회의 결과(증안펀드) · 신규 공시 · 미국 선물/야간 · 시초가 갭",
       "보유 중: 목표가·손절가 도달 여부만 확인, 뉴스에 따른 임의 연장 금지",
       "청산 후: 같은 종목 재진입은 다음 날 새 시그널부터(검증은 종목당 1회 진입 기준)"
+    ],
+    "riskRules": [
+      {
+        "id": "sector",
+        "name": "동일 섹터 최대 2종목",
+        "short": "동일 섹터 ≤2",
+        "value": "최대 2종목",
+        "desc": "같은 섹터 추천은 2종목까지 — 섹터 쏠림 방지(2026-12-07부터 적용).",
+        "status": "적용 중",
+        "scope": "Track B"
+      },
+      {
+        "id": "maxpos",
+        "name": "동시 보유 종목 수 상한",
+        "short": "동시 보유 ≤4종목",
+        "value": "최대 4종목",
+        "desc": "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본 20% 이내(총 투입 80% 이하).",
+        "status": "잠정 기준",
+        "scope": "Track B"
+      },
+      {
+        "id": "cash",
+        "name": "현금 비중 하한",
+        "short": "현금 ≥20%",
+        "value": "20% 이상",
+        "desc": "항상 자본의 20% 이상은 현금으로 남깁니다. 4종목 × 20% = 최대 80% 투입.",
+        "status": "잠정 기준",
+        "scope": "Track B"
+      },
+      {
+        "id": "halt",
+        "name": "중단 기준",
+        "short": "중단 누적 -10%·PF<1.00",
+        "value": "누적 -10% 또는 PF < 1.00",
+        "desc": "누적 손실 -10% 도달 또는 완료 거래 10건 이상에서 PF 1.00 미만이면 신규 진입을 멈추고 주간 총평가에서 재개 여부를 결정합니다.",
+        "status": "잠정 기준",
+        "scope": "Track B"
+      }
     ]
   },
   "intraday": {
@@ -7809,163 +7853,357 @@ window.KRX_DATA = {
       "price": 217000,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 217000,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "218410": {
       "price": 65300,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 65300,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "008930": {
       "price": 56400,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 56400,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "457190": {
       "price": 72300,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 72300,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "056190": {
       "price": 27400,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 27400,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "031330": {
       "price": 7410,
       "date": "2026-12-01",
       "label": "12/1(화) 14:35 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-01T14:35:00+09:00",
+      "session": "intraday",
+      "intraday_price": 7410,
+      "intraday_observed_at": "2026-12-01T14:35:00+09:00",
+      "intraday_date": "2026-12-01",
+      "intraday_label": "12/1(화) 14:35 장중"
     },
     "050890": {
       "price": 9830,
       "date": "2026-12-01",
       "label": "12/1(화) 14:35 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-01T14:35:00+09:00",
+      "session": "intraday",
+      "intraday_price": 9830,
+      "intraday_observed_at": "2026-12-01T14:35:00+09:00",
+      "intraday_date": "2026-12-01",
+      "intraday_label": "12/1(화) 14:35 장중"
     },
     "032830": {
       "price": 272000,
       "date": "2026-12-04",
       "label": "12/4(금) 14:32 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-04T14:32:00+09:00",
+      "session": "intraday",
+      "intraday_price": 272000,
+      "intraday_observed_at": "2026-12-04T14:32:00+09:00",
+      "intraday_date": "2026-12-04",
+      "intraday_label": "12/4(금) 14:32 장중"
     },
     "024110": {
       "price": 19470,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 19470,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중",
+      "close_price": 18990,
+      "close_observed_at": "2026-12-07T15:30:00+09:00",
+      "close_date": "2026-12-07",
+      "close_label": "12/7(월) 장 마감 시세"
     },
     "029780": {
       "price": 43000,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 43000,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "005940": {
       "price": 24150,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 24150,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "016360": {
       "price": 79900,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 79900,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "003690": {
       "price": 12940,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 12940,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중",
+      "close_price": 12200,
+      "close_observed_at": "2026-12-07T15:30:00+09:00",
+      "close_date": "2026-12-07",
+      "close_label": "12/7(월) 장 마감 시세"
     },
     "024850": {
       "price": 19730,
       "date": "2026-12-02",
       "label": "12/2(수) 14:48 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-02T14:48:00+09:00",
+      "session": "intraday",
+      "intraday_price": 19730,
+      "intraday_observed_at": "2026-12-02T14:48:00+09:00",
+      "intraday_date": "2026-12-02",
+      "intraday_label": "12/2(수) 14:48 장중"
     },
     "013580": {
       "price": 29500,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 29500,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중",
+      "close_price": 29000,
+      "close_observed_at": "2026-12-07T15:30:00+09:00",
+      "close_date": "2026-12-07",
+      "close_label": "12/7(월) 장 마감 시세"
     },
     "161890": {
       "price": 141300,
       "date": "2026-12-03",
       "label": "12/3(목) 14:35 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-03T14:35:00+09:00",
+      "session": "intraday",
+      "intraday_price": 141300,
+      "intraday_observed_at": "2026-12-03T14:35:00+09:00",
+      "intraday_date": "2026-12-03",
+      "intraday_label": "12/3(목) 14:35 장중"
     },
     "103590": {
       "price": 69500,
       "date": "2026-12-03",
       "label": "12/3(목) 14:35 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-03T14:35:00+09:00",
+      "session": "intraday",
+      "intraday_price": 69500,
+      "intraday_observed_at": "2026-12-03T14:35:00+09:00",
+      "intraday_date": "2026-12-03",
+      "intraday_label": "12/3(목) 14:35 장중"
     },
     "001250": {
       "price": 2760,
       "date": "2026-12-04",
       "label": "12/4(금) 14:32 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-04T14:32:00+09:00",
+      "session": "intraday",
+      "intraday_price": 2760,
+      "intraday_observed_at": "2026-12-04T14:32:00+09:00",
+      "intraday_date": "2026-12-04",
+      "intraday_label": "12/4(금) 14:32 장중"
     },
     "012030": {
       "price": 2585,
       "date": "2026-12-04",
       "label": "12/4(금) 14:32 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-04T14:32:00+09:00",
+      "session": "intraday",
+      "intraday_price": 2585,
+      "intraday_observed_at": "2026-12-04T14:32:00+09:00",
+      "intraday_date": "2026-12-04",
+      "intraday_label": "12/4(금) 14:32 장중"
     },
     "066570": {
       "price": 153700,
       "date": "2026-12-04",
       "label": "12/4(금) 14:32 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-04T14:32:00+09:00",
+      "session": "intraday",
+      "intraday_price": 153700,
+      "intraday_observed_at": "2026-12-04T14:32:00+09:00",
+      "intraday_date": "2026-12-04",
+      "intraday_label": "12/4(금) 14:32 장중"
     },
     "079160": {
       "price": 5410,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 5410,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중",
+      "close_price": 5600,
+      "close_observed_at": "2026-12-07T15:30:00+09:00",
+      "close_date": "2026-12-07",
+      "close_label": "12/7(월) 장 마감 시세"
     },
     "002790": {
       "price": 29400,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 29400,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중",
+      "close_price": 29700,
+      "close_observed_at": "2026-12-07T15:30:00+09:00",
+      "close_date": "2026-12-07",
+      "close_label": "12/7(월) 장 마감 시세"
     },
     "280360": {
       "price": 143900,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 143900,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중",
+      "close_price": 140000,
+      "close_observed_at": "2026-12-07T15:30:00+09:00",
+      "close_date": "2026-12-07",
+      "close_label": "12/7(월) 장 마감 시세"
     },
     "028050": {
       "price": 67400,
       "date": "2026-12-07",
       "label": "12/7(월) 14:38 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-07T14:38:00+09:00",
+      "session": "intraday",
+      "intraday_price": 67400,
+      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
+      "intraday_date": "2026-12-07",
+      "intraday_label": "12/7(월) 14:38 장중"
     },
     "003490": {
       "price": 31550,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 31550,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중",
+      "close_price": 32050,
+      "close_observed_at": "2026-12-07T15:30:00+09:00",
+      "close_date": "2026-12-07",
+      "close_label": "12/7(월) 장 마감 시세"
     },
     "005440": {
       "price": 12740,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 12740,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중",
+      "close_price": 11390,
+      "close_observed_at": "2026-12-07T15:30:00+09:00",
+      "close_date": "2026-12-07",
+      "close_label": "12/7(월) 장 마감 시세"
     },
     "049630": {
       "price": 5920,
       "date": "2026-12-10",
       "label": "12/10(목) 12:13 장중",
-      "source": "intraday"
+      "source": "intraday",
+      "observed_at": "2026-12-10T12:13:00+09:00",
+      "session": "intraday",
+      "intraday_price": 5920,
+      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
+      "intraday_date": "2026-12-10",
+      "intraday_label": "12/10(목) 12:13 장중"
     }
   },
   "replacements": [
@@ -8179,5 +8417,49 @@ window.KRX_DATA = {
         "b": "-2.56%p (급락일 방어 우위)"
       }
     ]
+  },
+  "manifest": {
+    "schemaVersion": 2,
+    "generatedAt": "2026-12-20T13:52:38+09:00",
+    "publisher": "tools/update_data.py",
+    "tradeDate": "2026-12-07",
+    "baseDateLabel": "12/7(월) 종가 기준",
+    "session": "intraday",
+    "sessionLabel": "장중 점검",
+    "sessionAsOf": "2026-12-10T12:13:00+09:00",
+    "updatedAt": "2026-12-20T13:52:38+09:00",
+    "status": "stale",
+    "partial": false,
+    "stale": true,
+    "staleBusinessDays": 6,
+    "staleThresholdBusinessDays": 2,
+    "latestObservationAt": "2026-12-10T12:13:00+09:00",
+    "warnings": [],
+    "components": {
+      "charts": {
+        "skipped": true,
+        "changed": 0,
+        "failed": 0
+      },
+      "v4": {
+        "skipped": true,
+        "ok": null
+      },
+      "quotes": {
+        "changed": 8,
+        "staleIgnored": 0,
+        "codes": 27
+      },
+      "snapshot": {
+        "picksA": 5,
+        "picksB": 4,
+        "quotes": 27,
+        "history": 7
+      }
+    },
+    "validation": {
+      "ok": true,
+      "errors": []
+    }
   }
 };

@@ -10,8 +10,65 @@
   "theme_color": "#0a0e17",
   "lang": "ko",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T13:52:38+09:00",
+  "publisher": "tools/update_data.py",
+  "tradeDate": "2026-12-07",
+  "baseDateLabel": "12/7(월) 종가 기준",
+  "session": "intraday",
+  "sessionLabel": "장중 점검",
+  "sessionAsOf": "2026-12-10T12:13:00+09:00",
+  "updatedAt": "2026-12-20T13:52:38+09:00",
+  "status": "stale",
+  "partial": false,
+  "stale": true,
+  "staleBusinessDays": 6,
+  "staleThresholdBusinessDays": 2,
+  "latestObservationAt": "2026-12-10T12:13:00+09:00",
+  "warnings": [],
+  "components": {
+    "charts": {
+      "skipped": true,
+      "changed": 0,
+      "failed": 0
+    },
+    "v4": {
+      "skipped": true,
+      "ok": null
+    },
+    "quotes": {
+      "changed": 8,
+      "staleIgnored": 0,
+      "codes": 27
+    },
+    "snapshot": {
+      "picksA": 5,
+      "picksB": 4,
+      "quotes": 27,
+      "history": 7
+    }
+  },
+  "validation": {
+    "ok": true,
+    "errors": []
+  }
 }

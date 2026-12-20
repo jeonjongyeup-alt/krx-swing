@@ -154,6 +154,66 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * 3a. 트랙 역할 · 리스크 규칙 · 스냅샷 manifest (2026-12-20 적용)
+   *   · Track B = 주력 후보, Track A = 비교 관찰군
+   *   · 리스크 규칙은 data.principles.riskRules 가 있으면 그것을 쓰고
+   *     없으면 아래 기본값을 씁니다.
+   * ------------------------------------------------------------------ */
+  var TRACK_ROLE_FALLBACK = {
+    A: { label: "비교 관찰군", cls: "watch",
+         note: "원안(4축 합산) 기준을 비교·관찰하기 위한 기록 트랙 — 2년 OOS PF 0.93 · MDD -50.9%. 주력 후보는 Track B입니다." },
+    B: { label: "주력 후보", cls: "main",
+         note: "2년 OOS 검증을 통과한 주력 후보 트랙 — PF 1.31 · MDD -15.3%. Track A 4축 점수는 보조 참고 기록입니다." }
+  };
+  function trackRole(tk) {
+    var t = (D.tracks || {})[tk] || {};
+    var fb = TRACK_ROLE_FALLBACK[tk] || TRACK_ROLE_FALLBACK.A;
+    return {
+      label: t.roleLabel || t.role || fb.label,
+      cls: fb.cls,
+      note: t.roleNote || fb.note
+    };
+  }
+  function roleBadge(tk, small) {
+    var r = trackRole(tk);
+    return '<span class="role-badge ' + r.cls + (small ? " sm" : "") + '">' + esc(r.label) + '</span>';
+  }
+
+  function riskRules() {
+    var rr = (D.principles || {}).riskRules;
+    if (Array.isArray(rr) && rr.length) return rr;
+    return [
+      { id: "sector", name: "동일 섹터 최대 2종목", short: "동일 섹터 ≤2", value: "최대 2종목",
+        desc: "같은 섹터 추천은 2종목까지 — 섹터 쏠림 방지(2026-12-07부터 적용).", status: "적용 중", scope: "Track B" },
+      { id: "maxpos", name: "동시 보유 종목 수 상한", short: "동시 보유 ≤4종목", value: "최대 4종목",
+        desc: "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본 20% 이내(총 투입 80% 이하).", status: "잠정 기준", scope: "Track B" },
+      { id: "cash", name: "현금 비중 하한", short: "현금 ≥20%", value: "20% 이상",
+        desc: "항상 자본의 20% 이상은 현금으로 남깁니다. 4종목 × 20% = 최대 80% 투입.", status: "잠정 기준", scope: "Track B" },
+      { id: "halt", name: "중단 기준", short: "중단 누적 -10%·PF<1.00", value: "누적 -10% 또는 PF < 1.00",
+        desc: "누적 손실 -10% 도달 또는 완료 거래 10건 이상에서 PF 1.00 미만이면 신규 진입을 멈추고 주간 총평가에서 재개 여부를 결정합니다.", status: "잠정 기준", scope: "Track B" }
+    ];
+  }
+
+  function renderRiskStrip() {
+    var box = $("#riskBox");
+    if (!box) return;
+    var rr = riskRules();
+    var short = rr.map(function (r) { return r.short || (r.name + " " + r.value); }).join(" · ");
+    box.innerHTML =
+      '<details class="risk-strip"><summary>' +
+        '<span class="rs-ico" aria-hidden="true">🛡️</span><b>리스크 규칙</b>' +
+        '<span class="rs-sum">' + esc(short) + '</span></summary>' +
+        '<div class="risk-list">' + rr.map(function (r) {
+          return '<div class="risk-item"><b>' + esc(r.name) + '</b>' +
+            '<span class="ri-val">' + esc(r.value || "") + '</span>' +
+            '<span class="pill sm ' + (/적용/.test(String(r.status || "")) ? "ok" : "warn") + '">' + esc(r.status || "잠정") + '</span>' +
+            '<span class="ri-desc">' + esc(r.desc || "") + '</span></div>';
+        }).join("") + '</div>' +
+        '<p class="tiny muted">Track B(주력 후보)에 적용합니다. ‘잠정 기준’은 2027-01-04 재개 전에 확정할 값입니다.</p>' +
+      '</details>';
+  }
+
+  /* ------------------------------------------------------------------ *
    * 3b. 주식·퀀트 용어 코멘터리 (용어집 · 인라인 힌트)
    *   - 각 용어: 한 줄 뜻(short) + 이 앱에서의 기준/해석(app)
    *   - 인라인 힌트 ON/OFF 는 localStorage(GLOSS_KEY)에 저장
@@ -623,13 +683,13 @@
     if (!bar) return;
     var A = (D.tracks || {}).A || {}, B = (D.tracks || {}).B || {};
     var items = [
-      { id: "A", name: "Track A", tag: "원안", n: (A.picks || []).length },
-      { id: "B", name: "Track B", tag: "2년 검증", n: (B.picks || []).length }
+      { id: "A", name: "Track A", tag: trackRole("A").label, full: "비교 관찰군 · 원안 · ", n: (A.picks || []).length },
+      { id: "B", name: "Track B", tag: trackRole("B").label, full: "주력 후보 · 2년 검증 · ", n: (B.picks || []).length }
     ];
     bar.innerHTML = items.map(function (it) {
       var on = it.id === TRACK;
-      return '<button type="button" class="tb' + (on ? " on" : "") + '" role="tab" data-track-btn="' + it.id + '" aria-selected="' + (on ? "true" : "false") + '">' +
-        '<b>' + it.name + '</b><span>' + it.tag + ' · ' + (it.n ? "TOP " + it.n : "대기") + '</span></button>';
+      return '<button type="button" class="tb' + (on ? " on" : "") + '" role="tab" data-track-btn="' + it.id + '" aria-selected="' + (on ? "true" : "false") + '" title="' + esc(it.full + (it.n ? "TOP " + it.n : "대기")) + '">' +
+        '<b>' + it.name + '</b><span>' + esc(it.tag) + ' · ' + (it.n ? it.n + "종목" : "대기") + '</span></button>';
     }).join("");
   }
 
@@ -1120,7 +1180,7 @@
     function vsCard(t, cls, statusPill) {
       var r = t.rule || {};
       return '<div class="vs-card ' + cls + '">' +
-        '<div class="tag">' + esc(t.label || "") + '</div>' +
+        '<div class="tag">' + esc(t.label || "") + ' ' + roleBadge(cls === "b" ? "B" : "A", true) + '</div>' +
         '<div class="nm">' + esc(t.name || "") + '</div>' +
         '<div class="vs-chips">' +
           '<span class="chip">목표 <b class="up">+' + (r.target || 10) + '%</b></span>' +
@@ -1135,11 +1195,14 @@
     var aPill = '<span class="pill acc">● ' + esc(A.statusLabel || "") + '</span>';
     var bPill = '<span class="pill warn">○ ' + esc(B.statusLabel || "") + '</span>';
 
+    var riskShort = riskRules().map(function (x) { return x.short || (x.name + " " + x.value); }).join(" · ");
     var rows = [
+      ["트랙 역할", "비교 관찰군 — 원안 기준 비교·관찰", "주력 후보 — 2년 OOS 검증 통과"],
       ["선정 신호", A.rule && A.rule.signal, B.rule && B.rule.signal],
       ["거래대금 필터", (A.rule && A.rule.valueFilter) || "20일 평균 15억↑", (B.rule && B.rule.valueFilter) || "—"],
       ["시초가 갭 처리", "＋2~5% 1/3만 · ＋2% 미만 50/50 분할", "＋2% 이상 전면 진입 금지"],
-      ["분할 매수", "1차 1/2 + 눌림 1/2", "리스크 관리용(2차 -3% 1회)"]
+      ["분할 매수", "1차 1/2 + 눌림 1/2", "리스크 관리용(2차 -3% 1회)"],
+      ["리스크 규칙", "기록용 — 상한 미적용", riskShort]
     ].map(function (r) {
       return '<div class="param"><div class="pl">' + esc(r[0]) + '</div>' +
         '<div class="pr"><span class="ptag a">A</span><span>' + esc(r[1] || "—") + '</span></div>' +
@@ -1148,10 +1211,10 @@
 
     $("#compareBox").innerHTML =
       '<div class="card">' +
-        '<div class="card-head"><h2>Track A vs Track B</h2><span class="aside">' + esc((D.meta || {}).baseDateLabel || "") + '</span></div>' +
+        '<div class="card-head"><h2>Track A(비교 관찰군) vs Track B(주력 후보)</h2><span class="aside">' + esc((D.meta || {}).baseDateLabel || "") + '</span></div>' +
         '<div class="vs">' + vsCard(A, "a", aPill) + vsCard(B, "b", bPill) + '</div>' +
         hintsRow(["gap", "atr14", "split", "stop"]) +
-        '<details class="fold"><summary>선정 신호 · 필터 · 분할 방식 비교</summary><div class="params">' + rows + '</div></details>' +
+        '<details class="fold"><summary>트랙 역할 · 선정 신호 · 필터 · 분할 방식 비교</summary><div class="params">' + rows + '</div></details>' +
       '</div>';
   }
 
@@ -1523,7 +1586,7 @@
         ((p.split || []).length ? '<h4>분할 매수 ' + hint("split") + '</h4><ul>' + p.split.map(function (x) {
           return '<li><b>' + esc(x.step) + (x.weight ? " " + esc(x.weight) : "") + '</b> — ' + esc(x.when) + '</li>';
         }).join("") + '</ul>' : '') +
-        (p.score ? '<h4>4축 점수 · 합계 ' + (p.score.total || "—") + '/100</h4>' + scoreBars(p.score) : '') +
+        (p.score ? '<h4>' + (isB ? '4축 점수 · 보조 참고 (Track A 기준)' : '4축 점수') + ' · 합계 ' + (p.score.total || "—") + '/100</h4>' + scoreBars(p.score) : '') +
         ((p.reasons || []).length ? '<h4>선정 근거</h4><ul>' + p.reasons.map(function (r) { return '<li>' + esc(plainTxt(r)) + '</li>'; }).join("") + '</ul>' : '') +
         ((p.risks || []).length ? '<h4>리스크 (같은 비중으로)</h4><ul class="risk">' + p.risks.map(function (r) { return '<li>' + esc(plainTxt(r)) + '</li>'; }).join("") + '</ul>' : '') +
         ((p.invalidation || []).length ? '<h4>진입 금지 · 무효화 조건</h4><ul class="risk">' + p.invalidation.map(function (r) { return '<li>' + esc(plainTxt(r)) + '</li>'; }).join("") + '</ul>' : '') +
@@ -1690,9 +1753,11 @@
     var picks = f.list;
     var countTxt = picks.length !== all.length ? " · " + picks.length + "/" + all.length + "종목" : "";
 
+    var roleA = trackRole("A");
     box.innerHTML =
       '<div class="card">' +
-        '<div class="card-head"><h2>' + esc(A.label) + ' · TOP ' + all.length + '</h2><span class="aside">' + esc(A.asOf || "") + ' 종가' + esc(countTxt) + '</span></div>' +
+        '<div class="card-head"><h2>' + esc(A.label) + ' · TOP ' + all.length + ' ' + roleBadge("A") + '</h2><span class="aside">' + esc(A.asOf || "") + ' 종가' + esc(countTxt) + '</span></div>' +
+        '<div class="role-note watch"><b>' + esc(roleA.label) + '</b> — ' + esc(roleA.note) + '</div>' +
         (picks.length
           ? '<div class="wide-only">' +
               '<div class="tbl-wrap"><table class="min picks-tbl"><thead><tr>' +
@@ -1704,7 +1769,7 @@
           : filteredEmptyHtml("Track A", f.hidden)) +
         '<details class="fold"><summary>Track A 기준 · 읽는 법</summary><div class="note" style="margin-top:6px">' +
           '<b>카드 읽기</b> — 종목을 누르면 이슈·차트·투입금 계산기·선정 근거가 펼쳐집니다. 가격은 원 단위이고 1차·2차 익절가는 <b>매수 계획가</b> 기준입니다.<br>' +
-          esc(A.ruleText || "") + '</div></details>' +
+          esc(A.ruleText || "") + '<br><b>비교 관찰군</b> — Track B(주력 후보)와 같은 체결 가정으로 비교하기 위한 기록 트랙입니다. 종목의 4축 점수는 Track B 후보의 보조 참고 기록으로도 봅니다.</div></details>' +
       '</div>';
     bindPicks(box);
     bindCalc(box);
@@ -1718,13 +1783,16 @@
     var B = (D.tracks || {}).B || {};
     var all = B.picks || [];
 
+    var roleB = trackRole("B");
+    var roleNoteB = '<div class="role-note main"><b>' + esc(roleB.label) + '</b> — ' + esc(roleB.note) + '</div>';
     if (all.length) {
       var f = applyFilters(all, "B");
       var picks = f.list;
       var countTxt = picks.length !== all.length ? " · " + picks.length + "/" + all.length + "종목" : "";
       box.innerHTML =
         '<div class="card">' +
-          '<div class="card-head"><h2>' + esc(B.label) + ' · TOP ' + all.length + '</h2><span class="aside">' + esc(B.asOf || "") + ' 종가' + esc(countTxt) + '</span></div>' +
+          '<div class="card-head"><h2>' + esc(B.label) + ' · TOP ' + all.length + ' ' + roleBadge("B") + '</h2><span class="aside">' + esc(B.asOf || "") + ' 종가' + esc(countTxt) + '</span></div>' +
+          roleNoteB +
           (picks.length
             ? ((B.eta ? '<p class="tiny muted" style="margin:0 0 6px">' + esc(B.eta) + '</p>' : '') +
               '<div class="wide-only">' +
@@ -1737,7 +1805,7 @@
             : filteredEmptyHtml("Track B", f.hidden)) +
           '<details class="fold"><summary>Track B 기준 · 읽는 법</summary><div class="note" style="margin-top:6px">' +
             '<b>카드 읽기</b> — 종목을 누르면 이슈·차트·투입금 계산기·선정 근거가 펼쳐집니다. 손절은 -7%, 보유 15거래일 기준입니다.<br>' +
-            esc(B.ruleText || "") + '</div></details>' +
+            esc(B.ruleText || "") + '<br><b>주력 후보</b> — 리스크 규칙: ' + esc(riskRules().map(function (x) { return x.short || (x.name + " " + x.value); }).join(" · ")) + '</div></details>' +
         '</div>';
       bindPicks(box);
       bindCalc(box);
@@ -1758,7 +1826,8 @@
 
     $("#trackBBox").innerHTML =
       '<div class="card">' +
-        '<div class="card-head"><h2>' + esc(B.label) + ' · ' + esc(B.name) + '</h2><span class="aside">첫 추출 대기</span></div>' +
+        '<div class="card-head"><h2>' + esc(B.label) + ' · ' + esc(B.name) + ' ' + roleBadge("B") + '</h2><span class="aside">첫 추출 대기</span></div>' +
+        roleNoteB +
         '<div class="empty"><b>' + esc(B.eta || "추출 예정") + '</b>' + esc(B.etaNote || "") + '</div>' +
         '<div class="tbl-wrap" style="margin-top:10px"><table class="min"><tbody>' + rules + '</tbody></table></div>' +
         hintsRow(["maip", "cmf", "rsi", "squeeze", "high120", "vcp", "bos", "atr14", "value20"]) +
@@ -1918,7 +1987,20 @@
 
     var cav = (b.caveats || []).map(function (c) { return '<li>' + esc(c) + '</li>'; }).join("");
 
-    $("#btBox").innerHTML =
+    var roleA = trackRole("A"), roleB = trackRole("B");
+    var roleCard =
+      '<div class="card rolecard">' +
+        '<div class="card-head"><h2>🧭 트랙 역할 분리</h2><span class="aside">2년 OOS 검증 기준</span></div>' +
+        '<div class="role-grid">' +
+          '<div class="role-box main"><div class="role-top"><span class="role-badge main">' + esc(roleB.label) + '</span><b>Track B</b></div>' +
+            '<p class="tiny">' + esc(roleB.note) + '</p></div>' +
+          '<div class="role-box watch"><div class="role-top"><span class="role-badge watch">' + esc(roleA.label) + '</span><b>Track A</b></div>' +
+            '<p class="tiny">' + esc(roleA.note) + '</p></div>' +
+        '</div>' +
+        '<div class="note" style="margin-top:8px"><b>Track A 4축 점수는 보조 참고 기록</b> — Track B 후보의 선정 필터가 아닙니다. 2년 검증에서 4축 합산 점수는 무작위와 사실상 같았습니다(28개 지표 중 27위).</div>' +
+      '</div>';
+
+    $("#btBox").innerHTML = roleCard +
       '<div class="card">' +
         '<div class="card-head"><h2>2년 백테스트 · 500거래일 검증</h2><span class="aside">' + esc(b.windowLabel || "") + '</span></div>' +
         '<div class="kpis">' + kpis + '</div>' +
@@ -1990,12 +2072,27 @@
       '</div>';
     }
 
+    var rr = riskRules();
+    var riskHtml =
+      '<div class="card riskcard">' +
+        '<div class="card-head"><h2>🛡️ 리스크 규칙</h2><span class="aside">Track B · 주력 후보</span></div>' +
+        '<div class="tbl-wrap"><table class="min risk-tbl"><thead><tr><th>규칙</th><th class="r">기준</th></tr></thead><tbody>' +
+        rr.map(function (r) {
+          return '<tr><td><b>' + esc(r.name) + '</b> ' +
+              '<span class="pill sm ' + (/적용/.test(String(r.status || "")) ? "ok" : "warn") + '">' + esc(r.status || "잠정") + '</span>' +
+              '<div class="tiny muted" style="margin-top:2px;line-height:1.45">' + esc(r.desc || "") + '</div></td>' +
+            '<td class="r nw"><b>' + esc(r.value || "—") + '</b></td></tr>';
+        }).join("") + '</tbody></table></div>' +
+        '<p class="tiny muted" style="margin:8px 0 0">기존 Track B 동일 섹터 최대 2종목 제한에 동시 보유 상한·현금 비중 하한·중단 기준을 더했습니다. ‘잠정 기준’은 2027-01-04 재개 전 확정할 값입니다. 중단 기준에 닿으면 신규 진입을 멈추고 주간 총평가에서 재개 여부를 정합니다.</p>' +
+      '</div>';
+
     $("#rulesBox").innerHTML = weeklyHtml +
       '<div class="card">' +
         '<div class="card-head"><h2>매수·매도 원칙</h2><span class="aside">2년 검증 반영</span></div>' +
         '<div class="kpis" style="grid-template-columns:1fr">' + buys + '</div>' +
         hintsRow(["split", "stop", "ban", "base", "hold", "target"]) +
       '</div>' +
+      riskHtml +
       '<div class="card">' +
         '<div class="card-head"><h2>자동 실행 일정</h2><span class="aside">평일 자동</span></div>' +
         '<div class="timeline">' + sch + '</div>' +
@@ -2017,11 +2114,76 @@
       '</div>';
   }
 
+  /* ------------------------------------------------------------------ *
+   * 9a. 스냅샷 manifest 표시 (data.manifest ← tools/update_data.py)
+   * ------------------------------------------------------------------ */
+  function manifestStatusText(m) {
+    if (!m) return "—";
+    if (m.status === "ok") return "정상";
+    if (m.status === "partial") return "부분 실패";
+    if (m.status === "stale") return "지연";
+    return String(m.status || "—");
+  }
+  function manifestPills(m) {
+    var out = "";
+    if (m.partial) out += '<span class="pill sm warn">부분 실패</span>';
+    if (m.stale) out += '<span class="pill sm up">지연</span>';
+    if (!m.partial && !m.stale) out += '<span class="pill sm ok">정상</span>';
+    return out;
+  }
+  function renderManifest() {
+    var box = $("#manifestBox");
+    if (!box) return;
+    var m = D.manifest;
+    if (!m || typeof m !== "object") { box.innerHTML = ""; return; }
+    var meta = D.meta || {};
+    var sessMap = { close: "종가 확정", gap: "아침 갭", intraday: "장중 점검" };
+    var sess = m.sessionLabel || sessMap[m.session] || m.session || "—";
+    var comp = m.components || {};
+    var compBits = [];
+    if (comp.snapshot) {
+      compBits.push("추천 A " + (comp.snapshot.picksA || 0) + " · B " + (comp.snapshot.picksB || 0) +
+        " · quotes " + (comp.snapshot.quotes || 0) + " · history " + (comp.snapshot.history || 0));
+    }
+    if (comp.quotes) {
+      compBits.push("quotes 갱신 " + (comp.quotes.changed || 0) + "건" +
+        (comp.quotes.staleIgnored ? " · 오래된 응답 무시 " + comp.quotes.staleIgnored + "건" : ""));
+    }
+    if (comp.charts) compBits.push("charts 미해결 " + (comp.charts.failed || 0) + "건" + (comp.charts.skipped ? " (생략)" : ""));
+    if (comp.v4) compBits.push("v4 " + (comp.v4.skipped ? "생략" : (comp.v4.ok === false ? "실패(직전 값 유지)" : "정상")));
+    var warns = (m.warnings || []).length
+      ? '<ul class="small" style="margin:3px 0 0;padding-left:15px;color:var(--warn);line-height:1.5">' +
+        m.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join("") + '</ul>'
+      : '<span class="muted">없음</span>';
+    box.innerHTML =
+      '<div class="card manifest-card" id="manifestCard">' +
+        '<div class="card-head"><h2>📦 데이터 스냅샷 manifest</h2><span class="aside">manifest.json · schema v' + esc(m.schemaVersion || "—") + '</span></div>' +
+        '<div class="man-status">' + manifestPills(m) +
+          '<span class="tiny muted">상태 ' + esc(manifestStatusText(m)) + ' · 지연 기준 ' + esc(m.staleThresholdBusinessDays || 2) + '영업일 경과</span></div>' +
+        '<div class="tbl-wrap"><table class="min"><tbody>' +
+          '<tr><th>거래일</th><td><b>' + esc(m.tradeDate || meta.baseDate || "—") + '</b> ' + esc(m.baseDateLabel || "") + '</td></tr>' +
+          '<tr><th>세션</th><td>' + esc(sess) + (m.sessionAsOf ? ' <span class="tiny muted">' + esc(String(m.sessionAsOf).replace("T", " ").slice(0, 16)) + '</span>' : '') + '</td></tr>' +
+          '<tr><th>생성 시각</th><td>' + esc(String(m.generatedAt || "—").replace("T", " ").slice(0, 19)) + '</td></tr>' +
+          '<tr><th>최신 관측</th><td>' + esc(String(m.latestObservationAt || "—").replace("T", " ").slice(0, 16)) +
+            ' <span class="tiny muted">(' + esc(m.staleBusinessDays) + '영업일 경과 · 지연 ' + (m.stale ? "예" : "아니오") + ')</span></td></tr>' +
+          '<tr><th>부분 실패</th><td>' + (m.partial ? '<b class="warn">있음</b>' : "없음") + ' — ' + warns + '</td></tr>' +
+          '<tr><th>구성</th><td class="tiny">' + compBits.map(esc).join("<br>") + '</td></tr>' +
+          '<tr><th>공개 방식</th><td class="tiny muted">임시 스냅샷 검증(필수 필드·종목 수·중복·시각) 통과 시에만 data.js · data.json · manifest.json 원자적 교체 · 실패 시 직전 정상본 유지</td></tr>' +
+        '</tbody></table></div>' +
+      '</div>';
+  }
+
   function renderFoot() {
     var m = D.meta || {};
+    var mf = D.manifest;
+    var manLine = (mf && typeof mf === "object")
+      ? '<div class="foot-man">manifest v' + esc(mf.schemaVersion) + ' · ' + esc(mf.sessionLabel || mf.session || "") +
+        ' · ' + esc(manifestStatusText(mf)) + (mf.stale ? ' (' + esc(mf.staleBusinessDays) + '영업일 경과)' : '') + '</div>'
+      : "";
     $("#foot").innerHTML =
       '<div>기준일 ' + esc(m.baseDate || "") + ' 종가 · 화면 ' + esc(m.updatedLabel || "") + '</div>' +
       '<div>' + esc(m.disclaimer || "") + '</div>' +
+      manLine +
       '<div style="margin-top:4px">이 화면은 정적 페이지입니다. 계좌·주문 기능은 없고, 매매를 실행하지 않습니다.</div>';
   }
 
@@ -2692,6 +2854,51 @@
     return '<span class="pill sm ' + cls + '">' + esc(v) + '</span>';
   }
 
+  /* ---- 성적표 기준 통일 (2026-12-20): 두 트랙을 같은 체결 가정으로 나란히 -------- */
+  function btRow(key) {
+    var rows = (D.backtest || {}).rows || [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].key === key) return rows[i];
+    return null;
+  }
+  function sectorKeyOf(p) {
+    var s = plainTxt(p && p.sector);
+    if (!s) return plainTxt(p && p.market) || "기타";
+    return s.split("(")[0].replace(/[\s·]+$/, "").trim() || "기타";
+  }
+  function sectorConc(tk) {
+    var snaps = [];
+    var cur = ((D.tracks || {})[tk] || {}).picks || [];
+    if (cur.length) snaps.push({ label: (D.meta || {}).baseDate || "현재", picks: cur });
+    histList().forEach(function (e) {
+      var pk = (((e.tracks || {})[tk] || {}).picks) || [];
+      if (pk.length) snaps.push({ label: e.date, picks: pk });
+    });
+    var current = null, worst = null;
+    snaps.forEach(function (s, idx) {
+      var counts = {};
+      s.picks.forEach(function (p) { var k = sectorKeyOf(p); counts[k] = (counts[k] || 0) + 1; });
+      var topKey = "", topN = 0;
+      Object.keys(counts).forEach(function (k) { if (counts[k] > topN) { topN = counts[k]; topKey = k; } });
+      var info = { total: s.picks.length, sectors: Object.keys(counts).length, maxCount: topN,
+                   maxKey: topKey, pct: s.picks.length ? Math.round(topN / s.picks.length * 1000) / 10 : 0, label: s.label };
+      if (idx === 0) current = info;
+      if (!worst || info.maxCount > worst.maxCount || (info.maxCount === worst.maxCount && info.pct > worst.pct)) {
+        worst = { total: info.total, sectors: info.sectors, maxCount: info.maxCount, maxKey: info.maxKey, pct: info.pct, label: info.label };
+      }
+    });
+    return { current: current, worst: worst };
+  }
+  function sectorConcText(tk) {
+    var s = sectorConc(tk), c = s.current, w = s.worst;
+    if (!c) return "미집계(재개 후 누적)";
+    var bits = ["현재 " + c.maxCount + "/" + c.total + "종목(" + c.pct + "%)"];
+    if (w && w.maxCount > c.maxCount) {
+      bits.push("스냅샷 최대 " + w.maxCount + "/" + w.total + "(" + w.pct + "%," + mmdd(w.label) + ")");
+    }
+    if (tk === "B") bits.push("규칙: 동일 섹터 최대 2종목");
+    return bits.join(" · ");
+  }
+
   function renderHistory() {
     var box = $("#historyBox");
     if (!box) return;
@@ -2748,26 +2955,55 @@
     });
     function avgOf(c) { return c.cnt ? pct(c.sum / c.cnt) : "—"; }
     function rateOf(c) { return c.n ? (c.hit / c.n * 100).toFixed(1) + "%" : "—"; }
-    var cumRows = [
-      ["수록 기준일", cum.A.days + "일", cum.B.days + "일"],
-      ["추천 종목", cum.A.n + "건", cum.B.n + "건"],
-      ["목표 도달 (+10%)", cum.A.hit + "건", cum.B.hit + "건"],
-      ["손절 터치", cum.A.stop + "건", cum.B.stop + "건"],
-      ["적중률 (목표 도달)", rateOf(cum.A), rateOf(cum.B)],
-      ["평균 수익률 (현재가 기준)", avgOf(cum.A), avgOf(cum.B)]
-    ].map(function (r) {
-      return '<tr><td>' + esc(r[0]) + '</td><td class="r num">' + esc(r[1]) + '</td><td class="r num">' + esc(r[2]) + '</td></tr>';
-    }).join("");
+    var pa = btRow("plan") || {}, pb = btRow("improved") || {};
+    function val(v, fn) { return (v === null || v === undefined || isNaN(v)) ? "—" : fn(v); }
+    function plainPct(v, d) { return val(v, function (x) { return Number(x).toFixed(d === undefined ? 1 : d) + "%"; }); }
+    function pfTxt(v) { return val(v, function (x) { return Number(x).toFixed(2); }); }
+    function nTxt(v) { return val(v, function (x) { return nf(x); }); }
+    var MISS = "미집계(재개 후 누적)";
+    var NOCOST = "비용 미반영(기준표시)";
+    function srow(label, a, b, missA, missB) {
+      return '<tr><td>' + esc(label) + '</td>' +
+        '<td class="r num' + (missA ? ' miss' : '') + '">' + (missA ? esc(a) : a) + '</td>' +
+        '<td class="r num' + (missB ? ' miss' : '') + '">' + (missB ? esc(b) : b) + '</td></tr>';
+    }
+    function grp(label) { return '<tr class="grp"><td colspan="3">' + esc(label) + '</td></tr>'; }
+    var scoreRows = [];
+    scoreRows.push(grp("2년 백테스트 · " + ((D.backtest || {}).windowLabel || "500거래일") + " · " + ((D.backtest || {}).universeLabel || "")));
+    scoreRows.push(srow("PF (수익지수)", pfTxt(pa.pf), pfTxt(pb.pf)));
+    scoreRows.push(srow("승률", plainPct(pa.win), plainPct(pb.win)));
+    scoreRows.push(srow("적중률 (+10% 도달)", plainPct(pa.hit), plainPct(pb.hit)));
+    scoreRows.push(srow("손절률", plainPct(pa.stopRate), plainPct(pb.stopRate)));
+    scoreRows.push(srow("기대값 (왕복비용 0.23% 차감 후)", val(pa.ev, function (x) { return pct(x, 3); }), val(pb.ev, function (x) { return pct(x, 3); })));
+    scoreRows.push(srow("2년 누적 수익률", val(pa.cum, function (x) { return pct(x, 1); }), val(pb.cum, function (x) { return pct(x, 1); })));
+    scoreRows.push(srow("MDD (최대 낙폭)", val(pa.mdd, function (x) { return pct(x, 1); }), val(pb.mdd, function (x) { return pct(x, 1); })));
+    scoreRows.push(srow("평균 손익비", MISS, MISS, true, true));
+    scoreRows.push(srow("최대 연속 손실", MISS, MISS, true, true));
+    scoreRows.push(srow("평균 보유일", "규칙 10거래일 · 실측 미집계", "규칙 15거래일 · 실측 미집계", true, true));
+    scoreRows.push(srow("섹터 집중도", sectorConcText("A"), sectorConcText("B")));
+    scoreRows.push(srow("거래비용 (왕복 0.23%)", "반영(2년 백테스트)", "반영(2년 백테스트)"));
+    scoreRows.push(srow("슬리피지", "미반영(기준표시)", "미반영(기준표시)", true, true));
+    scoreRows.push(srow("구간별 · 워크포워드 검증", MISS, MISS, true, true));
+    scoreRows.push(srow("표본 거래 수 (2년)", nTxt(pa.n), nTxt(pb.n)));
+    scoreRows.push(grp("실전 누적 · history " + list.length + "개 기준일 (현재가 기준 잠정 · 거래비용 미반영)"));
+    scoreRows.push(srow("수록 기준일", cum.A.days + "일", cum.B.days + "일"));
+    scoreRows.push(srow("추천 종목", cum.A.n + "건", cum.B.n + "건"));
+    scoreRows.push(srow("목표 도달 (+10%)", cum.A.hit + "건", cum.B.hit + "건"));
+    scoreRows.push(srow("손절 터치", cum.A.stop + "건", cum.B.stop + "건"));
+    scoreRows.push(srow("적중률 (목표 도달)", rateOf(cum.A), rateOf(cum.B)));
+    scoreRows.push(srow("평균 수익률 (현재가 기준)", avgOf(cum.A), avgOf(cum.B)));
+    scoreRows.push(srow("거래비용 · 슬리피지 반영", NOCOST, NOCOST, true, true));
+    scoreRows.push(srow("평균 손익비 · 최대 연속 손실 · MDD", MISS, MISS, true, true));
 
     var kA = st.A, kB = st.B;
     var kpiHtml =
-      '<div class="kpi"><div class="k">Track A 적중률</div><div class="v num ok">' + rateOf(kA) + '</div>' +
+      '<div class="kpi"><div class="k">Track A ' + roleBadge("A", true) + ' 적중률</div><div class="v num ok">' + rateOf(kA) + '</div>' +
         '<div class="s">' + kA.hit + '/' + kA.n + ' 목표 도달</div></div>' +
-      '<div class="kpi"><div class="k">Track A 평균</div><div class="v num ' + signCls(kA.avg) + '">' +
+      '<div class="kpi"><div class="k">Track A ' + roleBadge("A", true) + ' 평균</div><div class="v num ' + signCls(kA.avg) + '">' +
         (kA.avg === null ? "—" : pct(kA.avg)) + '</div><div class="s">현재가 기준</div></div>' +
-      '<div class="kpi"><div class="k">Track B 적중률</div><div class="v num ok">' + rateOf(kB) + '</div>' +
+      '<div class="kpi"><div class="k">Track B ' + roleBadge("B", true) + ' 적중률</div><div class="v num ok">' + rateOf(kB) + '</div>' +
         '<div class="s">' + (kB.n ? kB.hit + '/' + kB.n + ' 목표 도달' : '추천 없음') + '</div></div>' +
-      '<div class="kpi"><div class="k">Track B 평균</div><div class="v num ' + signCls(kB.avg) + '">' +
+      '<div class="kpi"><div class="k">Track B ' + roleBadge("B", true) + ' 평균</div><div class="v num ' + signCls(kB.avg) + '">' +
         (kB.avg === null ? "—" : pct(kB.avg)) + '</div><div class="s">현재가 기준</div></div>';
 
     box.innerHTML =
@@ -2784,11 +3020,14 @@
         '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>' +
         '<p class="tiny muted" style="margin:8px 0 0">판정은 현재가를 목표가·손절가와 비교한 잠정치입니다. 저녁 재분석이 확정 판정(review)을 넣으면 그 값이 우선합니다.</p>' +
       '</div>' +
-      '<div class="card">' +
-        '<div class="card-head"><h2>Track A vs Track B 누적 비교</h2><span class="aside">전체 기준일</span></div>' +
-        '<div class="tbl-wrap"><table class="min cmp"><thead><tr><th>항목</th><th class="r">Track A</th><th class="r">Track B</th></tr></thead><tbody>' +
-          cumRows + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">평균 수익률은 추천 기준가 대비 현재가(최신 시세) 단순 평균이며, 왕복 거래비용 0.23%는 빼지 않았습니다.</p>' +
+      '<div class="card scorecard" id="scorecardCard">' +
+        '<div class="card-head"><h2>📊 Track A vs Track B 통일 성적표</h2><span class="aside">같은 체결 가정 · 2년 검증 + 실전 누적</span></div>' +
+        '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선 · 왕복비용 0.23% 차감)으로 나란히 비교합니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다.</p>' +
+        '<div class="tbl-wrap"><table class="min cmp score-tbl"><thead><tr>' +
+          '<th>지표</th><th class="r">Track A ' + roleBadge("A", true) + '</th><th class="r">Track B ' + roleBadge("B", true) + '</th>' +
+        '</tr></thead><tbody>' + scoreRows.join("") + '</tbody></table></div>' +
+        '<div class="note" style="margin-top:8px"><b>Track A 4축 점수는 보조 참고 기록</b> — Track B 후보를 고르는 필터가 아닙니다. 2년 검증에서 4축 합산 점수는 무작위와 사실상 같았습니다(28개 지표 중 27위).</div>' +
+        '<p class="tiny muted" style="margin:6px 0 0">2년 백테스트는 ' + esc((D.backtest || {}).costLabel || "") + '. 실전 누적 평균 수익률은 추천 기준가 대비 현재가(최신 시세) 단순 평균이며 거래비용·슬리피지는 빼지 않았습니다.</p>' +
       '</div>';
   }
 
@@ -3123,6 +3362,7 @@
     renderBadgeBar();
     renderTrackBar();
     renderFilters();
+    renderRiskStrip();
     renderPicks();
     renderTrackB();
     renderHoldings();
@@ -3131,6 +3371,7 @@
     renderIntraday();
     renderBacktest();
     renderRules();
+    renderManifest();
     renderFoot();
     window.requestAnimationFrame(drawCharts);
   }

@@ -1092,3 +1092,76 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
   .trackbar, .filterbar { max-width: 520px; }
   .ph3 { grid-template-columns: repeat(3, minmax(0, 176px)); }
 }
+
+/* ============================================================================
+   v4.2 — 트랙 역할 분리 · 통일 성적표 · 리스크 규칙 · 스냅샷 manifest
+   ========================================================================== */
+.role-badge {
+  display: inline-flex; align-items: center; vertical-align: 1px;
+  font-size: 9.5px; font-weight: 800; line-height: 1.45; white-space: nowrap;
+  border-radius: 999px; padding: 1px 6px; border: 1px solid transparent;
+}
+.role-badge.main { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.role-badge.watch { color: var(--acc); border-color: color-mix(in srgb, var(--acc) 48%, transparent); background: color-mix(in srgb, var(--acc) 12%, transparent); }
+.role-badge.sm { font-size: 8.5px; padding: 0 5px; }
+
+.role-note {
+  font-size: 10.5px; line-height: 1.5; color: var(--txt-2);
+  border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px;
+  margin: 0 0 8px; background: var(--panel-2); word-break: keep-all;
+}
+.role-note.watch { border-left: 3px solid var(--acc); }
+.role-note.main { border-left: 3px solid var(--ok); }
+.role-note b { color: var(--txt); }
+
+.rolecard .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.role-box { border: 1px solid var(--line); border-radius: 11px; padding: 9px 10px; background: var(--panel-2); }
+.role-box.main { border-color: color-mix(in srgb, var(--ok) 42%, var(--line)); }
+.role-box.watch { border-color: color-mix(in srgb, var(--acc) 40%, var(--line)); }
+.role-box .role-top { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.role-box .role-top b { font-size: 12.5px; }
+.role-box p { margin: 0; color: var(--txt-2); line-height: 1.5; word-break: keep-all; }
+@media (max-width: 430px) { .rolecard .role-grid { grid-template-columns: 1fr; } }
+
+/* 리스크 규칙 요약 (오늘의 스윙) */
+.risk-strip { margin: 0 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 0 9px; }
+.risk-strip > summary {
+  cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline;
+  gap: 3px 6px; padding: 7px 0; font-size: 10.5px; font-weight: 700; color: var(--txt-2); line-height: 1.4;
+}
+.risk-strip > summary::-webkit-details-marker { display: none; }
+.risk-strip > summary .rs-ico { font-size: 11px; }
+.risk-strip > summary b { color: var(--txt); }
+.risk-strip > summary .rs-sum { color: var(--dim); font-weight: 600; word-break: keep-all; }
+.risk-strip > summary::after { content: "▾"; margin-left: auto; color: var(--dim-2); font-size: 8px; }
+.risk-strip[open] > summary::after { content: "▴"; }
+.risk-strip .risk-list { display: grid; gap: 5px; padding: 6px 0; border-top: 1px dashed var(--line); }
+.risk-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 10.5px; line-height: 1.45; color: var(--txt-2); }
+.risk-item b { color: var(--txt); }
+.risk-item .ri-val { color: var(--gold); font-weight: 800; }
+.risk-item .ri-desc { flex: 1 1 100%; color: var(--dim); font-size: 10px; word-break: keep-all; }
+.risk-strip > p { margin: 0 0 7px; }
+
+/* 리스크 규칙 표 (원칙·검증) */
+.riskcard .risk-tbl th { width: auto; }
+.riskcard .risk-tbl td { vertical-align: top; }
+.riskcard .risk-tbl td.r { white-space: nowrap; }
+
+/* 스냅샷 manifest */
+.manifest-card .man-status { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.manifest-card th { white-space: nowrap; width: 74px; color: var(--dim); font-weight: 700; }
+.manifest-card td { line-height: 1.5; word-break: keep-all; }
+.foot-man { margin-top: 3px; color: var(--dim); }
+
+/* 통일 성적표 */
+.score-tbl td:first-child { word-break: keep-all; }
+.score-tbl tr.grp td {
+  background: color-mix(in srgb, var(--acc) 8%, transparent);
+  color: var(--txt-2); font-weight: 700; font-size: 10px; padding: 5px 6px; letter-spacing: .01em;
+}
+.score-tbl td.miss { color: var(--dim); font-size: 10px; line-height: 1.4; word-break: keep-all; }
+.score-tbl th .role-badge { margin-left: 3px; }
+@media (max-width: 480px) {
+  .score-tbl { font-size: 10.5px; }
+  .score-tbl td, .score-tbl th { padding: 5px 4px; }
+}

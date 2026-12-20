@@ -12,12 +12,21 @@
  3) meta.updatedAt / updatedLabel 을 현재 시각(KST)으로 갱신
  4) picks[].chart(최근 60거래일 일봉) 보충 — work/quant/data/hist 캐시 → 네이버 금융
  5) v4 지표(재무 배지·눌림 진입가·2단 익절·1년 승률·시장 폭)를 v4_metrics.py 로 재계산
- 6) quotes(종목별 최신가)를 picks 종가·intraday 현재가에서 다시 만듦(더 새로운 날짜만)
- 7) index.html 의 ?v= 캐시 버스팅 갱신 + 미니앱(mini-apps/krx-swing/data.js) 동기화
- 8) git add -A → commit → push origin main
+ 6) quotes(종목별 최신가) 재구성 — 종목별 관측 시각(observed_at) 기준.
+    · 장중 현재가(intraday_*)와 확정 종가(close_*)를 따로 보관하고, 대표 최신가는 관측 시각이
+      더 늦은 쪽(같은 시각이면 확정 종가)으로 정합니다.
+    · 같은 날 장중 갱신(09:37 → 12:13)은 시각이 더 늦어 반영되고, 역순으로 늦게 도착한
+      응답(12:13 뒤에 온 09:37)은 더 오래된 observed_at 이라 최신값을 덮지 못합니다.
+ 7) 스냅샷 검증(필수 필드·종목 수·중복·시각·quotes 일관성) → 통과한 경우에만 임시 파일에 쓰고
+    data.js·data.json·manifest.json 을 원자적으로 교체합니다. 실패하면 직전 정상본을 유지합니다.
+    manifest.json 에는 schemaVersion·tradeDate·session·generatedAt·status·partial·stale·warnings 가
+    들어가고, 기존 PWA manifest 필드(name·icons·start_url …)는 그대로 보존합니다.
+ 8) index.html 의 ?v= 캐시 버스팅 갱신 + 미니앱(mini-apps/krx-swing/data.js) 동기화
+ 9) git add -A → commit → push origin main
 
 payload 검증: intraday.rows 에 code·price 가 없거나 commonIssues/picks[].issues 형식이
 깨져 있으면 빈 값으로 덮어쓰지 않도록 0 이 아닌 코드로 중단합니다.
+스냅샷 검증 실패 시 코드 3, payload 형식 오류 시 코드 2 로 끝납니다.
 """
 import hashlib
 import json
@@ -40,6 +49,25 @@ WEEK = "월화수목금토일"
 RULES = {"A": {"target": 10, "stop": 5, "hold": 10}, "B": {"target": 10, "stop": 7, "hold": 15}}
 SNAP_FIELDS = ("rank", "name", "code", "market", "sector", "close", "change", "target",
                "stop", "stop7", "stop10", "holdA", "holdB", "atr")
+SNAP_SCHEMA_VERSION = 2
+REQUIRED_PICK_FIELDS = ("rank", "name", "code", "close", "change", "target", "stop", "stop7",
+                        "gapBanA", "gapBanB", "holdA", "holdB", "atr")
+STALE_BUSINESS_DAYS = 2
+PWA_KEYS = ("name", "short_name", "description", "start_url", "scope", "display", "orientation",
+            "background_color", "theme_color", "lang", "icons")
+DEFAULT_PWA = {
+    "name": "KRX 스윙 퀀트 대시보드",
+    "short_name": "KRX 스윙",
+    "description": "Track A 원안 vs Track B 2년 검증 개선안 — 국내 주식 스윙 리서치 대시보드",
+    "start_url": "./index.html",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "portrait-primary",
+    "background_color": "#0a0e17",
+    "theme_color": "#0a0e17",
+    "lang": "ko",
+    "icons": [],
+}
 
 
 # ------------------------------------------------------------------ 파일 입출력
@@ -70,8 +98,126 @@ def deep_merge(dst, src):
     return dst
 
 
+# ------------------------------------------------------------------ 시각 helpers
+def parse_kst(s, default_time=None):
+    """'YYYY-MM-DD HH:MM' / ISO 문자열 / 날짜만 → KST aware datetime (실패 시 None)."""
+    if s is None:
+        return None
+    if isinstance(s, datetime):
+        return s.astimezone(KST) if s.tzinfo else s.replace(tzinfo=KST)
+    txt = str(s).strip()
+    if not txt:
+        return None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", txt):
+        txt = f"{txt}T{default_time or '15:30'}:00"
+    elif re.fullmatch(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}", txt):
+        txt = txt.replace(" ", "T") + ":00"
+    elif re.fullmatch(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", txt):
+        txt = txt.replace(" ", "T")
+    try:
+        dt = datetime.fromisoformat(txt.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=KST)
+    return dt.astimezone(KST)
+
+
+def iso_kst(dt):
+    return dt.astimezone(KST).isoformat(timespec="seconds") if dt else None
+
+
+def _price_num(v):
+    if v in (None, "") or isinstance(v, bool):
+        return None
+    try:
+        n = float(str(v).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+    if n <= 0:
+        return None
+    return int(round(n)) if abs(n - round(n)) < 1e-9 else n
+
+
+def _infer_quote_time(q):
+    """observed_at 이 없던 구버전 quotes 의 관측 시각을 date·label 에서 복원."""
+    date = str(q.get("date") or "")[:10]
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        return None
+    m = re.search(r"(\d{1,2}):(\d{2})", str(q.get("label") or ""))
+    if m:
+        return parse_kst(f"{date} {int(m.group(1)):02d}:{m.group(2)}")
+    return parse_kst(date, "15:30" if str(q.get("source")) == "picks" else "09:30")
+
+
+def _norm_quote(q):
+    """기존 quotes 항목을 새 구조(관측 시각·source/session·intraday_*/close_*)로 정규화."""
+    if not isinstance(q, dict):
+        return None
+    price = _price_num(q.get("price"))
+    if price is None:
+        return None
+    e = dict(q)
+    e["price"] = price
+    src = str(q.get("source") or "").strip()
+    obs = parse_kst(q.get("observed_at")) or _infer_quote_time(q)
+    if obs:
+        e["observed_at"] = iso_kst(obs)
+    if src in ("intraday", "picks"):
+        e["source"] = src
+        e["session"] = "intraday" if src == "intraday" else "close"
+    if src == "intraday" or e.get("intraday_price") not in (None, ""):
+        if e.get("intraday_price") in (None, ""):
+            e["intraday_price"] = price
+        if not e.get("intraday_observed_at") and obs:
+            e["intraday_observed_at"] = iso_kst(obs)
+        if not e.get("intraday_date"):
+            e["intraday_date"] = str(q.get("date") or "")[:10]
+        if not e.get("intraday_label"):
+            e["intraday_label"] = q.get("label") or ""
+    if src == "picks" or e.get("close_price") not in (None, ""):
+        if e.get("close_price") in (None, ""):
+            e["close_price"] = price
+        if not e.get("close_observed_at") and obs:
+            e["close_observed_at"] = iso_kst(obs)
+        if not e.get("close_date"):
+            e["close_date"] = str(q.get("date") or "")[:10]
+        if not e.get("close_label"):
+            e["close_label"] = q.get("label") or ""
+    return e
+
+
+def _recompute_quote_rep(e):
+    """intraday_* 와 close_* 중 관측 시각이 더 늦은 후보를 대표 최신가(price)로 고른다."""
+    cands = []
+    ip = _price_num(e.get("intraday_price"))
+    io = parse_kst(e.get("intraday_observed_at"))
+    if ip is not None and io:
+        cands.append((io, 0, "intraday", ip, str(e.get("intraday_date") or e.get("date") or "")[:10],
+                      e.get("intraday_label") or e.get("label") or ""))
+    cp = _price_num(e.get("close_price"))
+    co = parse_kst(e.get("close_observed_at"))
+    if cp is not None and co:
+        cands.append((co, 1, "picks", cp, str(e.get("close_date") or e.get("date") or "")[:10],
+                      e.get("close_label") or e.get("label") or ""))
+    if not cands:
+        return
+    # 관측 시각 우선, 같은 시각이면 확정 종가(1) 우선
+    best = max(cands, key=lambda c: (c[0], c[1]))
+    e["price"] = best[3]
+    e["source"] = best[2]
+    e["session"] = "intraday" if best[2] == "intraday" else "close"
+    e["observed_at"] = iso_kst(best[0])
+    e["date"] = best[4]
+    e["label"] = best[5]
+
+
 # ------------------------------------------------------------------ 검증
 class PayloadError(Exception):
+    pass
+
+
+class SnapshotError(Exception):
     pass
 
 
@@ -112,6 +258,154 @@ def validate(payload):
             for field in ("issues", "news"):
                 if field in pick and pick[field]:
                     _valid_issues(pick[field], f"tracks.{track}.picks[{i}].{field}")
+
+
+def validate_snapshot(data, now=None):
+    """공개 전 스냅샷 검증 — 오류 메시지 목록(빈 목록이면 통과)."""
+    errs = []
+    now = now or datetime.now(KST)
+    if not isinstance(data, dict):
+        return ["data 가 객체가 아닙니다"]
+
+    meta = data.get("meta")
+    if not isinstance(meta, dict):
+        errs.append("meta 없음")
+    else:
+        bd = str(meta.get("baseDate") or "")
+        bdd = parse_kst(bd) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", bd) else None
+        if bdd is None:
+            errs.append(f"meta.baseDate 형식 오류: {bd!r}")
+        elif bdd.date() > now.date() + timedelta(days=1):
+            errs.append(f"meta.baseDate 가 미래입니다: {bd}")
+        if meta.get("updatedAt"):
+            ud = parse_kst(meta.get("updatedAt"))
+            if ud is None:
+                errs.append(f"meta.updatedAt 시각 형식 오류: {meta.get('updatedAt')!r}")
+            elif ud > now + timedelta(minutes=5):
+                errs.append("meta.updatedAt 가 미래 시각입니다")
+
+    tracks = data.get("tracks")
+    total_picks = 0
+    if not isinstance(tracks, dict):
+        errs.append("tracks 없음")
+    else:
+        for tk in ("A", "B"):
+            tr = tracks.get(tk)
+            if not isinstance(tr, dict):
+                errs.append(f"tracks.{tk} 없음")
+                continue
+            picks = tr.get("picks")
+            if not isinstance(picks, list):
+                errs.append(f"tracks.{tk}.picks 배열 아님")
+                continue
+            if len(picks) > 5:
+                errs.append(f"tracks.{tk}.picks 개수 {len(picks)} > 5")
+            total_picks += len(picks)
+            seen_codes, seen_ranks = set(), set()
+            for i, p in enumerate(picks):
+                if not isinstance(p, dict):
+                    errs.append(f"tracks.{tk}.picks[{i}] 객체 아님")
+                    continue
+                missing = [f for f in REQUIRED_PICK_FIELDS if p.get(f) in (None, "")]
+                if missing:
+                    errs.append(f"tracks.{tk}.picks[{i}]({p.get('name') or '?'}) 필수 필드 누락: {','.join(missing)}")
+                code = str(p.get("code") or "")
+                if not re.fullmatch(r"\d{6}", code):
+                    errs.append(f"tracks.{tk}.picks[{i}] 코드 오류: {code!r}")
+                elif code in seen_codes:
+                    errs.append(f"tracks.{tk}.picks 코드 중복: {code}")
+                seen_codes.add(code)
+                rank = p.get("rank")
+                if rank in seen_ranks:
+                    errs.append(f"tracks.{tk}.picks 순위 중복: {rank}")
+                seen_ranks.add(rank)
+                for f in ("close", "target", "stop", "atr"):
+                    v = p.get(f)
+                    if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0:
+                        errs.append(f"tracks.{tk}.picks[{i}].{f} 값 오류: {v!r}")
+                cl, tg, st = p.get("close"), p.get("target"), p.get("stop")
+                if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (cl, tg, st)):
+                    if not (st < cl < tg):
+                        errs.append(f"tracks.{tk}.picks[{i}]({p.get('name')}) 가격 순서 오류(stop<close<target)")
+    if total_picks == 0:
+        errs.append("전체 추천 종목이 0개입니다")
+
+    intr = data.get("intraday")
+    if isinstance(intr, dict):
+        rows = intr.get("rows")
+        if rows is not None and not isinstance(rows, list):
+            errs.append("intraday.rows 배열 아님")
+        if isinstance(rows, list):
+            seen_it = set()
+            for i, r in enumerate(rows):
+                if not isinstance(r, dict):
+                    errs.append(f"intraday.rows[{i}] 객체 아님")
+                    continue
+                code = str(r.get("code") or "")
+                if not re.fullmatch(r"\d{6}", code):
+                    errs.append(f"intraday.rows[{i}] 코드 오류: {code!r}")
+                if _price_num(r.get("price")) is None:
+                    errs.append(f"intraday.rows[{i}] price 오류")
+                key = (code, str(r.get("track") or ""))
+                if key in seen_it:
+                    errs.append(f"intraday.rows 중복: {key}")
+                seen_it.add(key)
+        asof = parse_kst(intr.get("asOf")) if intr.get("asOf") else None
+        if intr.get("asOf") and asof is None:
+            errs.append(f"intraday.asOf 시각 형식 오류: {intr.get('asOf')!r}")
+        if asof and asof > now + timedelta(minutes=5):
+            errs.append("intraday.asOf 가 미래 시각입니다")
+
+    quotes = data.get("quotes")
+    if not isinstance(quotes, dict) or not quotes:
+        errs.append("quotes 없음 또는 비어 있음")
+    else:
+        for code, q in quotes.items():
+            if not re.fullmatch(r"\d{6}", str(code)):
+                errs.append(f"quotes 키 오류: {code!r}")
+                continue
+            if not isinstance(q, dict):
+                errs.append(f"quotes[{code}] 객체 아님")
+                continue
+            if _price_num(q.get("price")) is None:
+                errs.append(f"quotes[{code}] price 오류")
+            qd = str(q.get("date") or "")
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", qd) or parse_kst(qd) is None:
+                errs.append(f"quotes[{code}] date 오류: {qd!r}")
+            obs = parse_kst(q.get("observed_at"))
+            if obs is None:
+                errs.append(f"quotes[{code}] observed_at 없음/오류")
+            elif obs > now + timedelta(minutes=5):
+                errs.append(f"quotes[{code}] observed_at 미래 시각")
+            src = q.get("source")
+            if src not in ("intraday", "picks"):
+                errs.append(f"quotes[{code}] source 오류: {src!r}")
+            io = parse_kst(q.get("intraday_observed_at"))
+            co = parse_kst(q.get("close_observed_at"))
+            if io and co and src in ("intraday", "picks"):
+                win = "picks" if co >= io else "intraday"
+                if src != win:
+                    errs.append(f"quotes[{code}] 대표 시세 불일치(관측 시각 기준 {win} 우선, source={src})")
+
+    hist = data.get("history")
+    if hist is not None:
+        if not isinstance(hist, list):
+            errs.append("history 배열 아님")
+        else:
+            dates = []
+            for i, h in enumerate(hist):
+                if not isinstance(h, dict):
+                    errs.append(f"history[{i}] 객체 아님")
+                    continue
+                d = str(h.get("date") or "")
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) or parse_kst(d) is None:
+                    errs.append(f"history[{i}].date 오류: {d!r}")
+                dates.append(d)
+            if len(set(dates)) != len(dates):
+                errs.append("history 날짜 중복")
+            if dates != sorted(dates):
+                errs.append("history 날짜 정렬 안 됨")
+    return errs
 
 
 # ------------------------------------------------------------------ history
@@ -182,50 +476,277 @@ def sort_history(data):
 
 
 # ------------------------------------------------------------------ quotes
-def _date_of(quote):
-    d = (quote or {}).get("date")
-    return str(d)[:10] if d else ""
+def rebuild_quotes_detail(data):
+    """picks 종가와 intraday 현재가에서 종목별 최신 시세를 다시 만듭니다.
 
+    날짜 문자열 비교가 아니라 종목별 관측 시각(observed_at)으로 최신 여부를 정합니다.
+    장중 현재가(intraday_*)와 확정 종가(close_*)는 별도 필드로 함께 보존합니다.
+    """
+    quotes_in = data.get("quotes") if isinstance(data.get("quotes"), dict) else {}
+    quotes = {}
+    for code, q in quotes_in.items():
+        code = str(code).strip()
+        if not re.fullmatch(r"\d{6}", code):
+            continue
+        e = _norm_quote(q)
+        if e is None:
+            continue
+        _recompute_quote_rep(e)
+        quotes[code] = e
+    before = {c: json.dumps(q, ensure_ascii=False, sort_keys=True) for c, q in quotes.items()}
 
-def rebuild_quotes(data):
-    """picks 종가와 intraday 현재가에서 종목별 최신가를 다시 만듭니다(더 새로운 날짜만)."""
-    quotes = data.get("quotes") if isinstance(data.get("quotes"), dict) else {}
-    base = (data.get("meta") or {}).get("baseDate")
-    changed = 0
+    meta = data.get("meta") or {}
+    base = str(meta.get("baseDate") or "")[:10]
+    close_obs = parse_kst(meta.get("closeObservedAt"))
+    if close_obs is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", base):
+        close_obs = parse_kst(base, "15:30")
 
+    # 1) 장중 현재가 — 관측 시각이 기존 intraday_observed_at 보다 늦을 때만 반영
     intr = data.get("intraday") if isinstance(data.get("intraday"), dict) else {}
-    idate = str(intr.get("date") or (intr.get("asOf") or ""))[:10]
+    idate = str(intr.get("date") or "")[:10]
+    iobs = parse_kst(intr.get("asOf")) or parse_kst(intr.get("observedAt"))
+    if iobs is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", idate):
+        iobs = parse_kst(idate, "09:30")
+    if iobs and not idate:
+        idate = iobs.strftime("%Y-%m-%d")
+    ilabel = str(intr.get("label") or f"{idate} 장중")
+    iiso = iso_kst(iobs)
+    stale_ignored = 0
     for row in intr.get("rows") or []:
         if not isinstance(row, dict):
             continue
-        code, price = str(row.get("code") or "").strip(), row.get("price")
-        if not code or price in (None, "", 0):
+        code = str(row.get("code") or "").strip()
+        price = _price_num(row.get("price"))
+        if not re.fullmatch(r"\d{6}", code) or price is None or iobs is None:
             continue
-        cur = quotes.get(code) or {}
-        if idate and idate > _date_of(cur):
-            quotes[code] = {"price": price, "date": idate,
-                            "label": intr.get("label") or f"{idate} 장중", "source": "intraday"}
-            changed += 1
+        e = quotes.get(code) or {}
+        ex = parse_kst(e.get("intraday_observed_at"))
+        if ex is not None and iobs <= ex:
+            if iobs < ex:
+                stale_ignored += 1        # 역순으로 늦게 도착한 오래된 응답 — 덮어쓰지 않음
+            continue
+        e["intraday_price"] = price
+        e["intraday_observed_at"] = iiso
+        e["intraday_date"] = idate
+        e["intraday_label"] = ilabel
+        _recompute_quote_rep(e)
+        quotes[code] = e
 
-    if base:
-        label = (data.get("meta") or {}).get("baseDateLabel") or _md_label(base)
-        label = label.replace("종가 기준", "").strip() or _md_label(base)
+    # 2) 확정 종가 — 기준일(baseDate) 종가. 관측 시각은 장 마감(15:30 KST)
+    if close_obs is not None:
+        label = str(meta.get("baseDateLabel") or _md_label(base)).replace("종가 기준", "").strip() or _md_label(base)
+        close_label = f"{label} 장 마감 시세"
+        ciso = iso_kst(close_obs)
         for track in ("A", "B"):
             for pick in (((data.get("tracks") or {}).get(track) or {}).get("picks") or []):
                 if not isinstance(pick, dict):
                     continue
-                code, close = str(pick.get("code") or "").strip(), pick.get("close")
-                if not code or not close:
+                code = str(pick.get("code") or "").strip()
+                close = _price_num(pick.get("close"))
+                if not re.fullmatch(r"\d{6}", code) or close is None:
                     continue
-                cur = quotes.get(code) or {}
-                if base >= _date_of(cur):
-                    new = {"price": close, "date": base,
-                           "label": f"{label} 장 마감 시세", "source": "picks"}
-                    if cur != new:
-                        changed += 1
-                    quotes[code] = new
+                e = quotes.get(code) or {}
+                ex = parse_kst(e.get("close_observed_at"))
+                if ex is not None and close_obs <= ex:
+                    continue
+                e["close_price"] = close
+                e["close_observed_at"] = ciso
+                e["close_date"] = base
+                e["close_label"] = close_label
+                _recompute_quote_rep(e)
+                quotes[code] = e
+
+    for e in quotes.values():
+        _recompute_quote_rep(e)
+
+    after = {c: json.dumps(q, ensure_ascii=False, sort_keys=True) for c, q in quotes.items()}
+    changed_codes = sorted(c for c in quotes if before.get(c) != after.get(c))
     data["quotes"] = quotes
-    return changed
+    return {"changed": len(changed_codes), "changed_codes": changed_codes,
+            "stale_ignored": stale_ignored, "codes": len(quotes)}
+
+
+def rebuild_quotes(data):
+    """호환용: quotes 갱신 건수(int)를 돌려줍니다."""
+    return rebuild_quotes_detail(data)["changed"]
+
+
+# ------------------------------------------------------------------ manifest · 원자적 공개
+def _manifest_session(data):
+    """실제 데이터 관측 시각 기준 세션(close/gap/intraday)을 고른다."""
+    meta = data.get("meta") or {}
+    cands = []
+    base = str(meta.get("baseDate") or "")
+    close_obs = parse_kst(meta.get("closeObservedAt"))
+    if close_obs is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", base):
+        close_obs = parse_kst(base, "15:30")
+    if close_obs:
+        cands.append((close_obs, 2, "close", "종가 확정"))
+    mo = data.get("morning") or {}
+    g = parse_kst(mo.get("lastRun"))
+    if g is None and mo.get("status") == "done":
+        g = parse_kst(base, "08:52")
+    if g:
+        cands.append((g, 1, "gap", "아침 갭"))
+    it = data.get("intraday") or {}
+    i = parse_kst(it.get("asOf")) or parse_kst(it.get("observedAt"))
+    if i:
+        cands.append((i, 0, "intraday", "장중 점검"))
+    if not cands:
+        return "close", None, "종가 확정"
+    dt, _, key, lab = max(cands, key=lambda c: (c[0], c[1]))
+    return key, iso_kst(dt), lab
+
+
+def _latest_observation(data):
+    times = []
+    meta = data.get("meta") or {}
+    base = str(meta.get("baseDate") or "")
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", base):
+        t = parse_kst(base, "15:30")
+        if t:
+            times.append(t)
+    mo = data.get("morning") or {}
+    t = parse_kst(mo.get("lastRun"))
+    if t:
+        times.append(t)
+    it = data.get("intraday") or {}
+    t = parse_kst(it.get("asOf")) or parse_kst(it.get("observedAt"))
+    if t:
+        times.append(t)
+    for q in (data.get("quotes") or {}).values():
+        if isinstance(q, dict):
+            t = parse_kst(q.get("observed_at"))
+            if t:
+                times.append(t)
+    return max(times) if times else None
+
+
+def _weekdays_after(d0, d1):
+    n = 0
+    d = d0 + timedelta(days=1)
+    while d <= d1:
+        if d.weekday() < 5:
+            n += 1
+        d += timedelta(days=1)
+    return n
+
+
+def build_manifest(data, now=None, warnings=None, components=None):
+    now = now or datetime.now(KST)
+    warnings = list(warnings or [])
+    session, session_asof, session_label = _manifest_session(data)
+    obs = _latest_observation(data)
+    bdays = _weekdays_after(obs.date(), now.date()) if obs else 999
+    stale = bdays >= STALE_BUSINESS_DAYS
+    meta = data.get("meta") or {}
+    status = "stale" if stale else ("partial" if warnings else "ok")
+    m = {
+        "schemaVersion": SNAP_SCHEMA_VERSION,
+        "generatedAt": iso_kst(now),
+        "publisher": "tools/update_data.py",
+        "tradeDate": meta.get("baseDate"),
+        "baseDateLabel": meta.get("baseDateLabel"),
+        "session": session,
+        "sessionLabel": session_label,
+        "sessionAsOf": session_asof,
+        "updatedAt": meta.get("updatedAt"),
+        "status": status,
+        "partial": bool(warnings),
+        "stale": stale,
+        "staleBusinessDays": bdays,
+        "staleThresholdBusinessDays": STALE_BUSINESS_DAYS,
+        "latestObservationAt": iso_kst(obs) if obs else None,
+        "warnings": warnings,
+        "components": components or {},
+        "validation": {"ok": True, "errors": []},
+    }
+    return m
+
+
+def load_pwa_manifest(path):
+    pwa = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            cur = json.load(f)
+        if isinstance(cur, dict):
+            pwa = {k: cur[k] for k in PWA_KEYS if k in cur}
+    except Exception:
+        pwa = {}
+    if not pwa:
+        pwa = dict(DEFAULT_PWA)
+    else:
+        for k, v in DEFAULT_PWA.items():
+            pwa.setdefault(k, v)
+    return pwa
+
+
+def _atomic_tmp(path, text):
+    d = os.path.dirname(os.path.abspath(path))
+    os.makedirs(d, exist_ok=True)
+    tmp = os.path.join(d, f".{os.path.basename(path)}.tmp-{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    return tmp
+
+
+def publish_snapshot(data, data_path, header, manifest, now=None):
+    """검증 통과 시에만 data.js·data.json·manifest.json 을 임시파일→원자적 교체로 공개.
+
+    실패하면 SnapshotError 를 던지고 기존 파일은 건드리지 않는다.
+    """
+    now = now or datetime.now(KST)
+    errs = validate_snapshot(data, now=now)
+    if errs:
+        raise SnapshotError("; ".join(errs[:8]) + (f" …외 {len(errs) - 8}건" if len(errs) > 8 else ""))
+    data["manifest"] = manifest
+    js_text = header + json.dumps(data, ensure_ascii=False, indent=2) + ";\n"
+    json_text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    dirn = os.path.dirname(os.path.abspath(data_path))
+    data_json_path = os.path.join(dirn, "data.json")
+    manifest_path = os.path.join(dirn, "manifest.json")
+    pwa = load_pwa_manifest(manifest_path)
+    manifest_doc = dict(pwa)
+    manifest_doc.update({k: v for k, v in manifest.items() if k not in PWA_KEYS})
+    manifest_text = json.dumps(manifest_doc, ensure_ascii=False, indent=2) + "\n"
+
+    # 쓰기 전에 생성 텍스트를 다시 파싱해 검증(임시 스냅샷 검증)
+    try:
+        reparsed = json.loads(json_text)
+        json.loads(manifest_text)
+    except Exception as e:
+        raise SnapshotError(f"생성 JSON 파싱 실패: {type(e).__name__}: {e}")
+    errs2 = validate_snapshot(reparsed, now=now)
+    if errs2:
+        raise SnapshotError("재파싱 검증 실패: " + "; ".join(errs2[:5]))
+
+    tmps = []
+    try:
+        t_js = _atomic_tmp(data_path, js_text)
+        tmps.append(t_js)
+        t_json = _atomic_tmp(data_json_path, json_text)
+        tmps.append(t_json)
+        t_man = _atomic_tmp(manifest_path, manifest_text)
+        tmps.append(t_man)
+        for t in tmps:
+            if os.path.getsize(t) <= 0:
+                raise SnapshotError("임시 파일이 비었습니다")
+        # 원자적 교체 — data.json·manifest.json 먼저, 화면이 읽는 data.js 마지막
+        os.replace(t_json, data_json_path)
+        tmps.remove(t_json)
+        os.replace(t_man, manifest_path)
+        tmps.remove(t_man)
+        os.replace(t_js, data_path)
+        tmps.remove(t_js)
+    finally:
+        for t in tmps:
+            try:
+                os.remove(t)
+            except OSError:
+                pass
+    return data_json_path, manifest_path
 
 
 # ------------------------------------------------------------------ 배포
@@ -322,45 +843,79 @@ def main():
     ensure_current_snapshot(data)
     sort_history(data)
 
+    warnings = []
+    components = {}
+
     # 4) 일봉 차트
+    charts_comp = {"skipped": bool(no_charts), "changed": 0, "failed": 0}
     if not no_charts:
         try:
             import add_charts
             changed, failed = add_charts.fill(data, write=True)
+            charts_comp.update(changed=changed, failed=failed)
+            if failed:
+                warnings.append(f"차트 미해결 {failed}건 — 직전 차트 값 유지")
             if changed or failed:
                 print(f"  · chart 보충 {changed}건" + (f" · 미해결 {failed}건" if failed else ""))
         except Exception as e:
+            charts_comp["error"] = f"{type(e).__name__}: {e}"
+            warnings.append(f"차트 보충 실패: {type(e).__name__} — 직전 차트 값 유지")
             print(f"  ! 차트 보충 실패(계속): {type(e).__name__}: {e}")
+    components["charts"] = charts_comp
 
     # 5) v4 지표
+    v4_comp = {"skipped": bool(no_v4), "ok": None}
     if not no_v4:
         try:
             import v4_metrics
             stats = v4_metrics.attach(data, base_date=new_base, verbose=True)
+            v4_comp["ok"] = True
             b = stats.get("breadth") or {}
             if b:
                 print(f"  · v4 재계산 — 재무 {stats.get('fin')} · 승률 {stats.get('win')} · "
                       f"시장폭 {b.get('label')} ({b.get('short')}/{b.get('mid')}/{b.get('long')})")
         except Exception as e:
+            v4_comp["ok"] = False
+            v4_comp["error"] = f"{type(e).__name__}: {e}"
+            warnings.append(f"v4 지표 계산 실패: {type(e).__name__} — 직전 값 유지")
             print(f"  ! v4 계산 실패(계속, 직전 값 유지): {type(e).__name__}: {e}")
             traceback.print_exc(limit=2)
+    components["v4"] = v4_comp
 
     # 6) quotes
-    q = rebuild_quotes(data)
-    if q:
-        print(f"  · quotes 갱신 {q}건")
+    qd = rebuild_quotes_detail(data)
+    components["quotes"] = {"changed": qd["changed"], "staleIgnored": qd["stale_ignored"],
+                            "codes": qd["codes"]}
+    if qd["changed"]:
+        print(f"  · quotes 갱신 {qd['changed']}건")
+    if qd["stale_ignored"]:
+        print(f"  · 오래된 관측 시각 응답 {qd['stale_ignored']}건 무시(최신값 보호)")
 
-    # 7) 기록
-    dump_data(data_path, header, data)
+    components["snapshot"] = {
+        "picksA": len(((data.get("tracks") or {}).get("A") or {}).get("picks") or []),
+        "picksB": len(((data.get("tracks") or {}).get("B") or {}).get("picks") or []),
+        "quotes": len(data.get("quotes") or {}),
+        "history": len(data.get("history") or []),
+    }
+
+    # 7) manifest + 검증 + 원자적 공개
+    manifest = build_manifest(data, now=now, warnings=warnings, components=components)
+    try:
+        publish_snapshot(data, data_path, header, manifest, now=now)
+    except SnapshotError as e:
+        print(f"[중단] 스냅샷 검증 실패 — 직전 정상본 유지: {e}")
+        return 3
     print(f"  · {data_path} 기록 (baseDate {data.get('meta', {}).get('baseDate')})")
+    print(f"  · manifest v{manifest['schemaVersion']} · 세션 {manifest['session']} · "
+          f"상태 {manifest['status']}" + (f" · 경고 {len(manifest['warnings'])}건" if manifest["warnings"] else ""))
 
     if not custom_data:
         bust_cache(os.path.join(REPO, "index.html"))
         body = header + json.dumps(data, ensure_ascii=False, indent=2) + ";\n"
         for m in MIRRORS:
             if os.path.isdir(os.path.dirname(m)):
-                with open(m, "w", encoding="utf-8") as f:
-                    f.write(body)
+                tmp = _atomic_tmp(m, body)
+                os.replace(tmp, m)
                 print(f"  · 미니앱 동기화 {os.path.relpath(m, WS)}")
 
     if no_push or custom_data:
