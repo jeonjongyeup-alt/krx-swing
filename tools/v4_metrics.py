@@ -382,7 +382,7 @@ def attach(data, base_date=None, verbose=True):
     base_date = base_date or (data.get("meta") or {}).get("baseDate")
     cache = _load_fin_cache()
     state = dict(ok=0, fails=0, verbose=verbose)
-    stats = dict(fin=0, pullback=0, win=0)
+    stats = dict(fin=0, pullback=0, win=0, errors=[])
 
     for track in ("A", "B"):
         tr = (data.get("tracks") or {}).get(track) or {}
@@ -406,9 +406,15 @@ def attach(data, base_date=None, verbose=True):
                     pick["profitNote"] = note
                 pick["profitDetail"] = detail
                 stats["fin"] += 1
+            else:
+                stats["errors"].append({"code": code, "name": pick.get("name") or code,
+                                        "error": "재무 조회 실패 — 직전 배지 유지"})
 
             # 2) 진입 구간 · 2단 익절
             h = series_for(code, base_date, close)
+            if h is None:
+                stats["errors"].append({"code": code, "name": pick.get("name") or code,
+                                        "error": "일봉 캐시 없음 — 눌림 구간은 종가 기준·승률 직전 값 유지"})
             pb = pullback(close, pick.get("change"), track, h)
             pick["pullbackEntry"] = pb
             stats["pullback"] += 1

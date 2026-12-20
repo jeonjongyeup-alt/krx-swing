@@ -2,3 +2,6 @@ tools/.v4_fin_cache.json
 tools/__pycache__/
 payload*.json
 .DS_Store
+
+.snapshot.lock
+.snapshot_run_id

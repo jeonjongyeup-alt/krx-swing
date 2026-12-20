@@ -166,8 +166,12 @@ def dump_data(path, header, obj):
         f.write(header + json.dumps(obj, ensure_ascii=False, indent=2) + ";\n")
 
 
-def fill(obj, write=False, force=False, days=60, no_naver=False):
-    """payload/data.js 객체의 모든 pick 에 chart 를 채웁니다. 채운 개수를 돌려줍니다."""
+def fill(obj, write=False, force=False, days=60, no_naver=False, errors=None):
+    """payload/data.js 객체의 모든 pick 에 chart 를 채웁니다. 채운 개수를 돌려줍니다.
+
+    errors(list) 를 주면 종목별 미해결 사유를 {"code","name","error"} 로 모아 줍니다.
+    미해결 종목은 삭제하지 않고 직전 chart(있으면)를 그대로 둡니다.
+    """
     changed = failed = 0
     for key in ("A", "B"):
         tr = (obj.get("tracks") or {}).get(key) or {}
@@ -181,6 +185,8 @@ def fill(obj, write=False, force=False, days=60, no_naver=False):
             if not chart:
                 print(f"  ! {name}({code}) 차트 없음 — {source}")
                 failed += 1
+                if errors is not None:
+                    errors.append({"code": code, "name": name, "error": f"차트 없음 — {source} · 직전 차트 유지"})
                 continue
             last = chart[-1]
             match = close is not None and last[4] == close
@@ -190,6 +196,9 @@ def fill(obj, write=False, force=False, days=60, no_naver=False):
                       f"{close:,} ({source}) — 기록 {'강제' if force else '보류(--force)'}")
                 if not force:
                     failed += 1
+                    if errors is not None:
+                        errors.append({"code": code, "name": name,
+                                       "error": f"마지막 종가 불일치({source}) — 직전 차트 유지"})
                     continue
             if pick.get("chart") != chart:
                 changed += 1

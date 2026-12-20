@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
-    "updatedAt": "2026-12-20T13:52:38+09:00",
-    "updatedLabel": "2026-12-20 13:52 갱신",
+    "updatedAt": "2026-12-20T14:12:45+09:00",
+    "updatedLabel": "2026-12-20 14:12 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -6244,7 +6244,202 @@ window.KRX_DATA = {
       "수급 한계: 외국인·기관 순매수는 최근 60거래일만 조회 가능해 2년 검증에서 제외(미확인).",
       "체결 가정: 익일 시가·목표가·손절가 체결 가정. 하한가 잠김·거래정지 중 보유는 근사.",
       "3.6년 확장 시 매집봉∩CMF>0은 +82.7%로 코스피 +78.4%와 비슷 — ‘알파’가 아니라 같은 수익을 1/3 낙폭으로 만드는 위험 관리."
-    ]
+    ],
+    "walkforward": {
+      "method": "6개월 × 4구간 · 파라미터 고정(2년 검증값 그대로) · 구간별 종료 거래 기준 PF",
+      "source": "work/bt/data/sig.npz (1,166종목 × 900거래일) · work/bt/walkforward_stress.py",
+      "asOf": "2026-11-27",
+      "windows": [
+        {
+          "no": 1,
+          "label": "1구간",
+          "start": "2024-11-08",
+          "end": "2025-05-16",
+          "latest": false,
+          "A": {
+            "n": 4112,
+            "pf": 0.89,
+            "hit": 23.4,
+            "stop": 55.8,
+            "win": 37.0,
+            "ev": -0.356
+          },
+          "B": {
+            "n": 318,
+            "pf": 1.2,
+            "hit": 32.7,
+            "stop": 37.4,
+            "win": 49.7,
+            "ev": 0.611
+          }
+        },
+        {
+          "no": 2,
+          "label": "2구간",
+          "start": "2025-05-19",
+          "end": "2025-11-19",
+          "latest": false,
+          "A": {
+            "n": 5353,
+            "pf": 1.05,
+            "hit": 28.6,
+            "stop": 54.6,
+            "win": 38.6,
+            "ev": 0.163
+          },
+          "B": {
+            "n": 461,
+            "pf": 1.34,
+            "hit": 38.4,
+            "stop": 38.8,
+            "win": 47.1,
+            "ev": 1.036
+          }
+        },
+        {
+          "no": 3,
+          "label": "3구간",
+          "start": "2025-11-20",
+          "end": "2026-05-27",
+          "latest": false,
+          "A": {
+            "n": 5620,
+            "pf": 0.96,
+            "hit": 30.1,
+            "stop": 61.3,
+            "win": 35.2,
+            "ev": -0.138
+          },
+          "B": {
+            "n": 448,
+            "pf": 1.55,
+            "hit": 47.3,
+            "stop": 42.2,
+            "win": 52.7,
+            "ev": 1.731
+          }
+        },
+        {
+          "no": 4,
+          "label": "4구간",
+          "start": "2026-05-28",
+          "end": "2026-11-27",
+          "latest": true,
+          "A": {
+            "n": 2713,
+            "pf": 0.74,
+            "hit": 25.7,
+            "stop": 66.2,
+            "win": 30.7,
+            "ev": -0.934
+          },
+          "B": {
+            "n": 121,
+            "pf": 0.84,
+            "hit": 31.4,
+            "stop": 52.1,
+            "win": 40.5,
+            "ev": -0.642
+          }
+        }
+      ],
+      "count": 4,
+      "pfGt1": {
+        "A": 1,
+        "B": 3
+      },
+      "majority": {
+        "A": false,
+        "B": true
+      },
+      "latest": {
+        "A": {
+          "pf": 0.74,
+          "label": "4구간"
+        },
+        "B": {
+          "pf": 0.84,
+          "label": "4구간"
+        }
+      }
+    },
+    "costStress": [
+      {
+        "mult": 1.0,
+        "costPct": 0.23,
+        "label": "기본 0.23%",
+        "A": {
+          "n": 17798,
+          "pf": 0.93,
+          "ev": -0.224,
+          "win": 36.0,
+          "hit": 27.4,
+          "stop": 58.8
+        },
+        "B": {
+          "n": 1348,
+          "pf": 1.31,
+          "ev": 0.993,
+          "win": 49.0,
+          "hit": 39.4,
+          "stop": 40.8
+        }
+      },
+      {
+        "mult": 1.5,
+        "costPct": 0.345,
+        "label": "1.5배 0.345%",
+        "A": {
+          "n": 17798,
+          "pf": 0.9,
+          "ev": -0.339,
+          "win": 35.8,
+          "hit": 27.4,
+          "stop": 58.8
+        },
+        "B": {
+          "n": 1348,
+          "pf": 1.27,
+          "ev": 0.878,
+          "win": 48.8,
+          "hit": 39.4,
+          "stop": 40.8
+        }
+      },
+      {
+        "mult": 2.0,
+        "costPct": 0.46,
+        "label": "2배 0.46%",
+        "A": {
+          "n": 17798,
+          "pf": 0.86,
+          "ev": -0.454,
+          "win": 35.6,
+          "hit": 27.4,
+          "stop": 58.8
+        },
+        "B": {
+          "n": 1348,
+          "pf": 1.23,
+          "ev": 0.763,
+          "win": 48.5,
+          "hit": 39.4,
+          "stop": 40.8
+        }
+      }
+    ],
+    "aux": {
+      "A": {
+        "avgHold": 4.2,
+        "payoff": 1.63,
+        "maxConsecLoss": 44
+      },
+      "B": {
+        "avgHold": 7.7,
+        "payoff": 1.33,
+        "maxConsecLoss": 21
+      }
+    }
   },
   "principles": {
     "buys": [
@@ -6333,11 +6528,29 @@ window.KRX_DATA = {
         "scope": "Track B"
       },
       {
-        "id": "halt",
-        "name": "중단 기준",
-        "short": "중단 누적 -10%·PF<1.00",
-        "value": "누적 -10% 또는 PF < 1.00",
-        "desc": "누적 손실 -10% 도달 또는 완료 거래 10건 이상에서 PF 1.00 미만이면 신규 진입을 멈추고 주간 총평가에서 재개 여부를 결정합니다.",
+        "id": "halt_stage1",
+        "name": "중단 1단계 · 누적 -10%",
+        "short": "1단계 누적 -10% 신규 중단",
+        "value": "누적 -10%",
+        "desc": "계좌 누적 손실이 -10%에 닿으면 신규 진입만 멈춥니다. 기존 보유 종목은 규칙대로 청산·관리합니다.",
+        "status": "잠정 기준",
+        "scope": "Track B"
+      },
+      {
+        "id": "halt_stage2",
+        "name": "중단 2단계 · 누적 -18%",
+        "short": "2단계 누적 -18% 전량 중단",
+        "value": "누적 -18%",
+        "desc": "백테스트 MDD(-15.3%) 하단입니다. 여기에 닿으면 전량 중단(신규 진입 중지·보유 정리)하고 주간 총평가에서 재개 여부를 결정합니다.",
+        "status": "잠정 기준",
+        "scope": "Track B"
+      },
+      {
+        "id": "pf_min",
+        "name": "PF < 1.00 중단 조건 · 최소 20건",
+        "short": "PF<1.00 (종료 20건+)",
+        "value": "PF < 1.00 · 종료 20건 이상",
+        "desc": "종료 거래가 최소 20건 이상 누적된 뒤 최근 구간 PF가 1.00 미만이면 중단합니다. 초반 소표본 흔들림으로 너무 일찍 멈추지 않기 위한 최소 표본입니다.",
         "status": "잠정 기준",
         "scope": "Track B"
       }
@@ -8419,15 +8632,17 @@ window.KRX_DATA = {
     ]
   },
   "manifest": {
-    "schemaVersion": 2,
-    "generatedAt": "2026-12-20T13:52:38+09:00",
+    "schemaVersion": 3,
+    "run_id": 2,
+    "snapshot_id": "20261220T141245-r2-b1ba22",
+    "generatedAt": "2026-12-20T14:12:45+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
     "session": "intraday",
     "sessionLabel": "장중 점검",
     "sessionAsOf": "2026-12-10T12:13:00+09:00",
-    "updatedAt": "2026-12-20T13:52:38+09:00",
+    "updatedAt": "2026-12-20T14:12:45+09:00",
     "status": "stale",
     "partial": false,
     "stale": true,
@@ -8435,6 +8650,35 @@ window.KRX_DATA = {
     "staleThresholdBusinessDays": 2,
     "latestObservationAt": "2026-12-10T12:13:00+09:00",
     "warnings": [],
+    "coverage": {
+      "total": 9,
+      "overall": 100.0,
+      "charts": {
+        "ok": 9,
+        "missing": 0,
+        "pct": 100.0
+      },
+      "quotes": {
+        "ok": 9,
+        "missing": 0,
+        "pct": 100.0
+      },
+      "v4": {
+        "ok": 9,
+        "missing": 0,
+        "pct": 100.0
+      },
+      "fin": {
+        "ok": 9,
+        "pct": 100.0
+      },
+      "winRate": {
+        "ok": 9,
+        "pct": 100.0
+      },
+      "missingQuotes": []
+    },
+    "symbolErrors": [],
     "components": {
       "charts": {
         "skipped": true,
@@ -8446,7 +8690,7 @@ window.KRX_DATA = {
         "ok": null
       },
       "quotes": {
-        "changed": 8,
+        "changed": 0,
         "staleIgnored": 0,
         "codes": 27
       },
@@ -8455,11 +8699,17 @@ window.KRX_DATA = {
         "picksB": 4,
         "quotes": 27,
         "history": 7
+      },
+      "coverage": {
+        "overall": 100.0,
+        "total": 9
       }
     },
     "validation": {
       "ok": true,
       "errors": []
     }
-  }
+  },
+  "snapshot_id": "20261220T141245-r2-b1ba22",
+  "run_id": 2
 };

@@ -212,6 +212,38 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 표·막대차트·월별 곡선이 함께 갱신됩니다. 차트는 `monthly` 25개 항목을 그대로 그리므로
 월 개수가 달라져도 동작합니다.
 
+### `backtest.walkforward` · `backtest.costStress` · `backtest.aux` (2026-12-20 2차 보강)
+`성적표` 탭 통일 성적표의 워크포워드·비용 스트레스 행이 이 값을 그립니다.
+
+```json
+"backtest": {
+  "walkforward": {
+    "method": "6개월 × 4구간 · 파라미터 고정(2년 검증값 그대로) · 구간별 종료 거래 기준 PF",
+    "asOf": "2026-11-27",
+    "windows": [
+      {"no": 1, "label": "1구간", "start": "2024-11-08", "end": "2025-05-16", "latest": false,
+       "A": {"n": 4112, "pf": 0.89, "hit": 23.4, "stop": 55.8, "win": 37.0, "ev": -0.356},
+       "B": {"n": 318, "pf": 1.20, "hit": 32.7, "stop": 37.4, "win": 49.7, "ev": 0.611}}
+    ],
+    "count": 4,
+    "pfGt1": {"A": 1, "B": 3},
+    "majority": {"A": false, "B": true},
+    "latest": {"A": {"pf": 0.74, "label": "4구간"}, "B": {"pf": 0.84, "label": "4구간"}}
+  },
+  "costStress": [
+    {"mult": 1.0, "costPct": 0.23, "label": "기본 0.23%", "A": {"n": 17798, "pf": 0.93, "ev": -0.224, "win": 36.0}, "B": {"n": 1348, "pf": 1.31, "ev": 0.993, "win": 49.0}},
+    {"mult": 1.5, "costPct": 0.345, "label": "1.5배 0.345%", "A": {"pf": 0.90}, "B": {"pf": 1.27}},
+    {"mult": 2.0, "costPct": 0.46, "label": "2배 0.46%", "A": {"pf": 0.86}, "B": {"pf": 1.23}}
+  ],
+  "aux": {"A": {"avgHold": 4.2, "payoff": 1.63, "maxConsecLoss": 44},
+           "B": {"avgHold": 7.7, "payoff": 1.33, "maxConsecLoss": 21}}
+}
+```
+
+- `walkforward.windows[].latest=true` 인 구간이 최근 구간이며 화면에 `(최근)`으로 분리 표기됩니다. `pfGt1` 은 PF>1 구간 수, `majority` 는 과반 충족 여부입니다.
+- `costStress` 는 왕복비용 0.23% 기준 결과를 1.5배(0.345%)·2배(0.46%)로 올렸을 때의 PF 입니다.
+- 실측 스크립트: `work/bt/walkforward_stress.py` (원본 `work/bt/data/sig.npz` · 엔진 `work/bt/bt2v.py`). 2년 전체 재계산값이 기존 행(PF 0.93 / 1.31, n 17798 / 1348)과 일치하는지 먼저 확인합니다.
+
 ## 7) 성적표(history) · 최신 시세(quotes) · 한 줄 요약(oneLiner) — v3
 
 ### history — 과거 추천 스냅샷 (자동 누적)
@@ -420,43 +452,56 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 - `market.breadth`: 일봉 200개 이상 있는 종목 전체(현재 1,202종목) 종가가 20/60/200일 단순이평 위인 비율. 🟢 20일선 60%↑ & 60일선 50%↑ / 🔴 20일선 35%↓·60일선 30%↓·200일선 25%↓ / 그 외 🟡.
 - 재무 조회가 실패하면 **직전 값을 유지**하고, 1년 시뮬레이션이 실패하면 직전 승률 값을 유지합니다(좋은 값을 `미확인`·`데이터 부족` 으로 덮지 않음).
 
-## 11) 스냅샷 검증 · manifest.json · 원자적 공개 (2026-12-20)
+## 11) 스냅샷 검증 · manifest.json · 원자적 공개 (2026-12-20 · 2차 보강)
 
 `update_data.py` 는 병합·차트·v4·quotes 계산이 끝난 뒤 **임시 스냅샷을 검증**하고, 통과한 경우에만
 `data.js` · `data.json` · `manifest.json` 을 임시 파일 → `os.replace` 로 원자적 교체합니다.
 검증에 실패하면 0이 아닌 코드(3)로 끝나고 **직전 정상본을 그대로 유지**합니다(payload 형식 오류는 코드 2).
+
+### 공통 스냅샷 ID · 동시 실행 방어
+- `data.js` 최상위 · `data.json` 최상위 · `manifest.json` 모두에 **`snapshot_id`** 와 **`run_id`** 가 들어가고, `data.js`/`data.json` 의 `manifest` 안에도 같은 값이 들어갑니다.
+- `run_id` 는 단조 증가 정수입니다. rebuild 시작 때 `.snapshot.lock`(`fcntl.flock`) 안에서 번호를 발급받고(시퀀스 파일 `.snapshot_run_id`), 공개 직전 잠금 안에서 공개된 `manifest.json` 의 `run_id` 와 비교합니다.
+  - 이미 더 큰 `run_id` 가 공개돼 있으면 늦게 끝난 이전 run 은 `StaleRunError` 로 버리고 **종료 코드 4**로 끝납니다(최신 스냅샷 보호).
+  - 같은 `run_id` 인데 다른 `snapshot_id` 인 경우도 덮어쓰지 않습니다.
+- 교체 도중 예외가 나면 이미 바꾼 파일을 백업 내용으로 되돌려 직전 정상본을 복원합니다. `data.json` → `manifest.json` → `data.js` 순서로 바꾸며 `data.js` 가 마지막 커밋 지점입니다.
+- 화면(`app.js`)은 `data.js` 최상위와 내장 `manifest` 의 `snapshot_id`·`run_id` 가 다르면(혼합본) 렌더하지 않고, localStorage `krx-lastgood-v1` 의 직전 정상본으로 대체하거나 경고 배너만 띄웁니다. `manifest.json` 이 더 새 스냅샷이면 혼합하지 않고 현재 정상본을 유지하며 경고합니다.
+- 세 파일의 ID 일치는 `update_data.check_snapshot_set(data_path)` 로 확인할 수 있습니다.
 
 ### 검증 항목
 - `meta.baseDate`(YYYY-MM-DD)·`meta.updatedAt`(ISO) 존재·형식, 미래 시각 금지
 - `tracks.A/B.picks`: 배열 길이 0~5(전체 1개 이상), 종목코드 6자리·트랙 내 중복 금지, 순위 중복 금지,
   필수 필드(`rank,name,code,close,change,target,stop,stop7,gapBanA,gapBanB,holdA,holdB,atr`)와 가격 순서(stop<close<target)
 - `quotes`: 키 6자리, `price>0`, `date`·`observed_at` 형식, `source` ∈ {intraday, picks}, 두 후보의 관측 시각과 대표 `source` 일치
-- `intraday.rows`: `code`·`price` 존재, `(code, track)` 중복 금지, `asOf` 시각 형식
+- `intraday.rows`: `code`·`price` 존재(0원·음수 거부), `(code, track)` 중복 금지, `asOf` 시각 형식
 - `history`: 날짜 형식·중복 금지·오름차순 정렬
+- `data` 와 내장 `manifest` 의 `snapshot_id`·`run_id` 일치
 
-### manifest.json (스키마 버전 2)
+### manifest.json (스키마 버전 3)
 기존 PWA manifest 필드(`name`·`icons`·`start_url`… )는 **그대로 보존**하고, 아래 스냅샷 필드를 함께 담습니다.
 같은 내용이 `data.js`/`data.json` 의 `manifest` 키에도 들어가 대시보드 ‘원칙·검증’ 탭 `📦 데이터 스냅샷 manifest` 카드와
 푸터에 표시됩니다.
 
 | 필드 | 뜻 |
 |---|---|
-| `schemaVersion` | 스냅샷 manifest 스키마 버전(현재 2) |
+| `schemaVersion` | 스냅샷 manifest 스키마 버전(현재 3) |
+| `run_id` · `snapshot_id` | 단조 증가 실행 번호 · 이 스냅샷 세트의 공통 식별자 |
 | `tradeDate` · `baseDateLabel` | 추천 기준일(종가 기준)과 표시 라벨 |
 | `session` · `sessionLabel` · `sessionAsOf` | 실제 관측 시각 기준 최신 세션 `close`(종가 확정) / `gap`(아침 갭) / `intraday`(장중 점검) |
 | `generatedAt` | 이 스냅샷을 생성한 시각(KST ISO) |
 | `status` | `ok` / `partial`(비핵심 단계 부분 실패) / `stale`(지연) |
 | `partial` · `warnings[]` | 차트 미해결·v4 계산 실패 등 부분 실패 내역(직전 값은 유지한 채 공개) |
+| `coverage` | **전체 커버리지 기준**: `overall`(차트·시세·v4 3항목 평균 %) · `total`(추천 종목 수) · `charts`{ok,missing,pct} · `quotes`{ok,missing,pct} · `v4`{ok,missing,pct} · `fin`{ok,pct} · `winRate`{ok,pct} · `missingQuotes[]` |
+| `symbolErrors[]` | **종목별 오류**(`code`·`name`·`stage`=chart/quotes/v4·`error`) — `coverage` 와 분리 기록. 누락이어도 종목 삭제·0원 처리 없이 직전 값을 유지합니다 |
 | `stale` · `staleBusinessDays` · `staleThresholdBusinessDays` | 최신 관측 이후 경과 영업일. 기준 2영업일 이상이면 `stale: true` |
 | `latestObservationAt` | quotes·intraday·morning·종가 중 가장 늦은 관측 시각 |
-| `components` | `snapshot`(추천 수·quotes·history), `quotes`(갱신·무시 건수), `charts`, `v4` 상태 |
+| `components` | `snapshot`(추천 수·quotes·history), `quotes`(갱신·무시 건수), `charts`, `v4`, `coverage` 상태 |
 | `validation` | 공개 전 검증 통과 여부 |
 
 ### 자동 테스트
 ```bash
 python3 tmp/stock-deploy/tests/test_pipeline.py -v
 ```
-① 같은 날 장중 갱신 ② 역순 재시도 응답 ③ 부분 실패/검증 실패 시 직전 정상본 유지 ④ 장 마감 전후 전환을 검증합니다.
+① 같은 날 장중 갱신 ② 역순 재시도 응답(오래된 응답 재도착) ③ 부분 실패/검증 실패 시 직전 정상본 유지 ④ 장 마감 전후 전환 ⑤ 공통 snapshot_id·run_id / 교체 중단 복원 / 이전 run 덮어쓰기 방어 / 두 rebuild 동시 실행 / 일부 종목 누락(coverage·symbolErrors) / snapshot_id 불일치를 검증합니다.
 
 ## 되돌리기
 

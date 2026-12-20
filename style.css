@@ -1165,3 +1165,18 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
   .score-tbl { font-size: 10.5px; }
   .score-tbl td, .score-tbl th { padding: 5px 4px; }
 }
+
+/* 스냅샷 불일치 경고 배너 (2026-12-20) */
+.snap-warn {
+  margin: 10px 12px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--txt);
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+@media (min-width: 720px) { .snap-warn { margin: 14px auto 0; max-width: 980px; } }
+.snap-warn b { color: var(--warn); }

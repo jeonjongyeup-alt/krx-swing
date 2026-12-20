@@ -28,13 +28,17 @@ payload 검증: intraday.rows 에 code·price 가 없거나 commonIssues/picks[]
 깨져 있으면 빈 값으로 덮어쓰지 않도록 0 이 아닌 코드로 중단합니다.
 스냅샷 검증 실패 시 코드 3, payload 형식 오류 시 코드 2 로 끝납니다.
 """
+import fcntl
 import hashlib
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
+import time
 import traceback
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
@@ -49,7 +53,9 @@ WEEK = "월화수목금토일"
 RULES = {"A": {"target": 10, "stop": 5, "hold": 10}, "B": {"target": 10, "stop": 7, "hold": 15}}
 SNAP_FIELDS = ("rank", "name", "code", "market", "sector", "close", "change", "target",
                "stop", "stop7", "stop10", "holdA", "holdB", "atr")
-SNAP_SCHEMA_VERSION = 2
+SNAP_SCHEMA_VERSION = 3
+LOCK_NAME = ".snapshot.lock"
+SEQ_NAME = ".snapshot_run_id"
 REQUIRED_PICK_FIELDS = ("rank", "name", "code", "close", "change", "target", "stop", "stop7",
                         "gapBanA", "gapBanB", "holdA", "holdB", "atr")
 STALE_BUSINESS_DAYS = 2
@@ -221,6 +227,95 @@ class SnapshotError(Exception):
     pass
 
 
+class StaleRunError(SnapshotError):
+    """더 최신 run_id 의 스냅샷이 이미 공개된 뒤 늦게 끝난 이전 run — 덮어쓰지 않는다."""
+    pass
+
+
+# ------------------------------------------------------------------ 잠금 · run_id · snapshot_id
+def _lock_path(data_path):
+    return os.path.join(os.path.dirname(os.path.abspath(data_path)), LOCK_NAME)
+
+
+def _seq_path(data_path):
+    return os.path.join(os.path.dirname(os.path.abspath(data_path)), SEQ_NAME)
+
+
+@contextmanager
+def snapshot_lock(data_path, timeout=60.0):
+    """같은 data.js 를 쓰는 rebuild 끼리 직렬화하는 파일 잠금(fcntl.flock)."""
+    lp = _lock_path(data_path)
+    os.makedirs(os.path.dirname(lp), exist_ok=True)
+    fh = open(lp, "a+")
+    try:
+        deadline = time.time() + timeout
+        while True:
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() > deadline:
+                    raise SnapshotError("스냅샷 잠금 대기 시간 초과")
+                time.sleep(0.05)
+        yield
+    finally:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        except Exception:
+            pass
+        fh.close()
+
+
+def _read_published_ids(data_dir):
+    """공개된 manifest.json(우선) 또는 data.js 안의 manifest 에서 (run_id, snapshot_id)."""
+    mp = os.path.join(data_dir, "manifest.json")
+    try:
+        with open(mp, encoding="utf-8") as f:
+            m = json.load(f)
+        if isinstance(m, dict) and (m.get("run_id") is not None or m.get("snapshot_id")):
+            rid = int(m["run_id"]) if m.get("run_id") is not None else 0
+            return rid, m.get("snapshot_id")
+    except Exception:
+        pass
+    try:
+        _, d = load_data(os.path.join(data_dir, "data.js"))
+        m = d.get("manifest") or {}
+        rid = int(m["run_id"]) if m.get("run_id") is not None else int(d.get("run_id") or 0)
+        return rid, (m.get("snapshot_id") or d.get("snapshot_id"))
+    except Exception:
+        pass
+    return 0, None
+
+
+def _allocate_run_unlocked(data_path, now=None):
+    """잠금을 이미 잡은 상태에서 단조 증가 run_id 와 공통 snapshot_id 를 발급."""
+    now = now or datetime.now(KST)
+    d = os.path.dirname(os.path.abspath(data_path))
+    seq_p = _seq_path(data_path)
+    cur = 0
+    try:
+        with open(seq_p, encoding="utf-8") as f:
+            cur = int((f.read() or "0").strip() or 0)
+    except Exception:
+        cur = 0
+    pub_id, _ = _read_published_ids(d)
+    run_id = max(cur, pub_id) + 1
+    tmp = seq_p + f".tmp-{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(str(run_id))
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, seq_p)
+    snapshot_id = f"{now.strftime('%Y%m%dT%H%M%S')}-r{run_id}-{secrets.token_hex(3)}"
+    return run_id, snapshot_id
+
+
+def allocate_run(data_path, now=None):
+    """rebuild 시작 시점에 run_id·snapshot_id 를 예약(잠금 안에서 번호만 발급)."""
+    with snapshot_lock(data_path):
+        return _allocate_run_unlocked(data_path, now=now)
+
+
 def _valid_issues(items, where):
     if isinstance(items, dict):
         items = items.get("items")
@@ -241,9 +336,10 @@ def validate(payload):
             if not isinstance(rows, list):
                 raise PayloadError("intraday.rows 는 배열이어야 합니다")
             for i, row in enumerate(rows):
-                if not isinstance(row, dict) or not str(row.get("code") or "").strip() \
-                        or row.get("price") in (None, "", 0):
-                    raise PayloadError(f"intraday.rows[{i}] 에 code·price 가 없습니다(빈 값 덮어쓰기 방지)")
+                if (not isinstance(row, dict) or not str(row.get("code") or "").strip()
+                        or row.get("price") in (None, "", 0)
+                        or (isinstance(row.get("price"), (int, float)) and row.get("price") <= 0)):
+                    raise PayloadError(f"intraday.rows[{i}] 에 code·price 가 없습니다(빈 값·0원 덮어쓰기 방지)")
 
     if "commonIssues" in payload and payload["commonIssues"] is not None:
         _valid_issues(payload["commonIssues"], "commonIssues")
@@ -405,6 +501,48 @@ def validate_snapshot(data, now=None):
                 errs.append("history 날짜 중복")
             if dates != sorted(dates):
                 errs.append("history 날짜 정렬 안 됨")
+
+    # 스냅샷 세트 일관성 — data 와 내장 manifest 의 snapshot_id·run_id 가 다르면 혼합본으로 거부
+    mf = data.get("manifest")
+    if isinstance(mf, dict) and data.get("snapshot_id"):
+        if mf.get("snapshot_id") and mf.get("snapshot_id") != data.get("snapshot_id"):
+            errs.append("data 와 manifest 의 snapshot_id 불일치")
+        if mf.get("run_id") is not None and data.get("run_id") is not None \
+                and int(mf.get("run_id")) != int(data.get("run_id")):
+            errs.append("data 와 manifest 의 run_id 불일치")
+    return errs
+
+
+def check_snapshot_set(data_path):
+    """data.js · data.json · manifest.json 세 파일의 snapshot_id·run_id 일치 여부(불일치 오류 목록)."""
+    d = os.path.dirname(os.path.abspath(data_path))
+    errs = []
+    _, data_js = load_data(data_path)
+    try:
+        data_json = json.load(open(os.path.join(d, "data.json"), encoding="utf-8"))
+    except Exception as e:
+        data_json = None
+        errs.append(f"data.json 읽기 실패: {type(e).__name__}")
+    try:
+        man = json.load(open(os.path.join(d, "manifest.json"), encoding="utf-8"))
+    except Exception as e:
+        man = None
+        errs.append(f"manifest.json 읽기 실패: {type(e).__name__}")
+    sets = {"data.js": (data_js.get("snapshot_id"), data_js.get("run_id")),
+            "data.js#manifest": ((data_js.get("manifest") or {}).get("snapshot_id"),
+                                (data_js.get("manifest") or {}).get("run_id"))}
+    if data_json is not None:
+        sets["data.json"] = (data_json.get("snapshot_id"), data_json.get("run_id"))
+    if man is not None:
+        sets["manifest.json"] = (man.get("snapshot_id"), man.get("run_id"))
+    snaps = {k: v for k, v in sets.items() if v[0] or v[1]}
+    if snaps:
+        ids = {v[0] for v in snaps.values()}
+        rids = {v[1] for v in snaps.values()}
+        if len(ids) > 1:
+            errs.append("snapshot_id 불일치: " + ", ".join(f"{k}={v[0]}" for k, v in snaps.items()))
+        if len(rids) > 1:
+            errs.append("run_id 불일치: " + ", ".join(f"{k}={v[1]}" for k, v in snaps.items()))
     return errs
 
 
@@ -632,7 +770,48 @@ def _weekdays_after(d0, d1):
     return n
 
 
-def build_manifest(data, now=None, warnings=None, components=None):
+def build_coverage(data):
+    """전체 커버리지(추천 종목 기준) — 부분 실패해도 무엇이 빠졌는지 한눈에 보이게."""
+    picks = []
+    for tk in ("A", "B"):
+        for p in (((data.get("tracks") or {}).get(tk) or {}).get("picks") or []):
+            if isinstance(p, dict):
+                picks.append((tk, p))
+    quotes = data.get("quotes") if isinstance(data.get("quotes"), dict) else {}
+    total = len(picks)
+    chart_ok = sum(1 for _, p in picks if isinstance(p.get("chart"), list) and len(p["chart"]) > 0)
+    quote_ok = 0
+    missing_quotes = []
+    for tk, p in picks:
+        code = str(p.get("code") or "")
+        q = quotes.get(code) if isinstance(quotes.get(code), dict) else {}
+        if _price_num(q.get("price")) is not None:
+            quote_ok += 1
+        else:
+            missing_quotes.append({"code": code, "name": p.get("name") or code, "track": tk,
+                                   "stage": "quotes", "error": "시세 누락 — 종목 유지·직전 값 보존(0원 처리 안 함)"})
+    v4_ok = sum(1 for _, p in picks if isinstance(p.get("pullbackEntry"), dict)
+                and isinstance(p.get("secondTakeProfit"), dict))
+    fin_ok = sum(1 for _, p in picks if p.get("profitStatus") and p.get("profitStatus") != "미확인")
+    win_ok = sum(1 for _, p in picks if isinstance(p.get("winRate1y"), dict)
+                 and p["winRate1y"].get("status") == "ok")
+    pct = lambda n: round(100.0 * n / total, 1) if total else 0.0  # noqa: E731
+    overall = round(100.0 * (chart_ok + quote_ok + v4_ok) / (3 * total), 1) if total else 0.0
+    cov = {
+        "total": total,
+        "overall": overall,
+        "charts": {"ok": chart_ok, "missing": total - chart_ok, "pct": pct(chart_ok)},
+        "quotes": {"ok": quote_ok, "missing": total - quote_ok, "pct": pct(quote_ok)},
+        "v4": {"ok": v4_ok, "missing": total - v4_ok, "pct": pct(v4_ok)},
+        "fin": {"ok": fin_ok, "pct": pct(fin_ok)},
+        "winRate": {"ok": win_ok, "pct": pct(win_ok)},
+        "missingQuotes": missing_quotes,
+    }
+    return cov
+
+
+def build_manifest(data, now=None, warnings=None, components=None, run_id=None, snapshot_id=None,
+                   coverage=None, symbol_errors=None):
     now = now or datetime.now(KST)
     warnings = list(warnings or [])
     session, session_asof, session_label = _manifest_session(data)
@@ -643,6 +822,8 @@ def build_manifest(data, now=None, warnings=None, components=None):
     status = "stale" if stale else ("partial" if warnings else "ok")
     m = {
         "schemaVersion": SNAP_SCHEMA_VERSION,
+        "run_id": run_id if run_id is not None else data.get("run_id"),
+        "snapshot_id": snapshot_id or data.get("snapshot_id"),
         "generatedAt": iso_kst(now),
         "publisher": "tools/update_data.py",
         "tradeDate": meta.get("baseDate"),
@@ -658,6 +839,8 @@ def build_manifest(data, now=None, warnings=None, components=None):
         "staleThresholdBusinessDays": STALE_BUSINESS_DAYS,
         "latestObservationAt": iso_kst(obs) if obs else None,
         "warnings": warnings,
+        "coverage": coverage if coverage is not None else build_coverage(data),
+        "symbolErrors": list(symbol_errors or []),
         "components": components or {},
         "validation": {"ok": True, "errors": []},
     }
@@ -695,57 +878,112 @@ def _atomic_tmp(path, text):
 def publish_snapshot(data, data_path, header, manifest, now=None):
     """검증 통과 시에만 data.js·data.json·manifest.json 을 임시파일→원자적 교체로 공개.
 
-    실패하면 SnapshotError 를 던지고 기존 파일은 건드리지 않는다.
+    잠금 안에서 직전 공개본의 run_id 를 확인해 더 최신 run 이 이미 공개됐으면 StaleRunError 로 거부한다.
+    교체 도중 예외가 나면 이미 바꾼 파일을 백업 내용으로 되돌려 직전 정상본을 유지한다.
     """
     now = now or datetime.now(KST)
-    errs = validate_snapshot(data, now=now)
-    if errs:
-        raise SnapshotError("; ".join(errs[:8]) + (f" …외 {len(errs) - 8}건" if len(errs) > 8 else ""))
-    data["manifest"] = manifest
-    js_text = header + json.dumps(data, ensure_ascii=False, indent=2) + ";\n"
-    json_text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
     dirn = os.path.dirname(os.path.abspath(data_path))
     data_json_path = os.path.join(dirn, "data.json")
     manifest_path = os.path.join(dirn, "manifest.json")
-    pwa = load_pwa_manifest(manifest_path)
-    manifest_doc = dict(pwa)
-    manifest_doc.update({k: v for k, v in manifest.items() if k not in PWA_KEYS})
-    manifest_text = json.dumps(manifest_doc, ensure_ascii=False, indent=2) + "\n"
 
-    # 쓰기 전에 생성 텍스트를 다시 파싱해 검증(임시 스냅샷 검증)
-    try:
-        reparsed = json.loads(json_text)
-        json.loads(manifest_text)
-    except Exception as e:
-        raise SnapshotError(f"생성 JSON 파싱 실패: {type(e).__name__}: {e}")
-    errs2 = validate_snapshot(reparsed, now=now)
-    if errs2:
-        raise SnapshotError("재파싱 검증 실패: " + "; ".join(errs2[:5]))
+    with snapshot_lock(data_path):
+        manifest = dict(manifest)
+        if manifest.get("run_id") is None or not manifest.get("snapshot_id"):
+            rid, sid = _allocate_run_unlocked(data_path, now=now)
+            manifest["run_id"] = manifest.get("run_id") if manifest.get("run_id") is not None else rid
+            manifest["snapshot_id"] = manifest.get("snapshot_id") or sid
+        try:
+            run_id = int(manifest["run_id"])
+        except (TypeError, ValueError):
+            raise SnapshotError(f"run_id 형식 오류: {manifest.get('run_id')!r}")
+        snap_id = str(manifest["snapshot_id"])
 
-    tmps = []
-    try:
-        t_js = _atomic_tmp(data_path, js_text)
-        tmps.append(t_js)
-        t_json = _atomic_tmp(data_json_path, json_text)
-        tmps.append(t_json)
-        t_man = _atomic_tmp(manifest_path, manifest_text)
-        tmps.append(t_man)
-        for t in tmps:
-            if os.path.getsize(t) <= 0:
-                raise SnapshotError("임시 파일이 비었습니다")
-        # 원자적 교체 — data.json·manifest.json 먼저, 화면이 읽는 data.js 마지막
-        os.replace(t_json, data_json_path)
-        tmps.remove(t_json)
-        os.replace(t_man, manifest_path)
-        tmps.remove(t_man)
-        os.replace(t_js, data_path)
-        tmps.remove(t_js)
-    finally:
-        for t in tmps:
+        pub_id, pub_snap = _read_published_ids(dirn)
+        if pub_id and run_id < pub_id:
+            raise StaleRunError(f"더 최신 스냅샷(run_id {pub_id})이 이미 공개됨 — 늦게 끝난 run {run_id} 결과는 버림")
+        if run_id == pub_id and pub_snap and pub_snap != snap_id:
+            raise StaleRunError(f"같은 run_id {run_id} 의 다른 스냅샷이 이미 공개됨 — 덮어쓰지 않음")
+
+        data["snapshot_id"] = snap_id
+        data["run_id"] = run_id
+        data["manifest"] = manifest
+
+        errs = validate_snapshot(data, now=now)
+        if errs:
+            raise SnapshotError("; ".join(errs[:8]) + (f" …외 {len(errs) - 8}건" if len(errs) > 8 else ""))
+        js_text = header + json.dumps(data, ensure_ascii=False, indent=2) + ";\n"
+        json_text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+        pwa = load_pwa_manifest(manifest_path)
+        manifest_doc = dict(pwa)
+        manifest_doc.update({k: v for k, v in manifest.items() if k not in PWA_KEYS})
+        manifest_text = json.dumps(manifest_doc, ensure_ascii=False, indent=2) + "\n"
+
+        # 쓰기 전에 생성 텍스트를 다시 파싱해 검증(임시 스냅샷 검증)
+        try:
+            reparsed = json.loads(json_text)
+            json.loads(manifest_text)
+        except Exception as e:
+            raise SnapshotError(f"생성 JSON 파싱 실패: {type(e).__name__}: {e}")
+        errs2 = validate_snapshot(reparsed, now=now)
+        if errs2:
+            raise SnapshotError("재파싱 검증 실패: " + "; ".join(errs2[:5]))
+        if (reparsed.get("snapshot_id") != snap_id
+                or json.loads(manifest_text).get("snapshot_id") != snap_id):
+            raise SnapshotError("재파싱 snapshot_id 불일치")
+
+        # 직전 정상본 백업(교체 도중 중단되면 되돌린다)
+        targets = [data_json_path, manifest_path, data_path]
+        backups = {}
+        for p in targets:
             try:
-                os.remove(t)
+                with open(p, "rb") as f:
+                    backups[p] = f.read()
             except OSError:
-                pass
+                backups[p] = None
+        tmps = []
+        replaced = []
+        try:
+            t_js = _atomic_tmp(data_path, js_text)
+            tmps.append(t_js)
+            t_json = _atomic_tmp(data_json_path, json_text)
+            tmps.append(t_json)
+            t_man = _atomic_tmp(manifest_path, manifest_text)
+            tmps.append(t_man)
+            for t in tmps:
+                if os.path.getsize(t) <= 0:
+                    raise SnapshotError("임시 파일이 비었습니다")
+            # 원자적 교체 — data.json·manifest.json 먼저, 화면이 읽는 data.js 마지막(커밋 지점)
+            os.replace(t_json, data_json_path)
+            tmps.remove(t_json)
+            replaced.append(data_json_path)
+            os.replace(t_man, manifest_path)
+            tmps.remove(t_man)
+            replaced.append(manifest_path)
+            os.replace(t_js, data_path)
+            tmps.remove(t_js)
+            replaced.append(data_path)
+        except Exception as e:
+            # 교체 도중 중단 — 이미 바꾼 파일을 직전 정상본으로 복원
+            for p in reversed(replaced):
+                old = backups.get(p)
+                try:
+                    if old is None:
+                        if os.path.exists(p):
+                            os.remove(p)
+                    else:
+                        bt = _atomic_tmp(p, old.decode("utf-8"))
+                        os.replace(bt, p)
+                except Exception:
+                    pass
+            if isinstance(e, SnapshotError):
+                raise
+            raise SnapshotError(f"교체 중단 — 직전 정상본 복원: {type(e).__name__}: {e}")
+        finally:
+            for t in tmps:
+                try:
+                    os.remove(t)
+                except OSError:
+                    pass
     return data_json_path, manifest_path
 
 
@@ -818,6 +1056,15 @@ def main():
         print(f"[중단] payload 형식 오류: {e}")
         return 2
 
+    # 0) 이번 rebuild 의 run_id·snapshot_id 를 잠금 안에서 예약(병렬 실행에서도 고유·단조 증가)
+    now_run = datetime.now(KST)
+    try:
+        run_id, snapshot_id = allocate_run(data_path, now=now_run)
+    except SnapshotError as e:
+        print(f"[중단] run_id 발급 실패 — 직전 정상본 유지: {e}")
+        return 3
+    print(f"  · run_id {run_id} · snapshot_id {snapshot_id}")
+
     header, data = load_data(data_path)
     old_base = (data.get("meta") or {}).get("baseDate")
     new_base = ((payload.get("meta") or {}).get("baseDate")) or old_base
@@ -845,14 +1092,20 @@ def main():
 
     warnings = []
     components = {}
+    symbol_errors = []
 
     # 4) 일봉 차트
     charts_comp = {"skipped": bool(no_charts), "changed": 0, "failed": 0}
     if not no_charts:
         try:
             import add_charts
-            changed, failed = add_charts.fill(data, write=True)
+            chart_errors = []
+            changed, failed = add_charts.fill(data, write=True, errors=chart_errors)
             charts_comp.update(changed=changed, failed=failed)
+            for ce in chart_errors:
+                ce = dict(ce)
+                ce["stage"] = "chart"
+                symbol_errors.append(ce)
             if failed:
                 warnings.append(f"차트 미해결 {failed}건 — 직전 차트 값 유지")
             if changed or failed:
@@ -870,6 +1123,12 @@ def main():
             import v4_metrics
             stats = v4_metrics.attach(data, base_date=new_base, verbose=True)
             v4_comp["ok"] = True
+            for ve in stats.get("errors") or []:
+                ve = dict(ve)
+                ve["stage"] = "v4"
+                symbol_errors.append(ve)
+            if stats.get("errors"):
+                warnings.append(f"v4 일부 종목 미계산 {len(stats['errors'])}건 — 직전 값 유지")
             b = stats.get("breadth") or {}
             if b:
                 print(f"  · v4 재계산 — 재무 {stats.get('fin')} · 승률 {stats.get('win')} · "
@@ -898,16 +1157,31 @@ def main():
         "history": len(data.get("history") or []),
     }
 
+    # 6b) 커버리지(전체 기준) 와 종목별 오류를 분리 기록 — 누락은 0원·종목 삭제로 바꾸지 않는다
+    coverage = build_coverage(data)
+    for mq in coverage.get("missingQuotes") or []:
+        symbol_errors.append(mq)
+    if coverage.get("missingQuotes"):
+        warnings.append(f"시세 누락 {len(coverage['missingQuotes'])}종목 — 종목 유지·직전 값 보존(0원 처리 안 함)")
+    components["coverage"] = {"overall": coverage.get("overall"), "total": coverage.get("total")}
+
     # 7) manifest + 검증 + 원자적 공개
-    manifest = build_manifest(data, now=now, warnings=warnings, components=components)
+    manifest = build_manifest(data, now=now, warnings=warnings, components=components,
+                              run_id=run_id, snapshot_id=snapshot_id,
+                              coverage=coverage, symbol_errors=symbol_errors)
     try:
         publish_snapshot(data, data_path, header, manifest, now=now)
+    except StaleRunError as e:
+        print(f"[중단] 이전 run 결과 버림 — 직전 정상본 유지: {e}")
+        return 4
     except SnapshotError as e:
         print(f"[중단] 스냅샷 검증 실패 — 직전 정상본 유지: {e}")
         return 3
-    print(f"  · {data_path} 기록 (baseDate {data.get('meta', {}).get('baseDate')})")
+    print(f"  · {data_path} 기록 (baseDate {data.get('meta', {}).get('baseDate')} · run_id {run_id} · snapshot_id {snapshot_id})")
     print(f"  · manifest v{manifest['schemaVersion']} · 세션 {manifest['session']} · "
-          f"상태 {manifest['status']}" + (f" · 경고 {len(manifest['warnings'])}건" if manifest["warnings"] else ""))
+          f"상태 {manifest['status']} · 커버리지 {coverage.get('overall')}%"
+          + (f" · 경고 {len(manifest['warnings'])}건" if manifest["warnings"] else "")
+          + (f" · 종목 오류 {len(symbol_errors)}건" if symbol_errors else ""))
 
     if not custom_data:
         bust_cache(os.path.join(REPO, "index.html"))

@@ -189,8 +189,12 @@
         desc: "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본 20% 이내(총 투입 80% 이하).", status: "잠정 기준", scope: "Track B" },
       { id: "cash", name: "현금 비중 하한", short: "현금 ≥20%", value: "20% 이상",
         desc: "항상 자본의 20% 이상은 현금으로 남깁니다. 4종목 × 20% = 최대 80% 투입.", status: "잠정 기준", scope: "Track B" },
-      { id: "halt", name: "중단 기준", short: "중단 누적 -10%·PF<1.00", value: "누적 -10% 또는 PF < 1.00",
-        desc: "누적 손실 -10% 도달 또는 완료 거래 10건 이상에서 PF 1.00 미만이면 신규 진입을 멈추고 주간 총평가에서 재개 여부를 결정합니다.", status: "잠정 기준", scope: "Track B" }
+      { id: "halt_stage1", name: "중단 1단계 · 누적 -10%", short: "1단계 누적 -10% 신규 중단", value: "누적 -10%",
+        desc: "계좌 누적 손실이 -10%에 닿으면 신규 진입만 멈춥니다. 기존 보유 종목은 규칙대로 청산·관리합니다.", status: "잠정 기준", scope: "Track B" },
+      { id: "halt_stage2", name: "중단 2단계 · 누적 -18%", short: "2단계 누적 -18% 전량 중단", value: "누적 -18%",
+        desc: "백테스트 MDD(-15.3%) 하단입니다. 여기에 닿으면 전량 중단(신규 진입 중지·보유 정리)하고 주간 총평가에서 재개 여부를 결정합니다.", status: "잠정 기준", scope: "Track B" },
+      { id: "pf_min", name: "PF < 1.00 중단 조건 · 최소 20건", short: "PF<1.00 (종료 20건+)", value: "PF < 1.00 · 종료 20건 이상",
+        desc: "종료 거래가 최소 20건 이상 누적된 뒤 최근 구간 PF가 1.00 미만이면 중단합니다. 초반 소표본 흔들림으로 너무 일찍 멈추지 않기 위한 최소 표본입니다.", status: "잠정 기준", scope: "Track B" }
     ];
   }
 
@@ -209,8 +213,102 @@
             '<span class="pill sm ' + (/적용/.test(String(r.status || "")) ? "ok" : "warn") + '">' + esc(r.status || "잠정") + '</span>' +
             '<span class="ri-desc">' + esc(r.desc || "") + '</span></div>';
         }).join("") + '</div>' +
-        '<p class="tiny muted">Track B(주력 후보)에 적용합니다. ‘잠정 기준’은 2027-01-04 재개 전에 확정할 값입니다.</p>' +
+        '<p class="tiny muted">Track B(주력 후보)에 적용합니다. 중단 기준은 1단계(누적 -10% — 신규 진입만 중단) → 2단계(누적 -18% — 전량 중단, 주간 총평가에서 재개 결정) 순서이고, PF < 1.00 조건은 종료 거래 20건 이상 누적 후에만 판단합니다. ‘잠정 기준’은 2027-01-04 재개 전에 확정할 값입니다.</p>' +
       '</details>';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 3a-2. 스냅샷 세트 일관성 (data.js ↔ manifest) — 2026-12-20 2차 보강
+   *   · data.js 내장 manifest 와 최상위 snapshot_id·run_id 가 다르면 혼합본 → 렌더 보류
+   *   · manifest.json 이 더 새로운 스냅샷이면 혼합하지 않고 경고 + 현재 정상본 유지
+   *   · 직전 정상본은 localStorage(LASTGOOD_KEY)에 보관해 복구에 쓴다
+   * ------------------------------------------------------------------ */
+  var LASTGOOD_KEY = "krx-lastgood-v1";
+  var SNAP = { remote: null, mismatch: false, reason: "", usedLastGood: null };
+
+  function snapshotMismatch(d, remote) {
+    d = d || D;
+    var m = d.manifest || {};
+    var did = d.snapshot_id || null, mid = m.snapshot_id || null;
+    var drun = (d.run_id === undefined || d.run_id === null) ? null : d.run_id;
+    var mrun = (m.run_id === undefined || m.run_id === null) ? null : m.run_id;
+    if (did && mid && did !== mid) return "data.js snapshot_id " + did + " ≠ manifest " + mid;
+    if (drun !== null && mrun !== null && Number(drun) !== Number(mrun)) return "data.js run_id " + drun + " ≠ manifest " + mrun;
+    if (remote && did && remote.snapshot_id && did !== remote.snapshot_id)
+      return "data.js snapshot_id " + did + " ≠ manifest.json " + remote.snapshot_id;
+    return "";
+  }
+  function loadLastGood() {
+    var g = lsJSON(LASTGOOD_KEY, null);
+    if (!g || !g.data || !g.snapshot_id) return null;
+    if (snapshotMismatch(g.data, null)) return null;
+    return g;
+  }
+  function saveLastGood() {
+    if (!D || !D.snapshot_id || snapshotMismatch(D, null)) return;
+    try {
+      localStorage.setItem(LASTGOOD_KEY, JSON.stringify({ snapshot_id: D.snapshot_id, run_id: D.run_id,
+        savedAt: new Date().toISOString(), data: D }));
+    } catch (e) { /* 용량 초과·사생활 모드 — 무시 */ }
+  }
+  function snapWarnBox(html) {
+    var box = $("#snapWarn");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "snapWarn";
+      box.className = "snap-warn";
+      box.setAttribute("role", "alert");
+      var main = document.querySelector("main");
+      if (main && main.firstChild) main.insertBefore(box, main.firstChild);
+      else if (main) main.appendChild(box);
+    }
+    box.innerHTML = html;
+    box.hidden = false;
+  }
+  function clearSnapWarn() { var b = $("#snapWarn"); if (b) { b.hidden = true; b.innerHTML = ""; } }
+
+  function snapshotGuard() {
+    var why = snapshotMismatch(D, null);
+    var remoteWhy = "";
+    if (!why && SNAP.remote) remoteWhy = snapshotMismatch(D, SNAP.remote);
+    if (!why && !remoteWhy) {
+      SNAP.mismatch = false; SNAP.usedLastGood = null; clearSnapWarn(); saveLastGood(); return true;
+    }
+    SNAP.mismatch = true;
+    SNAP.reason = why || remoteWhy;
+    if (why) {
+      // data.js 안에서 최상위 스냅샷과 내장 manifest 가 다르다 = 혼합본 → 이 데이터는 렌더하지 않는다
+      var g = loadLastGood();
+      var badId = (D.manifest || {}).snapshot_id || "";
+      if (g && g.snapshot_id !== badId) {
+        D = g.data;
+        SNAP.usedLastGood = g.snapshot_id;
+        snapWarnBox('⚠️ <b>스냅샷 불일치</b> — ' + esc(why) +
+          ' · 혼합 렌더링을 막고 <b>직전 정상본</b>(' + esc(g.snapshot_id) + ')을 표시합니다. 새로고침해 주세요.');
+        return true;
+      }
+      SNAP.blocked = true;
+      snapWarnBox('⚠️ <b>스냅샷 불일치</b> — ' + esc(why) +
+        ' · 혼합 렌더링을 막기 위해 표시를 보류했습니다. 새로고침해 주세요.');
+      return false;
+    }
+    // data.js 자체는 일관됨 — manifest.json 이 더 새 스냅샷이면 현재 정상본을 그대로 두고 경고만
+    SNAP.usedLastGood = D.snapshot_id || null;
+    snapWarnBox('⚠️ <b>스냅샷 불일치</b> — ' + esc(remoteWhy) +
+      ' · 혼합하지 않고 현재 정상본(' + esc(D.snapshot_id) + ')을 유지합니다. 새로고침해 주세요.');
+    return true;
+  }
+
+  function fetchManifestCheck() {
+    if (!window.fetch) return;
+    window.fetch("manifest.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (m) {
+        if (!m || !m.snapshot_id) return;
+        SNAP.remote = m;
+        if ($("#app").classList.contains("on") && snapshotMismatch(D, null) === "" && snapshotMismatch(D, SNAP.remote)) {
+          renderAll();
+        }
+      }).catch(function () {});
   }
 
   /* ------------------------------------------------------------------ *
@@ -2083,7 +2181,7 @@
               '<div class="tiny muted" style="margin-top:2px;line-height:1.45">' + esc(r.desc || "") + '</div></td>' +
             '<td class="r nw"><b>' + esc(r.value || "—") + '</b></td></tr>';
         }).join("") + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">기존 Track B 동일 섹터 최대 2종목 제한에 동시 보유 상한·현금 비중 하한·중단 기준을 더했습니다. ‘잠정 기준’은 2027-01-04 재개 전 확정할 값입니다. 중단 기준에 닿으면 신규 진입을 멈추고 주간 총평가에서 재개 여부를 정합니다.</p>' +
+        '<p class="tiny muted" style="margin:8px 0 0">기존 Track B 동일 섹터 최대 2종목 제한에 동시 보유 상한·현금 비중 하한을 더했습니다. 중단 기준은 <b>2단계</b>입니다 — 1단계(누적 -10%)는 신규 진입만 멈추고 기존 보유는 규칙대로 청산, 2단계(누적 -18%, 백테스트 MDD -15.3% 하단)는 전량 중단하고 주간 총평가에서 재개 여부를 정합니다. PF &lt; 1.00 중단 조건은 종료 거래가 <b>최소 20건 이상</b> 쌓인 뒤에만 판단합니다. ‘잠정 기준’은 2027-01-04 재개 전 확정할 값입니다.</p>' +
       '</div>';
 
     $("#rulesBox").innerHTML = weeklyHtml +
@@ -2151,6 +2249,22 @@
     }
     if (comp.charts) compBits.push("charts 미해결 " + (comp.charts.failed || 0) + "건" + (comp.charts.skipped ? " (생략)" : ""));
     if (comp.v4) compBits.push("v4 " + (comp.v4.skipped ? "생략" : (comp.v4.ok === false ? "실패(직전 값 유지)" : "정상")));
+    var cov = m.coverage || {};
+    var covHtml = "—";
+    if (cov.total) {
+      var cs = cov.charts || {}, cq = cov.quotes || {}, cv4 = cov.v4 || {};
+      covHtml = '<b>' + esc(cov.overall) + '%</b> <span class="tiny muted">(' + esc(cov.total) + '종목 기준 · 차트 ' +
+        esc(cs.ok) + '/' + esc(cov.total) + ' · 시세 ' + esc(cq.ok) + '/' + esc(cov.total) +
+        ' · v4 ' + esc(cv4.ok) + '/' + esc(cov.total) + ')</span>';
+    }
+    var symErrs = Array.isArray(m.symbolErrors) ? m.symbolErrors : [];
+    var symHtml = symErrs.length
+      ? '<ul class="small" style="margin:3px 0 0;padding-left:15px;color:var(--warn);line-height:1.5">' +
+        symErrs.map(function (e) {
+          return '<li>' + esc((e.name || "") + (e.code ? "(" + e.code + ")" : "")) + ' · ' +
+            esc(e.stage || "") + ' — ' + esc(e.error || "") + '</li>';
+        }).join("") + '</ul>'
+      : '<span class="muted">없음</span>';
     var warns = (m.warnings || []).length
       ? '<ul class="small" style="margin:3px 0 0;padding-left:15px;color:var(--warn);line-height:1.5">' +
         m.warnings.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join("") + '</ul>'
@@ -2161,14 +2275,18 @@
         '<div class="man-status">' + manifestPills(m) +
           '<span class="tiny muted">상태 ' + esc(manifestStatusText(m)) + ' · 지연 기준 ' + esc(m.staleThresholdBusinessDays || 2) + '영업일 경과</span></div>' +
         '<div class="tbl-wrap"><table class="min"><tbody>' +
+          '<tr><th>스냅샷 ID</th><td class="tiny"><b>' + esc(m.snapshot_id || "—") + '</b>' +
+            (m.run_id !== undefined && m.run_id !== null ? ' <span class="muted">· run_id ' + esc(m.run_id) + '</span>' : '') + '</td></tr>' +
           '<tr><th>거래일</th><td><b>' + esc(m.tradeDate || meta.baseDate || "—") + '</b> ' + esc(m.baseDateLabel || "") + '</td></tr>' +
           '<tr><th>세션</th><td>' + esc(sess) + (m.sessionAsOf ? ' <span class="tiny muted">' + esc(String(m.sessionAsOf).replace("T", " ").slice(0, 16)) + '</span>' : '') + '</td></tr>' +
           '<tr><th>생성 시각</th><td>' + esc(String(m.generatedAt || "—").replace("T", " ").slice(0, 19)) + '</td></tr>' +
           '<tr><th>최신 관측</th><td>' + esc(String(m.latestObservationAt || "—").replace("T", " ").slice(0, 16)) +
             ' <span class="tiny muted">(' + esc(m.staleBusinessDays) + '영업일 경과 · 지연 ' + (m.stale ? "예" : "아니오") + ')</span></td></tr>' +
+          '<tr><th>커버리지</th><td>' + covHtml + '</td></tr>' +
           '<tr><th>부분 실패</th><td>' + (m.partial ? '<b class="warn">있음</b>' : "없음") + ' — ' + warns + '</td></tr>' +
+          '<tr><th>종목별 오류</th><td>' + symHtml + '</td></tr>' +
           '<tr><th>구성</th><td class="tiny">' + compBits.map(esc).join("<br>") + '</td></tr>' +
-          '<tr><th>공개 방식</th><td class="tiny muted">임시 스냅샷 검증(필수 필드·종목 수·중복·시각) 통과 시에만 data.js · data.json · manifest.json 원자적 교체 · 실패 시 직전 정상본 유지</td></tr>' +
+          '<tr><th>공개 방식</th><td class="tiny muted">임시 스냅샷 검증(필수 필드·종목 수·중복·시각·snapshot_id) 통과 시에만 data.js · data.json · manifest.json 원자적 교체(교체 중단 시 직전 정상본 복원) · 더 최신 run_id 가 이미 공개됐으면 이전 run 결과는 버림</td></tr>' +
         '</tbody></table></div>' +
       '</div>';
   }
@@ -2977,13 +3095,55 @@
     scoreRows.push(srow("기대값 (왕복비용 0.23% 차감 후)", val(pa.ev, function (x) { return pct(x, 3); }), val(pb.ev, function (x) { return pct(x, 3); })));
     scoreRows.push(srow("2년 누적 수익률", val(pa.cum, function (x) { return pct(x, 1); }), val(pb.cum, function (x) { return pct(x, 1); })));
     scoreRows.push(srow("MDD (최대 낙폭)", val(pa.mdd, function (x) { return pct(x, 1); }), val(pb.mdd, function (x) { return pct(x, 1); })));
-    scoreRows.push(srow("평균 손익비", MISS, MISS, true, true));
-    scoreRows.push(srow("최대 연속 손실", MISS, MISS, true, true));
-    scoreRows.push(srow("평균 보유일", "규칙 10거래일 · 실측 미집계", "규칙 15거래일 · 실측 미집계", true, true));
+    var aux = (D.backtest || {}).aux || {};
+    var aAux = aux.A || {}, bAux = aux.B || {};
+    var missOr = function (v, fmt) { return (v === null || v === undefined) ? MISS : fmt(v); };
+    scoreRows.push(srow("평균 손익비", missOr(aAux.payoff, function (x) { return Number(x).toFixed(2); }),
+      missOr(bAux.payoff, function (x) { return Number(x).toFixed(2); }), aAux.payoff == null, bAux.payoff == null));
+    scoreRows.push(srow("최대 연속 손실", missOr(aAux.maxConsecLoss, function (x) { return nf(x) + "거래"; }),
+      missOr(bAux.maxConsecLoss, function (x) { return nf(x) + "거래"; }), aAux.maxConsecLoss == null, bAux.maxConsecLoss == null));
+    scoreRows.push(srow("평균 보유일", missOr(aAux.avgHold, function (x) { return Number(x).toFixed(1) + "거래일"; }),
+      missOr(bAux.avgHold, function (x) { return Number(x).toFixed(1) + "거래일"; }), aAux.avgHold == null, bAux.avgHold == null));
     scoreRows.push(srow("섹터 집중도", sectorConcText("A"), sectorConcText("B")));
     scoreRows.push(srow("거래비용 (왕복 0.23%)", "반영(2년 백테스트)", "반영(2년 백테스트)"));
     scoreRows.push(srow("슬리피지", "미반영(기준표시)", "미반영(기준표시)", true, true));
-    scoreRows.push(srow("구간별 · 워크포워드 검증", MISS, MISS, true, true));
+    var wf = (D.backtest || {}).walkforward || null;
+    var cstress = (D.backtest || {}).costStress || null;
+    function wfChain(tk) {
+      if (!wf || !Array.isArray(wf.windows) || !wf.windows.length) return MISS;
+      return wf.windows.map(function (w) {
+        var x = (w[tk] || {}).pf;
+        return (x === null || x === undefined) ? "—" : Number(x).toFixed(2) + (w.latest ? "(최근)" : "");
+      }).join(" · ");
+    }
+    function wfMajor(tk) {
+      if (!wf || !Array.isArray(wf.windows) || !wf.windows.length) return MISS;
+      var n = wf.windows.length, ok = 0;
+      wf.windows.forEach(function (w) { if (Number((w[tk] || {}).pf) > 1) ok++; });
+      return ok + "/" + n + " 구간 · " + (ok > n / 2 ? "과반 충족" : "과반 미달");
+    }
+    function wfLatest(tk) {
+      if (!wf || !Array.isArray(wf.windows) || !wf.windows.length) return MISS;
+      var last = wf.windows[wf.windows.length - 1][tk] || {};
+      var ok = 0;
+      wf.windows.forEach(function (w) { if (Number((w[tk] || {}).pf) > 1) ok++; });
+      return "PF>1 " + ok + "/" + wf.windows.length + "구간 · 최근 " + Number(last.pf).toFixed(2);
+    }
+    function stressTxt(tk) {
+      if (!cstress) return MISS;
+      var rows = Array.isArray(cstress) ? cstress : (cstress.rows || []);
+      if (!rows.length) return MISS;
+      return rows.map(function (r) {
+        var x = (r[tk] || {}).pf;
+        return (x === null || x === undefined) ? "—" : Number(x).toFixed(2);
+      }).join(" → ");
+    }
+    var hasWf = !!(wf && Array.isArray(wf.windows) && wf.windows.length);
+    var hasSt = !!(cstress && ((Array.isArray(cstress) && cstress.length) || (cstress.rows && cstress.rows.length)));
+    scoreRows.push(srow("비용 스트레스 PF (0.23 → 0.345 → 0.46%)", stressTxt("A"), stressTxt("B"), !hasSt, !hasSt));
+    scoreRows.push(srow("워크포워드 구간별 PF (6개월×" + (hasWf ? wf.windows.length : 4) + "구간)", wfChain("A"), wfChain("B"), !hasWf, !hasWf));
+    scoreRows.push(srow("워크포워드 PF>1 구간 (과반 여부)", wfMajor("A"), wfMajor("B"), !hasWf, !hasWf));
+    scoreRows.push(srow("구간별 · 워크포워드 검증", wfLatest("A"), wfLatest("B"), !hasWf, !hasWf));
     scoreRows.push(srow("표본 거래 수 (2년)", nTxt(pa.n), nTxt(pb.n)));
     scoreRows.push(grp("실전 누적 · history " + list.length + "개 기준일 (현재가 기준 잠정 · 거래비용 미반영)"));
     scoreRows.push(srow("수록 기준일", cum.A.days + "일", cum.B.days + "일"));
@@ -3022,7 +3182,7 @@
       '</div>' +
       '<div class="card scorecard" id="scorecardCard">' +
         '<div class="card-head"><h2>📊 Track A vs Track B 통일 성적표</h2><span class="aside">같은 체결 가정 · 2년 검증 + 실전 누적</span></div>' +
-        '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선 · 왕복비용 0.23% 차감)으로 나란히 비교합니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다.</p>' +
+        '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선 · 왕복비용 0.23% 차감)으로 나란히 비교합니다. 워크포워드(6개월×4구간 · 파라미터 고정)와 비용 스트레스(0.23% → 0.345% → 0.46%)는 2년 원본 데이터(1,166종목)로 실측한 값입니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다.</p>' +
         '<div class="tbl-wrap"><table class="min cmp score-tbl"><thead><tr>' +
           '<th>지표</th><th class="r">Track A ' + roleBadge("A", true) + '</th><th class="r">Track B ' + roleBadge("B", true) + '</th>' +
         '</tr></thead><tbody>' + scoreRows.join("") + '</tbody></table></div>' +
@@ -3353,6 +3513,12 @@
       document.getElementById("marketBox").innerHTML = '<div class="card"><div class="empty">데이터(data.js)를 읽지 못했습니다.</div></div>';
       return;
     }
+    // 스냅샷 불일치 가드 — 혼합본은 렌더하지 않고 경고·직전 정상본 유지
+    if (!snapshotGuard()) return;
+    renderAllInner();
+  }
+
+  function renderAllInner() {
     renderHeader();
     renderOneLiner();
     renderMarket();
@@ -3414,6 +3580,7 @@
       paintDots();
       try { $('.keypad button[data-key="1"]').focus({ preventScroll: true }); } catch (e) {}
     }
+    fetchManifestCheck();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
