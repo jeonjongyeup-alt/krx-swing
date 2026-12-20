@@ -60,14 +60,16 @@ SEQ_NAME = ".snapshot_run_id"
 REQUIRED_PICK_FIELDS = ("rank", "name", "code", "close", "change", "target", "stop", "stop7",
                         "gapBanA", "gapBanB", "holdA", "holdB", "atr")
 STALE_BUSINESS_DAYS = 2
-# 규칙 상태 기계(riskState) — 2026-12-20 합의안(고점 2개 분리 · 히스테리시스 · 낡은 시세 재개 차단)
+# 규칙 상태 기계(riskState) — 2026-12-20 본안(고점 2개 분리 · 20% 정상 시작 히스테리시스 · 낡은 시세 재개 차단)
 RISK_STATE_SCHEMA = 1
-RISK_MODEL = "split-peak-hysteresis-v1"
+RISK_MODEL = "split-peak-hysteresis-v2"
+RISK_FRAC_FULL, RISK_FRAC_LOW = "full", "low"
 RISK_RULES = {
     "operationalPeakResetOnStage1Resume": True,   # 1단계 재개 시 운영 고점을 현재 자산으로 리셋
     "globalPeakReset": False,                      # 전역 고점은 리셋하지 않음(2단계 최종 차단선)
     "ddStage1Pct": -10.0, "ddStage2Pct": -18.0, "resumeCooldownDays": 5,
     "fracLowPct": 10.0, "fracHighPct": 20.0,
+    "fracStartMode": "full", "fracStartPct": 20.0,   # 본안: 20% 정상 비중으로 시작(실전 PF<0.90 시 10% 전환)
     "expandPf": 1.10, "shrinkPf": 0.90, "minTrades": 20, "dwellDays": 10,
 }
 MAX_RISK_TRANSITIONS = 40
@@ -538,6 +540,9 @@ def validate_snapshot(data, now=None):
             fp = rs.get("frac_pct")
             if fp is not None and (not isinstance(fp, (int, float)) or isinstance(fp, bool) or not (0 < fp <= 100)):
                 errs.append(f"riskState.frac_pct 값 오류: {fp!r}")
+            fm = rs.get("frac_mode")
+            if fm is not None and fm not in (RISK_FRAC_FULL, RISK_FRAC_LOW):
+                errs.append(f"riskState.frac_mode 오류: {fm!r}")
             trs = rs.get("transitions")
             if trs is not None and not isinstance(trs, list):
                 errs.append("riskState.transitions 배열 아님")
@@ -835,8 +840,8 @@ def default_risk_state(now=None, snapshot_id=None):
         "resume_eligible_after": None,
         "peak_reset_count": 0,
         "last_peak_reset_at": None,
-        "frac_mode": "low",
-        "frac_pct": 10.0,
+        "frac_mode": RISK_RULES["fracStartMode"],
+        "frac_pct": float(RISK_RULES["fracStartPct"]),
         "segment_trades": 0,
         "segment_pf": None,
         "segment_pos_sum": 0.0,
@@ -879,23 +884,34 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
       · equity      : 규칙 포트폴리오 평가 자산(지수, 시작 100)
       · closedTrades: [{retPct: ...}] 새로 완료된 거래 수익률(%)
       · manualResume: 2단계(전역 고점 -18%)에서 주간 총평가가 수동 재개를 결정할 때
-    전이 규칙(시뮬레이션 work/bt/sim_portfolio.py v2와 동일):
+    전이 규칙(시뮬레이션 work/bt/sim_portfolio.py v2 + 2026-12-20 본안 비중 20% 정상 시작):
       · 정상 → 1단계: 운영 고점 대비 dd ≤ -10% (신규 진입 중단, 5영업일 뒤 재개 가능)
       · 정상/1단계 → 2단계: 전역 고점 대비 dd ≤ -18% (보유 전량 청산 · 수동 재개)
       · 1단계 재개: 5영업일 경과 + **최신 관측이 asOf 이상으로 신선할 때만** 운영 고점을 현재 자산으로 리셋
         (낡은 시세면 재개·고점 리셋을 차단하고 resume_blocked 기록)
-      · 비중: 10%↔20% 히스테리시스(확대 PF ≥ 1.10 / 축소 PF < 0.90 · 표본 20건 · 10거래일 유지)
+      · 비중: 20% 정상 비중(full)으로 시작 → 완료 20건 이상 & PF < 0.90이면 10%(low) 축소
+        / 이후 PF ≥ 1.10이면 20%(full) 복귀 · 모드 전환 뒤 10거래일 유지 · 중단 재개 시 20%·표본 리셋
     """
     now = now or datetime.now(KST)
     defaults = default_risk_state(now, snapshot_id)
     cur = data.get("riskState")
     rs = deepcopy(defaults)
+    legacy_model = isinstance(cur, dict) and cur.get("model") != RISK_MODEL
     if isinstance(cur, dict):
         for k, v in cur.items():
             rs[k] = deepcopy(v)
     for k, v in defaults.items():
         if k not in rs:
             rs[k] = deepcopy(v)
+    if legacy_model and rs.get("peak_equity") is None and not (rs.get("transitions") or []):
+        # 구버전 기본 상태(10% 시작 · low) → 본안 기본 상태(20% 정상 시작 · full)로 이전
+        rs = deepcopy(defaults)
+    rs["model"] = RISK_MODEL
+    if rs.get("frac_mode") == "high":
+        rs["frac_mode"] = RISK_FRAC_FULL
+    if rs.get("frac_mode") not in (RISK_FRAC_FULL, RISK_FRAC_LOW):
+        rs["frac_mode"] = RISK_RULES["fracStartMode"]
+        rs["frac_pct"] = float(RISK_RULES["fracStartPct"])
     rs["rules"] = dict(RISK_RULES)
     rs["snapshot_id"] = snapshot_id or rs.get("snapshot_id")
     rs["transitions"] = list(rs.get("transitions") or [])[-MAX_RISK_TRANSITIONS:]
@@ -950,20 +966,22 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
                 except Exception:
                     dwell_ok = True
             if (rs["segment_trades"] >= int(RISK_RULES["minTrades"]) and dwell_ok and pf is not None):
-                mode = rs.get("frac_mode") or "low"
-                if mode == "low" and pf >= float(RISK_RULES["expandPf"]):
-                    rs["frac_mode"], rs["frac_pct"] = "high", float(RISK_RULES["fracHighPct"])
+                mode = rs.get("frac_mode") or RISK_RULES["fracStartMode"]
+                if mode == RISK_FRAC_LOW and pf >= float(RISK_RULES["expandPf"]):
+                    rs["frac_mode"], rs["frac_pct"] = RISK_FRAC_FULL, float(RISK_RULES["fracHighPct"])
                     rs["last_switch_at"] = as_of
                     emit("frac_expand", fromPct=float(RISK_RULES["fracLowPct"]), toPct=float(RISK_RULES["fracHighPct"]),
-                         trades=rs["segment_trades"], pf=(round(pf, 3) if pf != float("inf") else None))
+                         trades=rs["segment_trades"], pf=(round(pf, 3) if pf != float("inf") else None),
+                         note="구간 PF ≥ 1.10 — 10%에서 20% 정상 비중으로 복귀")
                     rs["segment_trades"], rs["segment_pf"] = 0, None
                     rs["segment_pos_sum"], rs["segment_neg_sum"] = 0.0, 0.0
                     rs["segment_started_at"] = as_of
-                elif mode == "high" and pf < float(RISK_RULES["shrinkPf"]):
-                    rs["frac_mode"], rs["frac_pct"] = "low", float(RISK_RULES["fracLowPct"])
+                elif mode == RISK_FRAC_FULL and pf < float(RISK_RULES["shrinkPf"]):
+                    rs["frac_mode"], rs["frac_pct"] = RISK_FRAC_LOW, float(RISK_RULES["fracLowPct"])
                     rs["last_switch_at"] = as_of
                     emit("frac_shrink", fromPct=float(RISK_RULES["fracHighPct"]), toPct=float(RISK_RULES["fracLowPct"]),
-                         trades=rs["segment_trades"], pf=round(pf, 3))
+                         trades=rs["segment_trades"], pf=round(pf, 3),
+                         note="구간 PF < 0.90 — 20%에서 10%로 축소")
                     rs["segment_trades"], rs["segment_pf"] = 0, None
                     rs["segment_pos_sum"], rs["segment_neg_sum"] = 0.0, 0.0
                     rs["segment_started_at"] = as_of
@@ -1017,7 +1035,7 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
                 if fr["fresh"]:
                     before = float(rs["peak_equity"])
                     g_peak = float(rs.get("global_peak") or eq)
-                    rs["peak_equity"] = round(eq, 4)          # 운영 고점 리셋(합의안)
+                    rs["peak_equity"] = round(eq, 4)          # 운영 고점 리셋(본안)
                     rs["global_peak"] = round(max(g_peak, eq), 4)  # 전역 고점은 리셋 없음
                     rs["peak_reset_count"] = int(rs.get("peak_reset_count") or 0) + 1
                     rs["last_peak_reset_at"] = as_of
@@ -1025,16 +1043,16 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
                     rs["halt_since"] = None
                     rs["halt_equity"] = None
                     rs["resume_eligible_after"] = None
-                    rs["frac_mode"], rs["frac_pct"] = "low", float(RISK_RULES["fracLowPct"])
+                    rs["frac_mode"], rs["frac_pct"] = RISK_FRAC_FULL, float(RISK_RULES["fracStartPct"])
                     rs["last_switch_at"] = as_of
                     rs["segment_trades"], rs["segment_pf"] = 0, None
                     rs["segment_pos_sum"], rs["segment_neg_sum"] = 0.0, 0.0
                     rs["segment_started_at"] = as_of
                     emit("stage1_resume", equity=round(eq, 4), peak_equity_before=round(before, 4),
                          peak_equity_after=rs["peak_equity"], global_peak=rs["global_peak"],
-                         peak_reset_count=rs["peak_reset_count"], fracResetTo=float(RISK_RULES["fracLowPct"]),
+                         peak_reset_count=rs["peak_reset_count"], fracResetTo=float(RISK_RULES["fracStartPct"]),
                          latest_observation_at=fr["latestObservationAt"],
-                         note="5영업일 경과 + 신선한 시세 확인 — 운영 고점 리셋·10% 재개")
+                         note="5영업일 경과 + 신선한 시세 확인 — 운영 고점 리셋·20% 재개")
                 else:
                     guard_blocked, guard_reason, guard_required = True, fr["reason"], as_of
                     emit("resume_blocked", reason=fr["reason"], required_as_of=as_of,
@@ -1054,15 +1072,16 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
                     rs["halt_since"] = None
                     rs["halt_equity"] = None
                     rs["resume_eligible_after"] = None
-                    rs["frac_mode"], rs["frac_pct"] = "low", float(RISK_RULES["fracLowPct"])
+                    rs["frac_mode"], rs["frac_pct"] = RISK_FRAC_FULL, float(RISK_RULES["fracStartPct"])
                     rs["last_switch_at"] = as_of
                     rs["segment_trades"], rs["segment_pf"] = 0, None
                     rs["segment_pos_sum"], rs["segment_neg_sum"] = 0.0, 0.0
                     rs["segment_started_at"] = as_of
                     emit("stage2_manual_resume", equity=round(eq, 4), peak_equity_before=round(before, 4),
                          peak_equity_after=rs["peak_equity"], global_peak=rs["global_peak"],
+                         fracResetTo=float(RISK_RULES["fracStartPct"]),
                          latest_observation_at=fr["latestObservationAt"],
-                         note="주간 총평가 수동 재개 + 신선한 시세 확인 — 운영 고점 리셋·10% 재개")
+                         note="주간 총평가 수동 재개 + 신선한 시세 확인 — 운영 고점 리셋·20% 재개")
                 else:
                     guard_blocked, guard_reason, guard_required = True, fr["reason"], as_of
                     emit("resume_blocked", reason=fr["reason"], required_as_of=as_of,

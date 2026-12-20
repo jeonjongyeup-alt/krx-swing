@@ -501,7 +501,7 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 ```bash
 python3 tmp/stock-deploy/tests/test_pipeline.py -v
 ```
-① 같은 날 장중 갱신 ② 역순 재시도 응답(오래된 응답 재도착) ③ 부분 실패/검증 실패 시 직전 정상본 유지 ④ 장 마감 전후 전환 ⑤ 공통 snapshot_id·run_id / 교체 중단 복원 / 이전 run 덮어쓰기 방어 / 두 rebuild 동시 실행 / 일부 종목 누락(coverage·symbolErrors) / snapshot_id 불일치 ⑥ 동점 보조 정렬 고정(점수↓ → 20일 평균 거래대금↓ → 종목코드↑, 결측은 뒤) ⑦ 고점 2개 분리(운영 고점 재개 리셋 · 전역 고점 리셋 없음 · 2단계 -18%) ⑧ 규칙 상태 기계(낡은 시세 재개·고점 리셋 차단, 히스테리시스 10↔20%, 결측·형식 검증)를 검증합니다.
+① 같은 날 장중 갱신 ② 역순 재시도 응답(오래된 응답 재도착) ③ 부분 실패/검증 실패 시 직전 정상본 유지 ④ 장 마감 전후 전환 ⑤ 공통 snapshot_id·run_id / 교체 중단 복원 / 이전 run 덮어쓰기 방어 / 두 rebuild 동시 실행 / 일부 종목 누락(coverage·symbolErrors) / snapshot_id 불일치 ⑥ 동점 보조 정렬 고정(점수↓ → 20일 평균 거래대금↓ → 종목코드↑, 결측은 뒤) ⑦ 고점 2개 분리(운영 고점 재개 리셋 · 전역 고점 리셋 없음 · 2단계 -18%) ⑧ 규칙 상태 기계(낡은 시세 재개·고점 리셋 차단, 20% 정상 시작 히스테리시스(20%, PF < 0.90 시 10% 축소 · PF ≥ 1.10 복귀), 구버전 상태 이전, 결측·형식 검증)를 검증합니다.
 
 ## 12) 규칙 상태 기계 · 전이 감사 — `riskState` (2026-12-20 합의안)
 
@@ -512,16 +512,16 @@ python3 tmp/stock-deploy/tests/test_pipeline.py -v
 | `peak_equity` | **운영 고점** — 1단계(-10%) 판정 기준. 1단계 재개 시 현재 자산으로 리셋(리셋 횟수 `peak_reset_count`). |
 | `global_peak` | **전역 고점** — 2단계(-18%) 최종 차단선 기준. **리셋하지 않음.** |
 | `halt_state` · `halt_since` · `halt_equity` · `resume_eligible_after` | `normal` / `stage1`(신규 진입 중단, 5영업일 뒤 재개 가능) / `stage2`(전량 중단, 주간 총평가 수동 재개). |
-| `frac_mode` · `frac_pct` · `segment_trades` · `segment_pf` | 단계 비중. 10%로 시작해 완료 20건 이상 & PF ≥ 1.10이면 20% 확대, PF < 0.90이면 10% 축소(0.90~1.10 유지 · 전환 후 최소 10거래일 유지 · 재개 시 10% 리셋). |
+| `frac_mode` · `frac_pct` · `segment_trades` · `segment_pf` | 단계 비중. **20% 정상 비중(`full`)으로 시작**해 완료(종료) 20건 이상 & PF < 0.90이면 10%(`low`)로 축소, 이후 PF ≥ 1.10이면 20%로 복귀(0.90~1.10 유지 · 전환 후 최소 10거래일 유지 · 재개 시 20% 리셋). 본안 = 리셋 O · 20% 고정 시작(실전 PF<0.90 시 10% 전환). |
 | `snapshot_id` | 이 상태가 속한 스냅샷 ID — `data.js` · `data.json` · `manifest.json` 공통 ID 와 같아야 하며 다르면 게시 검증에서 거부됩니다. |
 | `resume_guard` | `{blocked, reason, required_date, latest_observation_at}` — **최신 관측(observed_at)이 기준일보다 낡았으면 자동 재개·운영 고점 리셋을 차단**하고 `resume_blocked` 전이를 남깁니다. |
 | `transitions[]` | 상태 전이 감사 로그(최근 40건): `state_init` · `stage1_trigger` · `stage1_resume` · `stage2_trigger` · `stage2_manual_resume` · `resume_blocked` · `frac_expand` · `frac_shrink`. |
 
-`payload.riskState`로 평가 입력을 넘길 수 있습니다(선택): `{asOf:"YYYY-MM-DD", equity:지수(시작 100), closedTrades:[{retPct}], manualResume:true}`. 없으면 심박 감사만 합니다. 현재는 2027-01-04 재개 전이라 고점은 `null`(미개시), `halt_state:"normal"`, `frac_pct:10`으로 초기 상태입니다.
+`payload.riskState`로 평가 입력을 넘길 수 있습니다(선택): `{asOf:"YYYY-MM-DD", equity:지수(시작 100), closedTrades:[{retPct}], manualResume:true}`. 없으면 심박 감사만 합니다. 현재는 2027-01-04 재개 전이라 고점은 `null`(미개시), `halt_state:"normal"`, `frac_mode:"full"` · `frac_pct:20`으로 초기 상태입니다(model `split-peak-hysteresis-v2`).
 
 ### `backtest.portfolioSim` — 2×2 · 민감도 · 동점 통계 (2026-12-20)
 
-`work/bt/sim_portfolio.py v2` · `work/bt/out/sim_portfolio_v2.json`의 실측값을 그대로 옮깁니다: `grid2x2`(리셋 O/X × 절반 비중 O/X, 2년·최근 6개월) · `sensitivity`(1단계 -8/-10/-12% × 재개 3/5/10일 9조합) · `tieBreakStats`(점수 동률·경계 4·5위 처리) · `tieBreakComparison`(새 키 vs 기존 키) · `limits`(2단계 발동 0회·섹터 미적용 등). 화면은 `성적표` 탭의 `#portfolioSimCard`, `원칙·검증` 탭의 리스크 규칙 카드에 표시됩니다.
+`work/bt/sim_portfolio.py v2` · `work/bt/out/sim_portfolio_v2.json`의 실측값을 그대로 옮깁니다: `grid2x2`(리셋 O/X × 절반 비중 O/X, 2년·최근 6개월) · `sensitivity`(1단계 -8/-10/-12% × 재개 3/5/10일 9조합) · `tieBreakStats`(점수 동률·경계 4·5위 처리) · `tieBreakComparison`(새 키 vs 기존 키) · `limits`(2단계 발동 0회·섹터 미적용 등). **본안(`consensus:"reset_full"`) = 리셋 O · 20% 고정 시작(실전 PF < 0.90 & 종료 20건 이상 시 10% 전환 → PF ≥ 1.10 시 20% 복귀) · 2×2 실측 +71.47% / MDD -10.55%**(리셋 O·20% 고정 칸 기준, 실전 전환 규칙은 그 칸에 포함되지 않은 안전장치). 화면은 `성적표` 탭의 `#portfolioSimCard`, `원칙·검증` 탭의 리스크 규칙 카드에 표시됩니다.
 
 ### 미니앱 미러 동기화
 ```bash

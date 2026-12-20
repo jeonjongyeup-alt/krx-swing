@@ -761,7 +761,10 @@ class RiskStateMachineTest(unittest.TestCase):
         self.assertEqual(s["halt_state"], "normal")
         self.assertEqual(d["riskState"]["peak_equity"], 100.0)
         self.assertEqual(d["riskState"]["global_peak"], 100.0)
-        self.assertEqual(d["riskState"]["frac_pct"], 10.0)
+        # 본안: 20% 정상 비중(full)으로 시작
+        self.assertEqual(d["riskState"]["frac_pct"], 20.0)
+        self.assertEqual(d["riskState"]["frac_mode"], "full")
+        self.assertEqual(d["riskState"]["model"], "split-peak-hysteresis-v2")
         self.assertEqual(d["riskState"]["snapshot_id"], "snap-t1")
         # 2) 운영 고점 대비 -10.5% → 1단계 발동 (재개 가능일 = 5영업일 뒤 12-17)
         s = u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 89.5}, now=now, snapshot_id="snap-t2")
@@ -785,7 +788,9 @@ class RiskStateMachineTest(unittest.TestCase):
         self.assertEqual(rs["peak_equity"], 89.5)
         self.assertEqual(rs["global_peak"], 100.0)
         self.assertEqual(rs["peak_reset_count"], 1)
-        self.assertEqual(rs["frac_pct"], 10.0)
+        # 1단계 재개 시 운영 고점 리셋 + 20% 정상 비중 재개
+        self.assertEqual(rs["frac_pct"], 20.0)
+        self.assertEqual(rs["frac_mode"], "full")
         self.assertFalse(rs["resume_guard"]["blocked"])
         # 5) 운영 고점 리셋 뒤에도 전역 고점 -18.1% 이면 2단계 최종 차단선이 걸린다
         s = u.evaluate_risk_state(d, {"asOf": "2026-12-17", "equity": 81.9}, now=now, snapshot_id="snap-t5")
@@ -806,50 +811,80 @@ class RiskStateMachineTest(unittest.TestCase):
         self.assertEqual(rs["halt_state"], "normal")
         self.assertEqual(rs["peak_equity"], 81.9)
         self.assertEqual(rs["global_peak"], 100.0)
-        self.assertTrue(any(t["type"] == "stage2_manual_resume" for t in rs["transitions"]))
+        self.assertEqual(rs["frac_pct"], 20.0)
+        self.assertEqual(rs["frac_mode"], "full")
+        self.assertTrue(any(t["type"] == "stage2_manual_resume" and t.get("fracResetTo") == 20.0
+                            for t in rs["transitions"]))
         self.assertEqual(rs["snapshot_id"], "snap-t7")
 
-    def test_hysteresis_expand_shrink_with_min_trades_and_dwell(self):
+    def test_hysteresis_shrink_and_expand_with_min_trades_and_dwell(self):
         d = self._fixture()
         now = u.parse_kst("2026-12-20T12:00:00+09:00")
         u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 100.0}, now=now, snapshot_id="s1")
-        self.assertEqual(d["riskState"]["frac_pct"], 10.0)
-        # 19건(전부 +2%) → 최소 표본 20건 미달 → 10% 유지
-        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "closedTrades": [{"retPct": 2.0}] * 19},
-                              now=now, snapshot_id="s2")
-        self.assertEqual(d["riskState"]["frac_pct"], 10.0)
-        self.assertEqual(d["riskState"]["segment_trades"], 19)
-        # 20건째 → PF ≫ 1.10 & 표본 20건 → 20% 확대(구간 표본은 새로 셈)
-        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "closedTrades": [{"retPct": 2.0}]},
-                              now=now, snapshot_id="s3")
-        rs = d["riskState"]
-        self.assertEqual(rs["frac_pct"], 20.0)
-        self.assertEqual(rs["frac_mode"], "high")
-        self.assertEqual(rs["segment_trades"], 0)
-        self.assertTrue(any(t["type"] == "frac_expand" for t in rs["transitions"]))
-        # 전환 직후 20건 손실(PF 0 < 0.90)이어도 10거래일 유지 조건 미충족(12-15: 3영업일) → 20% 유지
-        u.evaluate_risk_state(d, {"asOf": "2026-12-15", "closedTrades": [{"retPct": -2.0}] * 20},
-                              now=now, snapshot_id="s4")
+        # 본안 기본값: 20% 정상 비중(full)
         self.assertEqual(d["riskState"]["frac_pct"], 20.0)
-        # 10영업일 경과(12-28) 후에는 PF < 0.90 → 10% 축소
-        u.evaluate_risk_state(d, {"asOf": "2026-12-28", "closedTrades": [{"retPct": -2.0}]},
-                              now=now, snapshot_id="s5")
+        self.assertEqual(d["riskState"]["frac_mode"], "full")
+        # 19건(전부 -2%) → 최소 표본 20건 미달 → 20% 유지
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "closedTrades": [{"retPct": -2.0}] * 19},
+                              now=now, snapshot_id="s2")
+        self.assertEqual(d["riskState"]["frac_pct"], 20.0)
+        self.assertEqual(d["riskState"]["segment_trades"], 19)
+        # 20건째 → PF 0 < 0.90 & 표본 20건 → 10%로 축소(구간 표본은 새로 셈)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "closedTrades": [{"retPct": -2.0}]},
+                              now=now, snapshot_id="s3")
         rs = d["riskState"]
         self.assertEqual(rs["frac_pct"], 10.0)
         self.assertEqual(rs["frac_mode"], "low")
-        self.assertTrue(any(t["type"] == "frac_shrink" for t in rs["transitions"]))
+        self.assertEqual(rs["segment_trades"], 0)
+        self.assertTrue(any(t["type"] == "frac_shrink" and t.get("fromPct") == 20.0 and t.get("toPct") == 10.0
+                            for t in rs["transitions"]))
+        # 축소 직후 20건 이익(PF ≫ 1.10)이어도 10거래일 유지 조건 미충족(12-15: 2영업일) → 10% 유지
+        u.evaluate_risk_state(d, {"asOf": "2026-12-15", "closedTrades": [{"retPct": 2.0}] * 20},
+                              now=now, snapshot_id="s4")
+        self.assertEqual(d["riskState"]["frac_pct"], 10.0)
+        self.assertEqual(d["riskState"]["frac_mode"], "low")
+        # 10영업일 경과(12-28) 후 PF ≥ 1.10 → 20% 정상 비중으로 복귀
+        u.evaluate_risk_state(d, {"asOf": "2026-12-28", "closedTrades": [{"retPct": 2.0}]},
+                              now=now, snapshot_id="s5")
+        rs = d["riskState"]
+        self.assertEqual(rs["frac_pct"], 20.0)
+        self.assertEqual(rs["frac_mode"], "full")
+        self.assertEqual(rs["segment_trades"], 0)
+        self.assertTrue(any(t["type"] == "frac_expand" and t.get("fromPct") == 10.0 and t.get("toPct") == 20.0
+                            for t in rs["transitions"]))
 
     def test_hysteresis_band_hold(self):
         d = self._fixture()
         now = u.parse_kst("2026-12-20T12:00:00+09:00")
         u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 100.0}, now=now, snapshot_id="h1")
-        # PF = 1.00 (0.90~1.10 완충 구간) → 확대하지 않음
+        # PF = 1.00 (0.90~1.10 완충 구간) → 20% 정상 비중 그대로 유지(축소·복귀 없음)
         u.evaluate_risk_state(d, {"asOf": "2026-12-10",
                                   "closedTrades": [{"retPct": 1.0}, {"retPct": -1.0}] * 10},
                               now=now, snapshot_id="h2")
         rs = d["riskState"]
-        self.assertEqual(rs["frac_pct"], 10.0)
+        self.assertEqual(rs["frac_pct"], 20.0)
+        self.assertEqual(rs["frac_mode"], "full")
         self.assertAlmostEqual(rs["segment_pf"], 1.0, places=3)
+        self.assertFalse(any(t.get("type") in ("frac_expand", "frac_shrink") for t in rs["transitions"]))
+
+    def test_legacy_v1_default_migrates_to_full_20(self):
+        # 구버전 기본 상태(split-peak-hysteresis-v1 · low/10%)는 재개 전 기본값이므로 본안(full/20%)으로 이전
+        d = self._fixture()
+        old = u.default_risk_state(u.parse_kst("2026-12-20T14:49:40+09:00"), "old-snap")
+        old["model"] = "split-peak-hysteresis-v1"
+        old["frac_mode"], old["frac_pct"] = "low", 10.0
+        old["rules"].pop("fracStartMode", None)
+        old["rules"].pop("fracStartPct", None)
+        d["riskState"] = old
+        now = u.parse_kst("2026-12-20T15:10:00+09:00")
+        u.evaluate_risk_state(d, None, now=now, snapshot_id="new-snap")
+        rs = d["riskState"]
+        self.assertEqual(rs["model"], "split-peak-hysteresis-v2")
+        self.assertEqual(rs["frac_mode"], "full")
+        self.assertEqual(rs["frac_pct"], 20.0)
+        self.assertEqual(rs["rules"].get("fracStartMode"), "full")
+        self.assertEqual(rs["rules"].get("fracStartPct"), 20.0)
+        self.assertEqual(rs["snapshot_id"], "new-snap")
 
     def test_validation_rejects_bad_risk_state(self):
         _, d = load_fixture()
@@ -860,6 +895,10 @@ class RiskStateMachineTest(unittest.TestCase):
         errs = u.validate_snapshot(d, now=now)
         self.assertTrue(any("halt_state" in e for e in errs), errs)
         d["riskState"]["halt_state"] = "normal"
+        d["riskState"]["frac_mode"] = "weird-mode"
+        errs = u.validate_snapshot(d, now=now)
+        self.assertTrue(any("frac_mode" in e for e in errs), errs)
+        d["riskState"]["frac_mode"] = "full"
         d["riskState"]["snapshot_id"] = "other-snap"
         errs = u.validate_snapshot(d, now=now)
         self.assertTrue(any("riskState 와 data 의 snapshot_id 불일치" in e for e in errs), errs)

@@ -186,15 +186,15 @@
       { id: "sector", name: "동일 섹터 최대 2종목", short: "동일 섹터 ≤2", value: "최대 2종목",
         desc: "같은 섹터 추천은 2종목까지 — 섹터 쏠림 방지(2026-12-07부터 적용). 포트폴리오 재실험은 섹터 데이터가 없어 미적용(같은 시장 프록시만 민감도로 확인).", status: "적용 중", scope: "Track B" },
       { id: "maxpos", name: "동시 보유 종목 수 상한", short: "동시 보유 ≤4종목", value: "최대 4종목",
-        desc: "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본은 단계 비중으로 10% 또는 20% 이내(총 투입 최대 80%).", status: "잠정 기준", scope: "Track B" },
+        desc: "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본은 20% 정상 비중(실전 PF < 0.90 시 10% 축소) 이내 — 총 투입 최대 80%.", status: "잠정 기준", scope: "Track B" },
       { id: "cash", name: "현금 비중 하한", short: "현금 ≥20%", value: "20% 이상",
         desc: "항상 자본의 20% 이상은 현금으로 남깁니다. 4종목 × 20% = 최대 80% 투입.", status: "잠정 기준", scope: "Track B" },
       { id: "halt_stage1", name: "중단 1단계 · 운영 고점 대비 -10%", short: "1단계 운영 고점 -10% 신규 중단", value: "운영 고점 대비 -10%",
         desc: "운영 고점(1단계 전용 · 재개 시 현재 자산으로 리셋) 대비 -10%에 닿으면 신규 진입만 멈추고 기존 보유는 규칙대로 청산합니다. 발동일로부터 5거래일 경과 후 재개하며, 재개 시 운영 고점을 현재 자산으로 리셋합니다.", status: "합의 반영", scope: "Track B" },
       { id: "halt_stage2", name: "중단 2단계 · 전역 고점 대비 -18%", short: "2단계 전역 고점 -18% 전량 중단", value: "전역 고점 대비 -18%",
         desc: "전역 고점(리셋 없음) 대비 -18%는 최종 차단선입니다. 1단계 재개로 운영 고점이 리셋돼도 이 선은 내려가지 않습니다. 발동 시 보유 전량을 그날 종가에 청산하고 중단하며, 주간 총평가에서 재개 여부를 정합니다.", status: "합의 반영", scope: "Track B" },
-      { id: "staging", name: "단계적 비중 · 히스테리시스", short: "비중 10↔20% (PF 1.10↑ 확대 / 0.90↓ 축소)", value: "10% 시작 · 20건↑ & PF ≥ 1.10 → 20% / PF < 0.90 → 10%",
-        desc: "절반 비중 10%로 시작합니다. 현재 구간 완료 거래 20건 이상 & PF ≥ 1.10이면 20%로 확대, PF < 0.90이면 10%로 축소합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 10%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다.", status: "합의 반영", scope: "Track B" },
+      { id: "staging", name: "단계적 비중 · 20% 정상 시작", short: "비중 20% 정상 (PF<0.90 & 20건↑ → 10% 축소 / PF≥1.10 → 20% 복귀)", value: "20% 정상 시작 · 종료 20건↑ & PF < 0.90 → 10% 축소 / PF ≥ 1.10 → 20% 복귀",
+        desc: "20% 정상 비중으로 시작합니다. 현재 구간 완료(종료) 거래 20건 이상에서 PF < 0.90이면 10%로 축소하고, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 20%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다. — 리셋 O · 2×2 실측 +71.47% / MDD -10.55% 본안.", status: "합의 반영", scope: "Track B" },
       { id: "tiebreak", name: "동점 보조 정렬 고정", short: "동점: 점수→거래대금→종목코드", value: "4축 점수↓ → 거래대금↓ → 종목코드↑",
         desc: "후보가 여럿이면 4축 점수 내림차순 → 20일 평균 거래대금 내림차순 → 종목코드 오름차순으로 고정합니다. 결측값은 항상 맨 뒤. 같은 입력이면 항상 같은 종목이 뽑히는 결정적 정렬입니다.", status: "합의 반영", scope: "Track B" }
     ];
@@ -215,7 +215,7 @@
             '<span class="pill sm ' + (/적용/.test(String(r.status || "")) ? "ok" : "warn") + '">' + esc(r.status || "잠정") + '</span>' +
             '<span class="ri-desc">' + esc(r.desc || "") + '</span></div>';
         }).join("") + '</div>' +
-        '<p class="tiny muted">Track B(주력 후보)에 적용합니다. 고점 2개 분리 — 1단계는 <b>운영 고점 대비 -10%</b>(신규 진입만 중단·기존 보유는 규칙대로 청산, 5거래일 뒤 재개하며 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 <b>전역 고점 대비 -18%</b>(보유 전량 청산·주간 총평가에서 재개 결정). 비중은 10%로 시작해 완료 20건 이상 & PF ≥ 1.10이면 20%로 확대, PF < 0.90이면 10%로 축소합니다(최소 10거래일 유지). 동점이면 점수 → 거래대금 → 종목코드 순으로 고정합니다. ‘잠정 기준’은 2027-01-04 재개 전에 확정할 값입니다.</p>' +
+        '<p class="tiny muted">Track B(주력 후보)에 적용합니다. 고점 2개 분리 — 1단계는 <b>운영 고점 대비 -10%</b>(신규 진입만 중단·기존 보유는 규칙대로 청산, 5거래일 뒤 재개하며 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 <b>전역 고점 대비 -18%</b>(보유 전량 청산·주간 총평가에서 재개 결정). 비중은 20% 정상 비중으로 시작해 완료(종료) 20건 이상 & PF &lt; 0.90이면 10%로 축소, 이후 PF ≥ 1.10이면 20%로 복귀합니다(0.90~1.10 유지 · 최소 10거래일 유지 · 재개 시 20% 리셋). 본안 = 리셋 O · 20% 고정 시작(실전 PF&lt;0.90 시 10% 전환) — 2×2 실측 +71.47% / MDD -10.55%. 동점이면 점수 → 거래대금 → 종목코드 순으로 고정합니다. ‘잠정 기준’은 2027-01-04 재개 전에 확정할 값입니다.</p>' +
       '</details>';
   }
 
@@ -394,9 +394,9 @@
     { id: "peak2", cat: "백테스트·리스크", term: "고점 2개 분리", en: "operational / global peak", label: "운영·전역 고점",
       short: "낙폭을 재는 기준 고점을 둘로 나눕니다. 운영 고점은 1단계(-10%)용으로 재개할 때 현재 자산으로 리셋되고, 전역 고점은 리셋 없이 2단계(-18%) 최종 차단선의 기준으로 남습니다.",
       app: "운영 고점만 리셋하면 -10% 하락이 반복돼도 -18% 선이 영영 안 걸리는 구멍이 생겨서, 전역 고점은 따로 두고 리셋하지 않습니다." },
-    { id: "hysteresis", cat: "백테스트·리스크", term: "히스테리시스(단계 비중)", en: "hysteresis", label: "10↔20% 확대/축소",
-      short: "기준선 주변에서 켜고 끄는 것을 막는 완충 구간입니다. 종목당 비중을 10%로 시작해 완료 20건 이상 & PF ≥ 1.10이면 20%로 확대, PF < 0.90이면 10%로 축소합니다.",
-      app: "PF 0.90~1.10 사이에서는 바꾸지 않고, 모드 전환 후 최소 10거래일 유지하며, 중단 재개 시 10%로 다시 시작합니다." },
+    { id: "hysteresis", cat: "백테스트·리스크", term: "히스테리시스(단계 비중)", en: "hysteresis", label: "20% 시작·10% 축소",
+      short: "기준선 주변에서 켜고 끄는 것을 막는 완충 구간입니다. 종목당 비중을 20% 정상 비중으로 시작해 완료(종료) 20건 이상 & PF < 0.90이면 10%로 축소하고, 이후 PF ≥ 1.10이면 20%로 복귀합니다.",
+      app: "PF 0.90~1.10 사이에서는 바꾸지 않고, 모드 전환 후 최소 10거래일 유지하며, 중단 재개 시 20%로 다시 시작합니다. 본안 = 리셋 O · 20% 고정 시작(실전 PF<0.90 시 10% 전환)." },
     { id: "tiebreak", cat: "백테스트·리스크", term: "동점 보조 정렬 고정", en: "deterministic tie-break", label: "점수→거래대금→코드",
       short: "점수가 같은 종목이 여럿일 때 순서를 정하는 보조 기준을 고정합니다: 4축 점수↓ → 20일 평균 거래대금↓ → 종목코드↑(결측은 뒤).",
       app: "같은 입력이면 항상 같은 종목이 뽑혀야 재실험 결과가 흔들리지 않습니다. 2년 재실험에서 4·5위 경계 점수 동률 13일 모두 거래대금이 순위를 갈랐습니다." },
@@ -2162,7 +2162,7 @@
     var trans = Array.isArray(rs.transitions) ? rs.transitions : [];
     var TT = { state_init: "초기화", stage1_trigger: "1단계 발동 (운영 고점 -10%)", stage2_trigger: "2단계 발동 (전역 고점 -18%)",
                stage1_resume: "1단계 재개 · 운영 고점 리셋", stage2_manual_resume: "2단계 수동 재개 · 운영 고점 리셋",
-               resume_blocked: "재개 차단 (낡은 시세)", frac_expand: "비중 확대 10→20%", frac_shrink: "비중 축소 20→10%" };
+               resume_blocked: "재개 차단 (낡은 시세)", frac_expand: "비중 복귀 10→20%", frac_shrink: "비중 축소 20→10%" };
     function pnum(v) { return (v === null || v === undefined) ? "미개시" : nf(v, 2); }
     function pfTxt(v) { return (v === null || v === undefined) ? "—" : (v === "inf" ? "∞" : Number(v).toFixed(2)); }
     var snapOk = !!(rs.snapshot_id && D.snapshot_id && rs.snapshot_id === D.snapshot_id);
@@ -2170,7 +2170,7 @@
       ["중단 상태", '<span class="pill sm ' + st[1] + '">' + esc(st[0]) + '</span>' + (rs.halt_since ? ' <span class="tiny muted">' + esc(rs.halt_since) + ' 발동' + (rs.resume_eligible_after ? ' · 재개 가능일 ' + esc(rs.resume_eligible_after) : ' · 수동 재개 대기') + '</span>' : '')],
       ["운영 고점 (1단계 기준 · 재개 시 리셋)", '<b>' + esc(pnum(rs.peak_equity)) + '</b> <span class="tiny muted">리셋 ' + esc(rs.peak_reset_count || 0) + '회' + (rs.last_peak_reset_at ? ' · 최근 ' + esc(rs.last_peak_reset_at) : '') + '</span>'],
       ["전역 고점 (2단계 기준 · 리셋 없음)", '<b>' + esc(pnum(rs.global_peak)) + '</b> <span class="tiny muted">리셋하지 않음</span>'],
-      ["비중 모드", '<b>' + esc(Number(rs.frac_pct || 0).toFixed(0)) + '%</b> <span class="tiny muted">(' + (rs.frac_mode === "high" ? '20% 확대' : '10% 절반') + ')</span> · 구간 표본 ' + esc(nf(rs.segment_trades || 0)) + '건 · PF ' + esc(pfTxt(rs.segment_pf))],
+      ["비중 모드", '<b>' + esc(Number(rs.frac_pct || 0).toFixed(0)) + '%</b> <span class="tiny muted">(' + ((rs.frac_mode === "full" || rs.frac_mode === "high") ? '20% 정상' : '10% 축소') + ')</span> · 구간 표본 ' + esc(nf(rs.segment_trades || 0)) + '건 · PF ' + esc(pfTxt(rs.segment_pf))],
       ["낡은 시세 재개 차단", (guard.blocked ? '<span class="pill sm warn">차단됨</span> <span class="tiny muted">' + esc(guard.reason || "") + ' · 기준일 ' + esc(guard.required_date || "") + '</span>' : '<span class="pill sm ok">차단 없음</span>') + ' <span class="tiny muted">최신 관측 ' + esc(String(guard.latest_observation_at || "—").replace("T", " ").slice(0, 16)) + '</span>'],
       ["상태 스냅샷", (snapOk ? '<span class="pill sm ok">일치</span> ' : '<span class="pill sm up">불일치</span> ') + '<span class="tiny">' + esc(rs.snapshot_id || "—") + '</span>'],
       ["마지막 평가", esc(String(rs.last_evaluated_at || "—").replace("T", " ").slice(0, 16)) + (rs.last_evaluation_date ? ' <span class="tiny muted">기준일 ' + esc(rs.last_evaluation_date) + '</span>' : '')]
@@ -2193,7 +2193,7 @@
       : '<p class="tiny muted" style="margin:6px 0 0">아직 전이 기록이 없습니다 — 2027-01-04 재개 후 첫 평가부터 누적됩니다.</p>';
     return '<div class="card" id="riskStateCard">' +
       '<div class="card-head"><h2>🧭 규칙 상태 기계 · 전이 감사</h2><span class="aside">riskState · model ' + esc(rs.model || "—") + '</span></div>' +
-      '<p class="tiny muted" style="margin:0 0 8px">고점 2개 분리(운영 고점 vs 전역 고점) · 히스테리시스(10↔20%) 규칙을 이 대시보드의 스냅샷마다 기록합니다. 자동 주문은 하지 않으며, <b>낡은 시세로는 자동 재개·운영 고점 리셋을 차단</b>합니다. 현재는 재개 전이라 고점·전이 기록이 비어 있을 수 있습니다.</p>' +
+      '<p class="tiny muted" style="margin:0 0 8px">고점 2개 분리(운영 고점 vs 전역 고점) · 히스테리시스(20% 정상 시작 ↔ 10% 축소) 규칙을 이 대시보드의 스냅샷마다 기록합니다. 자동 주문은 하지 않으며, <b>낡은 시세로는 자동 재개·운영 고점 리셋을 차단</b>합니다. 현재는 재개 전이라 고점·전이 기록이 비어 있을 수 있습니다.</p>' +
       '<div class="tbl-wrap"><table class="min"><tbody>' + rows + '</tbody></table></div>' +
       '<div class="sec-title" style="margin-top:10px">전이 기록 ' + (trans.length ? '(' + trans.length + '건 · 최근 10건)' : '') + '</div>' + trHtml +
       '<p class="tiny muted" style="margin:8px 0 0">상태 스냅샷 ID는 data.js · data.json · manifest.json 의 공통 snapshot_id 와 같아야 하며, 다르면 게시 검증에서 거부됩니다.</p>' +
@@ -2231,10 +2231,10 @@
     var rr = riskRules();
     var ps = (D.backtest || {}).portfolioSim || null;
     var psNote = "";
-    if (ps && ps.grid2x2 && ps.grid2x2[ps.consensus || "reset_half"]) {
-      var cc = ps.grid2x2[ps.consensus || "reset_half"];
+    if (ps && ps.grid2x2 && ps.grid2x2[ps.consensus || "reset_full"]) {
+      var cc = ps.grid2x2[ps.consensus || "reset_full"];
       var c2 = cc.full2y || {}, c6 = cc.recent6m || {};
-      psNote = '<div class="note" style="margin-top:8px"><b>재실험 실측(합의안 = 리셋 O · 절반 비중 O)</b> — 2년 전체 누적 ' +
+      psNote = '<div class="note" style="margin-top:8px"><b>재실험 실측(본안 = 리셋 O · 20% 고정 시작 — 실전 PF&lt;0.90 시 10% 전환)</b> — 2년 전체 누적 ' +
         pct(c2.totalReturnPct, 2) + ' · MDD ' + pct(c2.mddPct, 2) + ' · PF ' + Number(c2.pf).toFixed(3) +
         ' · 중단 ' + c2.stage1Triggers + '/' + c2.stage2Triggers + ' (' + c2.totalHaltedDays + '일) / 최근 6개월 누적 ' +
         pct(c6.totalReturnPct, 2) + ' · MDD ' + pct(c6.mddPct, 2) + ' · PF ' + Number(c6.pf).toFixed(3) +
@@ -2250,7 +2250,7 @@
               '<div class="tiny muted" style="margin-top:2px;line-height:1.45">' + esc(r.desc || "") + '</div></td>' +
             '<td class="r nw"><b>' + esc(r.value || "—") + '</b></td></tr>';
         }).join("") + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">2026-12-20 합의안 반영: <b>고점 2개 분리</b> — 1단계는 운영 고점 대비 -10%(재개 시 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 전역 고점 대비 -18% 최종 차단선입니다. <b>단계적 비중</b>은 10%로 시작해 완료 20건 이상 & PF ≥ 1.10이면 20% 확대, PF &lt; 0.90이면 10% 축소(0.90~1.10 유지 · 전환 후 최소 10거래일 유지 · 재개 시 10% 리셋)이며 기존 PF &lt; 1.00 중단 조건을 대체합니다. <b>동점 보조 정렬</b>은 4축 점수 → 거래대금 → 종목코드 순으로 고정합니다. ‘잠정 기준’은 2027-01-04 재개 전 확정할 값입니다.</p>' + psNote +
+        '<p class="tiny muted" style="margin:8px 0 0">2026-12-20 본안 반영: <b>고점 2개 분리</b> — 1단계는 운영 고점 대비 -10%(재개 시 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 전역 고점 대비 -18% 최종 차단선입니다. <b>단계적 비중</b>은 20% 정상 비중으로 시작해 종료 20건 이상 &amp; PF &lt; 0.90이면 10% 축소, 이후 PF ≥ 1.10이면 20% 복귀(0.90~1.10 유지 · 전환 후 최소 10거래일 유지 · 재개 시 20% 리셋)이며 기존 PF &lt; 1.00 중단 조건을 대체합니다. 본안 = 리셋 O · 20% 고정 시작(실전 PF&lt;0.90 시 10% 전환) · 2×2 실측 +71.47% / MDD -10.55%. <b>동점 보조 정렬</b>은 4축 점수 → 거래대금 → 종목코드 순으로 고정합니다. ‘잠정 기준’은 2027-01-04 재개 전 확정할 값입니다.</p>' + psNote +
       '</div>' +
       riskStateCardHtml();
 
@@ -3291,7 +3291,7 @@
         '</tr>');
       });
     });
-    var cons = ps.grid2x2[ps.consensus || "reset_half"] || {};
+    var cons = ps.grid2x2[ps.consensus || "reset_full"] || {};
     var c2 = cellM(cons, "full2y"), c6 = cellM(cons, "recent6m");
 
     var sens = Array.isArray(ps.sensitivity) ? ps.sensitivity : [];
@@ -3344,9 +3344,9 @@
     return '<div class="card" id="portfolioSimCard">' +
       '<div class="card-head"><h2>🧪 포트폴리오 규칙 재실험 v2</h2><span class="aside">' + esc(ps.source || "") + '</span></div>' +
       '<p class="tiny muted" style="margin:0 0 8px">' + esc(ps.method || "") + '</p>' +
-      '<div class="note" style="margin-bottom:8px"><b>합의안(reset half = 리셋 O · 절반 비중 O)</b> — 2년 ' + pct(c2.totalReturnPct, 2) + ' · MDD ' + pct(c2.mddPct, 2) + ' · PF ' + pf3(c2.pf) + ' · ' + nf(c2.nTrades) + '건 · 중단 ' + esc(c2.stage1Triggers) + '/' + esc(c2.stage2Triggers) + ' (' + nf(c2.totalHaltedDays) + '일) / 최근 6개월 ' + pct(c6.totalReturnPct, 2) + ' · MDD ' + pct(c6.mddPct, 2) + ' · PF ' + pf3(c6.pf) + '.</div>' +
+      '<div class="note" style="margin-bottom:8px"><b>본안(리셋 O · 20% 고정 시작 — 실전 PF&lt;0.90 시 10% 전환)</b> — 2년 ' + pct(c2.totalReturnPct, 2) + ' · MDD ' + pct(c2.mddPct, 2) + ' · PF ' + pf3(c2.pf) + ' · ' + nf(c2.nTrades) + '건 · 중단 ' + esc(c2.stage1Triggers) + '/' + esc(c2.stage2Triggers) + ' (' + nf(c2.totalHaltedDays) + '일) / 최근 6개월 ' + pct(c6.totalReturnPct, 2) + ' · MDD ' + pct(c6.mddPct, 2) + ' · PF ' + pf3(c6.pf) + '.</div>' +
       '<div class="tbl-wrap"><table class="min"><thead><tr><th>2×2 칸</th><th>창</th><th class="r">누적</th><th class="r">MDD</th><th class="r">PF</th><th class="r">거래</th><th class="r">중단 1/2</th><th class="r">중단일</th><th class="r hide-xs">회복</th></tr></thead><tbody>' + gridRows.join("") + '</tbody></table></div>' +
-      '<p class="tiny muted" style="margin:6px 0 0">리셋 O/X = 1단계 재개 시 운영 고점 리셋 여부 · 절반 비중 O/X = 히스테리시스 10↔20% 적용 여부. 전역 고점(-18%)은 네 칸 모두 리셋 없이 적용합니다. PF는 완료 거래당 균등 PF.</p>' +
+      '<p class="tiny muted" style="margin:6px 0 0">리셋 O/X = 1단계 재개 시 운영 고점 리셋 여부 · 절반 비중 O/X = 히스테리시스 10↔20% 적용 여부. <b>본안 = 리셋 O · 20% 고정 시작</b>(실전 PF &lt; 0.90 &amp; 종료 20건 이상 시 10% 축소 → PF ≥ 1.10 시 20% 복귀)이며, 2×2 실측 +71.47% / MDD -10.55%는 리셋 O · 20% 고정 칸(reset full) 기준입니다. 전역 고점(-18%)은 네 칸 모두 리셋 없이 적용합니다. PF는 완료 거래당 균등 PF.</p>' +
       sensTxt +
       '<div class="tbl-wrap"><table class="min"><thead><tr><th class="c">1단계</th><th class="c">재개</th><th class="r">2년 누적</th><th class="r">2년 MDD</th><th class="r">2년 PF</th><th class="r">2년 중단</th><th class="r">6M 누적</th><th class="r">6M MDD</th><th class="r">6M PF</th></tr></thead><tbody>' + sensRows + '</tbody></table></div>' +
       '<div class="sec-title" style="margin-top:10px">동점 보조 정렬 고정 효과</div>' +

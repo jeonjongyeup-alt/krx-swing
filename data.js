@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
     "baseDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
-    "updatedAt": "2026-12-20T14:49:40+09:00",
-    "updatedLabel": "2026-12-20 14:49 갱신",
+    "updatedAt": "2026-12-20T15:07:37+09:00",
+    "updatedLabel": "2026-12-20 15:07 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -6441,7 +6441,7 @@ window.KRX_DATA = {
       }
     },
     "portfolioSim": {
-      "method": "Track B 포트폴리오 규칙 재실험 v2 — 동점 보조 정렬 고정(4축 점수↓ → 거래대금↓ → 종목코드↑) · 고점 2개 분리(운영 고점 vs 전역 고점) · 히스테리시스 10↔20% · 2×2 분리 실험 · 임계값 민감도",
+      "method": "Track B 포트폴리오 규칙 재실험 v2 — 동점 보조 정렬 고정(4축 점수↓ → 거래대금↓ → 종목코드↑) · 고점 2개 분리(운영 고점 vs 전역 고점) · 히스테리시스 10↔20% 실험 · 2×2 분리 실험 · 임계값 민감도 · 본안 = 리셋 O · 20% 고정 시작(실전 PF<0.90 시 10% 전환)",
       "source": "work/bt/sim_portfolio.py v2 · work/bt/out/sim_portfolio_v2.json (sig.npz 1,166종목 · 왕복 0.23%)",
       "asOf": "2026-11-27",
       "windows": {
@@ -6456,13 +6456,13 @@ window.KRX_DATA = {
           "tradingDays": 125
         }
       },
-      "consensus": "reset_half",
+      "consensus": "reset_full",
       "rules": {
         "peaks": "고점 2개 분리 — 운영 고점(1단계 -10% 기준, 1단계 재개 시 현재 자산으로 리셋) vs 전역 고점(리셋 없음, 2단계 -18% 최종 차단선)",
-        "staging": "10%로 시작 → 완료 거래 20건 이상 & 구간 PF ≥ 1.10이면 20%로 확대 / 구간 PF < 0.90이면 10%로 축소(0.90~1.10은 유지) · 모드 전환 뒤 최소 10거래일 유지 · 중단 재개 시 10%·표본 리셋",
+        "staging": "20% 정상 비중으로 시작 → 완료(종료) 거래 20건 이상 & 구간 PF < 0.90이면 10%로 축소 / 이후 PF ≥ 1.10이면 20%로 복귀(0.90~1.10 유지) · 모드 전환 뒤 최소 10거래일 유지 · 중단 재개 시 20%·표본 리셋 — 리셋 O · 2×2 실측 +71.47% / MDD -10.55% 본안",
         "halt": "1단계(운영 고점 -10%): 신규 진입 중단·기존 보유는 규칙대로 청산, 발동일로부터 5거래일 경과 후 재개(운영 고점 리셋) / 2단계(전역 고점 -18%): 보유 전량 그날 종가 청산, 창 종료까지 중단(실전에서는 주간 총평가에서 재개 결정)",
         "position": "동시 보유 최대 4종목 · 현금 20% 이상 · 종목당 기본 20%(절반 모드 10%, 시초가 갭 2~5%는 1/3) · 동일 섹터 최대 2종목은 sig.npz에 섹터 필드가 없어 미적용",
-        "sizingNote": "'리셋 O/X'는 1단계 재개 시 운영 고점 리셋 여부, '절반 비중 O/X'는 히스테리시스 단계 비중(10↔20%) 적용 여부다. 전역 고점(-18%)은 네 칸 모두 리셋 없이 적용."
+        "sizingNote": "본안 = 리셋 O · 20% 고정 시작(실전 PF < 0.90 & 20건 이상 시 10% 전환) · 2×2 실측 +71.47% / MDD -10.55%는 리셋 O · 20% 고정 칸(reset_full) 기준이며, 실전 전환 규칙은 그 칸에 포함되지 않은 안전장치다. 전역 고점(-18%)은 네 칸 모두 리셋 없이 적용."
       },
       "grid2x2": {
         "noreset_full": {
@@ -7018,8 +7018,9 @@ window.KRX_DATA = {
         "2단계(전역 고점 -18%)는 Track B 두 구간 모두 발동 0회 — 최종 차단선의 실전 효과는 아직 실측 미검증.",
         "섹터 데이터가 없는 백테스트 원본(sig.npz)이라 동일 섹터 최대 2종목은 미적용.",
         "같은 2년 데이터의 사후 시뮬레이션(과최적화 위험) · 최근 6개월은 45건으로 표본이 작다.",
-        "최근 6개월은 절반 비중(10↔20%)에서 누적 +3.90%·MDD -4.17%로 20% 고정(+6.78%·-8.20%)보다 수익이 작고 낙폭도 절반 — 위험 대비 비율은 비슷.",
-        "2년 전체에서는 합의안(리셋 O·절반 O) PF 1.422·MDD -10.55%·누적 +34.16%, 리셋만 O(20% 고정)는 +71.47%·-10.55%·PF 1.422로 절반 비중이 MDD를 더 줄이지 못하고 수익만 깎았다."
+        "최근 6개월은 기존 절반 비중(10↔20%)에서 누적 +3.90%·MDD -4.17%로 20% 고정(+6.78%·-8.20%)보다 수익이 작고 낙폭도 절반 — 위험 대비 비율은 비슷.",
+        "2년 전체에서는 기존 절반 비중안(리셋 O·절반 O) PF 1.422·MDD -10.55%·누적 +34.16%, 리셋만 O(20% 고정)는 +71.47%·-10.55%·PF 1.422로 절반 비중이 MDD를 더 줄이지 못하고 수익만 깎았다 → 본안은 리셋 O · 20% 정상 비중 시작(+71.47% / MDD -10.55%).",
+        "2×2의 '리셋 O · 절반 비중 X' 칸은 20% 고정이라, 본안의 실전 전환 규칙(PF < 0.90 & 20건 이상 시 10% 축소)은 실측 수치에 포함되지 않은 안전장치다."
       ]
     }
   },
@@ -7096,7 +7097,7 @@ window.KRX_DATA = {
         "name": "동시 보유 종목 수 상한",
         "short": "동시 보유 ≤4종목",
         "value": "최대 4종목",
-        "desc": "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본은 단계 비중으로 10% 또는 20% 이내(총 투입 최대 80%).",
+        "desc": "신규 매수 포함 동시 보유는 4종목까지. 종목당 자본은 20% 정상 비중(실전 PF < 0.90 시 10% 축소) 이내 — 총 투입 최대 80%.",
         "status": "잠정 기준",
         "scope": "Track B"
       },
@@ -7129,10 +7130,10 @@ window.KRX_DATA = {
       },
       {
         "id": "staging",
-        "name": "단계적 비중 · 히스테리시스",
-        "short": "비중 10↔20% (PF 1.10↑ 확대 / 0.90↓ 축소)",
-        "value": "10% 시작 · 20건↑ & PF ≥ 1.10 → 20% / PF < 0.90 → 10%",
-        "desc": "절반 비중 10%로 시작합니다. 현재 구간 완료 거래 20건 이상 & PF ≥ 1.10이면 20%로 확대, PF < 0.90이면 10%로 축소합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 10%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다.",
+        "name": "단계적 비중 · 20% 정상 시작",
+        "short": "비중 20% 정상 (PF<0.90 & 20건↑ → 10% 축소 / PF≥1.10 → 20% 복귀)",
+        "value": "20% 정상 시작 · 종료 20건↑ & PF < 0.90 → 10% 축소 / PF ≥ 1.10 → 20% 복귀",
+        "desc": "20% 정상 비중으로 시작합니다. 현재 구간 완료(종료) 거래 20건 이상에서 PF < 0.90이면 10%로 축소하고, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 20%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다. — 리셋 O · 2×2 실측 +71.47% / MDD -10.55% 본안.",
         "status": "합의 반영",
         "scope": "Track B"
       },
@@ -9224,16 +9225,16 @@ window.KRX_DATA = {
   },
   "manifest": {
     "schemaVersion": 3,
-    "run_id": 3,
-    "snapshot_id": "20261220T144940-r3-f42402",
-    "generatedAt": "2026-12-20T14:49:40+09:00",
+    "run_id": 4,
+    "snapshot_id": "20261220T150737-r4-11ce07",
+    "generatedAt": "2026-12-20T15:07:37+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-07",
     "baseDateLabel": "12/7(월) 종가 기준",
     "session": "intraday",
     "sessionLabel": "장중 점검",
     "sessionAsOf": "2026-12-10T12:13:00+09:00",
-    "updatedAt": "2026-12-20T14:49:40+09:00",
+    "updatedAt": "2026-12-20T15:07:37+09:00",
     "status": "stale",
     "partial": false,
     "stale": true,
@@ -9299,11 +9300,11 @@ window.KRX_DATA = {
         "halt_state": "normal",
         "peak_equity": null,
         "global_peak": null,
-        "frac_pct": 10.0,
-        "frac_mode": "low",
+        "frac_pct": 20.0,
+        "frac_mode": "full",
         "resume_blocked": false,
         "transitions": 0,
-        "snapshot_id": "20261220T144940-r3-f42402"
+        "snapshot_id": "20261220T150737-r4-11ce07"
       }
     },
     "validation": {
@@ -9314,18 +9315,18 @@ window.KRX_DATA = {
       "halt_state": "normal",
       "peak_equity": null,
       "global_peak": null,
-      "frac_pct": 10.0,
-      "frac_mode": "low",
+      "frac_pct": 20.0,
+      "frac_mode": "full",
       "resume_blocked": false,
       "transitions": 0,
-      "snapshot_id": "20261220T144940-r3-f42402"
+      "snapshot_id": "20261220T150737-r4-11ce07"
     }
   },
-  "snapshot_id": "20261220T144940-r3-f42402",
-  "run_id": 3,
+  "snapshot_id": "20261220T150737-r4-11ce07",
+  "run_id": 4,
   "riskState": {
     "schemaVersion": 1,
-    "model": "split-peak-hysteresis-v1",
+    "model": "split-peak-hysteresis-v2",
     "appliesTo": "Track B 주력 후보 (페이퍼 규칙 상태 · 자동 주문 없음)",
     "rules": {
       "operationalPeakResetOnStage1Resume": true,
@@ -9335,6 +9336,8 @@ window.KRX_DATA = {
       "resumeCooldownDays": 5,
       "fracLowPct": 10.0,
       "fracHighPct": 20.0,
+      "fracStartMode": "full",
+      "fracStartPct": 20.0,
       "expandPf": 1.1,
       "shrinkPf": 0.9,
       "minTrades": 20,
@@ -9348,17 +9351,17 @@ window.KRX_DATA = {
     "resume_eligible_after": null,
     "peak_reset_count": 0,
     "last_peak_reset_at": null,
-    "frac_mode": "low",
-    "frac_pct": 10.0,
+    "frac_mode": "full",
+    "frac_pct": 20.0,
     "segment_trades": 0,
     "segment_pf": null,
     "segment_pos_sum": 0.0,
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261220T144940-r3-f42402",
-    "initialized_at": "2026-12-20T14:49:40+09:00",
-    "last_evaluated_at": "2026-12-20T14:49:40+09:00",
+    "snapshot_id": "20261220T150737-r4-11ce07",
+    "initialized_at": "2026-12-20T15:07:37+09:00",
+    "last_evaluated_at": "2026-12-20T15:07:37+09:00",
     "last_evaluation_date": "2026-12-10",
     "evaluated_trades": 0,
     "resume_guard": {
@@ -9367,7 +9370,7 @@ window.KRX_DATA = {
       "required_date": null,
       "latest_observation_at": "2026-12-10T12:13:00+09:00",
       "latest_observation_date": "2026-12-10",
-      "checked_at": "2026-12-20T14:49:40+09:00"
+      "checked_at": "2026-12-20T15:07:37+09:00"
     },
     "transitions": []
   }
