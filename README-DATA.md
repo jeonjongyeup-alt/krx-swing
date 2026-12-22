@@ -624,6 +624,21 @@ mini-app update <id> --file mini-apps/krx-swing/index.html --seen <marker>
 - `hist` 잠정치 '의심' 플래그는 경고만 남기고 마지막 봉을 계산에 사용합니다(확정 전 수치면 다음 실행에서 자동 교정).
 - 장중 현재가 점검(09:30·12:10·14:30)은 일시정지 상태이며 `intraday`는 비어 있습니다.
 
+## 16) 2026-12-23 P1 3종 — 두 축 분리 · 성적표 민감도 · nextUpdateAt/expiresAt 분리
+
+- `summary` 필드(매 `update_data.py` 실행마다 `build_summary()`가 새로 생성):
+  - `nextUpdateAt`: 다음 자동 점검 예정 시각(`meta.nextRuns` 중 가장 이른 미완료 항목, 예 `2026-12-23T08:52:00+09:00`)
+  - `expiresAt`: 데이터 신선도 만료 시각 = **기준일의 다음 KRX 매매거래일 저녁 재분석 예정 시각(17:55)**. 단 `nextUpdateAt`보다 최소 60분 뒤(`FRESHNESS_GRACE_MIN`). 근거: 기준일 종가 데이터는 다음 거래일 장 마감(15:30)까지 신선하고, 아침 점검(08:52)이 1회 실패해도 장중에 바로 만료로 뒤집히지 않음. `expiresRule`에 같은 설명을 저장.
+  - `dataQuality`: `{status:"ok"|"partial"|"unknown", checked, total, label}` — 오늘 탭이 검사하는 Track B 관측 5종목의 제외 분류 확인이 끝났는가(진입 가능 여부와 다른 축).
+  - `eligibility`: `{status:"blocked"|"wait"|"ok", eligibleCount, waitCount, reason}` — 검증 전용이면 `eligibleCount:0 · status:"blocked" · reason:"매수 금지 · 파이프라인 검증 전용"`. 아니면 필터(제외 분류·과열·눌림 대기·ATR>5%) 통과 수.
+  - 화면: `#todayExam`은 두 축에서 파생 (`"데이터 검사 5/5 완료 · 진입 후보 0개"`). 진입 후보 0일 때 `"통과"` 단독 문구는 쓰지 않음. `nextUpdateAt`만 지나고 `expiresAt` 전이면 상태 4곳이 `data-state="delay"`(갱신 지연) · `#todayNext`는 `"HH:MM · 갱신 지연(신선도 유지)"` · `expiresAt`까지 지나면 4곳 동시 `expired`(만료).
+- `history[]` 각 항목:
+  - 픽에 신호 시점 진입 가능 필드 `entryMode`(즉시·분할 가능 / 눌림 대기) · `entryOverheated` · `eligibilityStatus` · `entryBlockedSignal`을 `snapshot_entry()`가 자동 기록.
+  - `sensitivity`: `attach_cohort_sensitivity()`가 매 실행마다 계산 — 근거는 `morning.postReview`(다음 거래일 확정 종가) → `history.review.returns` → `quotes.close_price` 순. 근거가 없으면 만들지 않고 기존 값을 보존(화면 `미확인`).
+  - 각 트랙: `avg · median · top{name,code,ret,contribution} · exTop1 · avgNet30 · avgNet35 · returns[] · entryRule · entry{eligibleN,waitN,unverifiedN,note}`. `top`은 평균 대비 |기여|가 가장 큰 1종목. `disclaimer` = `"ex-top1·중앙값은 민감도 진단용 — 실현 성적 대체값 아님."`
+  - 정적 마이그레이션: `python3 tmp/stock-deploy/tools/migrate_1223_p1.py` → `python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload_empty_1222.json --no-v4 --no-charts --no-push --no-recover` → `python3 tmp/stock-deploy/tools/sync_miniapp.py`.
+- 테스트: `tests/test_pipeline.py` **103개** · `tests/test_ui.py` **526개** (Playwright 390px/1280px).
+
 ## 되돌리기
 
 ```bash
