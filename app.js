@@ -32,6 +32,7 @@
   var COST_NOTE = "세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p = 0.30% · 0.35% 민감도 병기 (MTS 0.12% 수수료면 명목비용만 0.44%)";
   var BK_KEY = "krx-holdings-backup-v1";
   var FONT_KEY = "krx-font-size";   // 2026-12-22: [보통/크게] 글씨 크기 설정 저장
+  var VIEW_KEY = "krx-view-v1";     // 하단 4탭(오늘/종목/내 보유/자세히) — 이 기기 세션에만 기억
 
   var D = window.KRX_DATA || {};
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -437,9 +438,9 @@
       box.id = "snapWarn";
       box.className = "snap-warn";
       box.setAttribute("role", "alert");
-      var main = document.querySelector("main");
-      if (main && main.firstChild) main.insertBefore(box, main.firstChild);
-      else if (main) main.appendChild(box);
+      var host = document.getElementById("views") || document.body;
+      if (host.firstChild) host.insertBefore(box, host.firstChild);
+      else host.appendChild(box);
     }
     box.innerHTML = html;
     box.hidden = false;
@@ -801,8 +802,8 @@
     lock.setAttribute("aria-hidden", "true");
     $("#app").classList.add("on");
     renderAll();
-    var active = $("#tabbtn-" + currentTab());
-    if (active) active.focus({ preventScroll: true });
+    selectView(currentView(), false);
+    selectTab(currentTab(), false);
   }
   function lockApp() {
     try { sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
@@ -850,9 +851,9 @@
     });
   }
 
-  var TABS = ["today", "holdings", "history", "rules"];
-  /* v4 이전 탭 이름 → v4 탭(+세션)으로 옮겨 준다 */
-  var TAB_ALIAS = { morning: "today", backtest: "rules" };
+  var TABS = ["today", "history", "rules"];   /* 자세히 탭 안의 전문가 섹션 (내 보유는 하단 탭으로 분리) */
+  /* 이전 탭 이름 → 현재 탭으로 옮겨 준다 */
+  var TAB_ALIAS = { morning: "today", backtest: "rules", holdings: "today" };
   function currentTab() {
     var t = "today";
     try { t = sessionStorage.getItem(TAB_KEY) || "today"; } catch (e) { t = "today"; }
@@ -867,11 +868,11 @@
       b.setAttribute("aria-selected", on ? "true" : "false");
       b.tabIndex = on ? 0 : -1;
     });
-    $$("section[role='tabpanel']").forEach(function (s) {
+    $$(".xpanel").forEach(function (s) {
       s.classList.toggle("on", s.id === "tab-" + name);
     });
     if (remember !== false) { try { sessionStorage.setItem(TAB_KEY, name); } catch (e) {} }
-    if (name === "rules") window.requestAnimationFrame(drawCharts);
+    if (name === "rules" || name === "history") window.requestAnimationFrame(drawCharts);
   }
   function bindTabs(mm) {
     $$(".tab").forEach(function (b) {
@@ -1295,6 +1296,7 @@
     if (!hit) return false;
     toggleBadge(null, false);
     if (hit.kind === "pick") {
+      selectView("more");
       selectTab("today");
       selectSession("close");
       if (hit.track === "B" && TRACK !== "B") selectTrack("B");
@@ -1314,7 +1316,7 @@
       return !!card;
     }
     if (hit.kind === "hold") {
-      selectTab("holdings");
+      selectView("holdings");
       var el2 = $('#holdingsBox .hold[data-id="' + hit.h.id + '"]');
       if (el2) { try { el2.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }
       toast(hit.h.name + " · 내 보유에서 찾음");
@@ -1323,6 +1325,7 @@
     if (hit.kind === "hist") {
       try { localStorage.setItem(HIST_KEY, String(hit.entry.date)); } catch (e) {}
       renderHistory();
+      selectView("more");
       selectTab("history");
       var row = $('#historyBox tr[data-code="' + hit.p.code + '"]');
       if (row) { try { row.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }
@@ -3286,11 +3289,11 @@
 
     var body = list.length ? rows
       : '<div class="empty"><b>아직 등록한 종목이 없습니다</b>' +
-        '위 ＋ 종목 추가로 직접 넣거나, 오늘의 스윙 → 종목 상세의 💼 내 보유에 추가를 한 번 누르면 바로 들어옵니다.</div>';
+        '위 ＋ 종목 추가로 직접 넣거나, 자세히 탭의 종목 상세에서 💼 내 보유에 추가를 한 번 누르면 바로 들어옵니다.</div>';
 
     box.innerHTML =
       '<div class="card">' +
-        '<div class="card-head"><h2>💼 내 보유 · 관심</h2><span class="aside">이 기기에만 저장 · 서버 전송 없음</span></div>' +
+        '<div class="card-head"><h2>보유 현황</h2><span class="aside">이 기기에만 저장 · 서버 전송 없음</span></div>' +
         kpi +
         '<div class="hold-tools">' +
           '<button type="button" class="mini primary" id="holdAddBtn">＋ 종목 추가</button>' +
@@ -4168,18 +4171,13 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * 12. 60대 눈높이 간편 화면 (0~4층) — 2026-12-22
-   *   · 0층: [보통/크게] 글씨 조절 · 기준 시각 · 데이터 상태 · 경고 배너 (항상 고정)
-   *   · 1층: 오늘 결론 한 문장 (⛔ 아직 사지 마세요 / ❓ 확인하지 못함 / ⏸ 오늘은 쉬어요)
-   *   · 2층: 쉬운 이유 · 주의 · 다음 확인 (딱 3줄)
-   *   · 3층: 종목 카드 요약 — 쉬운 말만 (전문 용어 0건)
-   *   · 4층: [자세히 보기(전문가)] 안에 기존 상세 화면 전부
+   * 12. 오늘 / 종목 / 내 보유 / 자세히 — 하단 4탭 대청소 (2026-12-22)
+   *   · 오늘: 결론 카드 1장 + 3줄 리스트(기준 · 다음 확인 · 지켜보는 종목) + 고지 1줄
+   *   · 종목: 지켜보는 종목 5개 아코디언 (사라는 뜻 아님)
+   *   · 내 보유: 기존 보유 관리 화면 그대로
+   *   · 자세히: 기존 전문가 대시보드 전부
    * ------------------------------------------------------------------ */
-  var SIMPLE_STOP_TEXT = "아직 사지 마세요 (검증용 화면)";
-  var SIMPLE_UNKNOWN_TEXT = "정보를 확인하지 못해 판단할 수 없어요";
-  var SIMPLE_REST_TEXT = "오늘은 쉬어요";
-  var SIMPLE_CAUTION_TEXT = "과거 검사가 좋아도 앞으로 돈을 번다는 보장은 없고 원금을 잃을 수 있어요. 정보를 확인하지 못한 날은 판단하지 마세요.";
-  var SIMPLE_RUN_LABEL = { morning: "아침 점검", evening: "저녁 점검" };
+  var VIEWS = ["today", "stocks", "holdings", "more"];
 
   function fontMode() {
     try { return localStorage.getItem(FONT_KEY) === "large" ? "large" : "normal"; } catch (e) { return "normal"; }
@@ -4220,24 +4218,21 @@
     return { ok: true, why: "" };
   }
 
-  function simpleVerdictInfo() {
+  /* 오늘 결론 — 딱 3가지 상태만 */
+  function todayVerdictInfo() {
     var info = simpleDataInfo();
-    if (!info.ok) return { key: "unknown", icon: "❓", text: SIMPLE_UNKNOWN_TEXT, why: info.why };
+    if (!info.ok) return { key: "unknown", icon: "❓", title: "판단할 수 없어요", sub: "정보 확인 못 함", why: info.why };
     var v = verifyInfo();
-    if (String(v.status) === "rejected") return { key: "stop", icon: "⛔", text: SIMPLE_STOP_TEXT, why: "" };
-    var g = kospiGate();
-    var B = (D.tracks || {}).B || {};
-    if (gateBlocked(g) || B.entryBlocked === true || !((B.picks || []).length))
-      return { key: "rest", icon: "⏸", text: SIMPLE_REST_TEXT, why: "" };
-    return { key: "rest", icon: "⏸", text: SIMPLE_REST_TEXT, why: "" };
+    if (String(v.status) === "rejected")
+      return { key: "stop", icon: "⛔", title: "아직 사지 마세요", sub: "검증용 화면 · 사라는 뜻 아님" };
+    return { key: "rest", icon: "⏸", title: "오늘은 쉬어요", sub: "조건 맞는 종목 없음" };
   }
 
-  function simpleAsOfText() {
+  function todayBasisText() {
     var m = D.meta || {};
-    var bits = [];
-    if (m.baseDateLabel) bits.push(m.baseDateLabel);
-    if (m.updatedLabel) bits.push(m.updatedLabel);
-    return bits.length ? "기준 시각: " + bits.join(" · ") : "기준 시각: 확인 못 함";
+    var lbl = String(m.baseDateLabel || "").replace(/\s*기준\s*$/, "").trim();
+    var st = simpleDataInfo().ok ? "확인 완료" : "확인 못 함";
+    return lbl ? lbl + " · " + st : st;
   }
 
   function simpleParseWhen(when) {
@@ -4247,133 +4242,183 @@
     var d = new Date(now.getFullYear(), Number(mm[1]) - 1, Number(mm[2]), Number(mm[3]), Number(mm[4]), 0, 0);
     return isNaN(d.getTime()) ? null : d;
   }
-  function simpleNextCheckText() {
+  /* 연도 없는 "1/4(월) 08:52" 도 다가오는 날짜로 해석 (반년 넘게 지난 날짜면 내년) */
+  function simpleParseWhenFuture(when) {
+    var d = simpleParseWhen(when);
+    if (!d) return null;
+    if (d.getTime() < new Date().getTime() - 183 * 86400000) d.setFullYear(d.getFullYear() + 1);
+    return d;
+  }
+  function todayNextText() {
     var runs = ((D.meta || {}).nextRuns || []).filter(function (r) { return r && r.status !== "done" && r.when; });
     runs.sort(function (a, b) {
-      var da = simpleParseWhen(a.when), db = simpleParseWhen(b.when);
+      var da = simpleParseWhenFuture(a.when), db = simpleParseWhenFuture(b.when);
       return (da ? da.getTime() : 0) - (db ? db.getTime() : 0);
     });
-    if (!runs.length) return "이 시각이 지나면 화면을 다시 확인하세요.";
-    var r = runs[0];
-    var label = SIMPLE_RUN_LABEL[r.id] || "다음 점검";
-    return String(r.when) + " " + label + " · 이 시각이 지나면 다시 확인하세요.";
+    if (!runs.length) return "예정 없음";
+    return String(runs[0].when).trim();
   }
 
-  function simpleReasonText(v) {
-    if (v.key === "unknown") return "필요한 정보를 제때 받지 못해서 오늘은 판단할 수 없어요.";
-    if (v.key === "rest") return "오늘은 새로 살 종목이 없어서 쉬어가는 날이에요.";
-    return "이 화면은 계산이 맞는지 살펴보는 검증용이라, 여기 있는 종목을 사라는 화면이 아니에요.";
+  /* 종목 탭·오늘 탭이 함께 쓰는 '지켜보는 종목' = Track B 관찰 5종목 (관망·차단이면 0개) */
+  function watchedPicks() {
+    var B = (D.tracks || {}).B || {};
+    var g = kospiGate();
+    if (gateBlocked(g) || B.entryBlocked === true || B.picksExposed === false) return [];
+    return (B.picks || []).slice(0, 5);
   }
 
-  /* 3층 상태 한마디 — 제외·위험 사유를 쉬운 말로 (전문 용어 금지) */
+  /* 종목 상태 한마디 — 제외·위험 사유를 쉬운 말로 (전문 용어 금지) */
   function simplePickStatus(p) {
     var e = (p && p.eligibility) || {};
     var reasons = (e.reasons || []).join(" ");
     if (e.status === "제외") {
-      if (/거래정지|정리매매|관리종목|투자경고|투자위험/.test(reasons)) return { tone: "stop", ico: "⛔", label: "거래가 막혀 있어 제외" };
-      if (/ETF|ETN|스팩|리츠|우선주/i.test(reasons)) return { tone: "stop", ico: "⛔", label: "검사 대상이 아니어서 제외" };
-      return { tone: "stop", ico: "⛔", label: "위험 종목으로 분류돼 제외" };
+      if (/거래정지|정리매매|관리종목|투자경고|투자위험/.test(reasons)) return { tone: "stop", label: "거래 막혀 제외" };
+      if (/ETF|ETN|스팩|리츠|우선주/i.test(reasons)) return { tone: "stop", label: "검사 대상 아님" };
+      return { tone: "stop", label: "위험 종목 제외" };
     }
     if (p && (p.eligibilityBlocked === true || e.status === "확인 불가"))
-      return { tone: "unknown", ico: "❔", label: "거래 가능 여부를 확인 못 해 제외" };
-    if (p && p.heatBlocked === true) return { tone: "stop", ico: "⛔", label: "너무 많이 올라서 제외" };
-    if (p && Number(p.atr) > 5) return { tone: "stop", ico: "⛔", label: "너무 크게 출렁여 제외" };
-    if (p && p.entryBlocked === true) return { tone: "stop", ico: "⛔", label: "진입 금지 표시라 제외" };
+      return { tone: "unknown", label: "확인 못 해 제외" };
+    if (p && p.heatBlocked === true) return { tone: "stop", label: "많이 올라 제외" };
+    if (p && Number(p.atr) > 5) return { tone: "stop", label: "출렁임 커서 제외" };
+    if (p && p.entryBlocked === true) return { tone: "stop", label: "진입 금지 제외" };
     var pf = (p && p.pullbackEntry) || {};
-    if (pf.overheated || /눌림|대기/.test(String(pf.mode || "")))
-      return { tone: "wait", ico: "⏳", label: "너무 많이 올라서 잠시 기다려요" };
-    return { tone: "watch", ico: "👀", label: "관찰 후보 · 사라는 지시 아님" };
+    if (pf.overheated || /눌림|대기/.test(String(pf.mode || ""))) return { tone: "wait", label: "잠시 기다려요" };
+    return { tone: "watch", label: "지켜만 보세요" };
   }
 
   function simplePickWhy(p) {
     var e = (p && p.eligibility) || {};
-    if (e.status === "확인 불가") return "거래소 분류 정보가 오래돼서 거래해도 되는 종목인지 확인하지 못했어요.";
-    if (e.status === "제외") return "거래소가 거래를 막았거나 위험 종목으로 정해서 뺐어요.";
+    if (e.status === "확인 불가") return "거래해도 되는 종목인지 확인하지 못했어요.";
+    if (e.status === "제외") return "거래소가 위험 종목으로 정해서 뺐어요.";
     if (p && p.heatBlocked === true) return "최근에 너무 많이 올라서 지금은 사기 어려운 자리예요.";
-    if (p && Number(p.atr) > 5) return "하루에 오르내리는 폭이 커서 위험한 종목이에요.";
-    if (p && p.entryBlocked === true) return "오늘 진입하면 안 된다는 표시가 붙은 종목이에요.";
+    if (p && Number(p.atr) > 5) return "하루 오르내림 폭이 커서 위험한 종목이에요.";
+    if (p && p.entryBlocked === true) return "오늘은 진입하면 안 된다는 표시가 붙었어요.";
     var pf = (p && p.pullbackEntry) || {};
-    if (pf.overheated || /눌림|대기/.test(String(pf.mode || ""))) return "오늘 많이 올라서 조금 기다렸다가 봐야 하는 종목이에요.";
+    if (pf.overheated || /눌림|대기/.test(String(pf.mode || ""))) return "오늘 많이 올라서 조금 기다렸다가 봐야 해요.";
     return "아직은 지켜보기만 하는 후보예요.";
   }
 
-  function simpleValidText() {
-    var label = (D.meta || {}).baseDateLabel || "";
-    return (label ? label + " · " : "") + "다음 확인 전까지 유효";
+  function renderToday() {
+    var v = todayVerdictInfo();
+    var vb = $("#todayVerdict");
+    if (vb) {
+      vb.setAttribute("data-verdict", v.key);
+      vb.innerHTML = '<div class="tv-head"><span class="tv-ico" aria-hidden="true">' + v.icon + '</span>' +
+        '<b class="tv-title">' + esc(v.title) + '</b></div>' +
+        '<p class="tv-sub">' + esc(v.sub) + '</p>';
+      if (v.why) vb.setAttribute("title", v.why); else vb.removeAttribute("title");
+    }
+    var b = $("#todayBasis");
+    if (b) b.textContent = todayBasisText();
+    var n = $("#todayNext");
+    if (n) n.textContent = todayNextText();
+    var c = $("#todayStocksCount");
+    if (c) c.textContent = watchedPicks().length + "개 보기 ›";
   }
 
-  function renderSimpleWhy(v) {
-    var box = $("#simpleWhy");
+  function renderStocks() {
+    var box = $("#stockList");
     if (!box) return;
-    var rows = [
-      { ico: "💡", tag: "이유", text: simpleReasonText(v) },
-      { ico: "⚠️", tag: "주의", text: SIMPLE_CAUTION_TEXT },
-      { ico: "🕒", tag: "다음 확인", text: simpleNextCheckText() }
-    ];
-    box.innerHTML = rows.map(function (r) {
-      return '<div class="sw-line"><span class="sw-ico" aria-hidden="true">' + r.ico + '</span>' +
-        '<span class="sw-tag">' + r.tag + '</span>' +
-        '<p class="sw-txt">' + esc(r.text) + '</p></div>';
+    var list = watchedPicks();
+    var cnt = $("#stockCount");
+    if (cnt) cnt.textContent = list.length ? list.length + "개" : "";
+    if (!list.length) {
+      box.innerHTML = '<li class="stock-empty">오늘은 지켜볼 종목이 없어요.</li>';
+      return;
+    }
+    var baseLbl = (D.meta || {}).baseDateLabel || "";
+    box.innerHTML = list.map(function (p, i) {
+      var st = simplePickStatus(p);
+      var id = "stockBody" + i;
+      return '<li class="stock-item">' +
+        '<button type="button" class="stock-row t-' + st.tone + '" aria-expanded="false" aria-controls="' + id + '">' +
+          '<span class="stock-rank" aria-hidden="true">' + (i + 1) + '</span>' +
+          '<span class="stock-name">' + esc(p.name || "") + '</span>' +
+          '<span class="stock-status">' + esc(st.label) + '</span>' +
+          '<svg class="stock-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '</button>' +
+        '<div class="stock-body" id="' + id + '" hidden>' +
+          '<p class="stock-why">' + esc(simplePickWhy(p)) + '</p>' +
+          (baseLbl ? '<p class="stock-date">' + esc(baseLbl) + '</p>' : '') +
+        '</div>' +
+      '</li>';
     }).join("");
   }
 
-  function simplePicksData() {
-    var B = (D.tracks || {}).B || {};
-    var g = kospiGate();
-    var blocked = gateBlocked(g) || B.entryBlocked === true;
-    return { blocked: blocked, list: blocked ? [] : (B.picks || []).slice(0, 5) };
+  function bindStocks() {
+    var box = $("#stockList");
+    if (!box || box.getAttribute("data-bound") === "1") return;
+    box.setAttribute("data-bound", "1");
+    box.addEventListener("click", function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest(".stock-row") : null;
+      if (!btn) return;
+      var body = document.getElementById(btn.getAttribute("aria-controls"));
+      var open = btn.getAttribute("aria-expanded") === "true";
+      $$(".stock-row", box).forEach(function (b) {
+        b.setAttribute("aria-expanded", "false");
+        var bd = document.getElementById(b.getAttribute("aria-controls"));
+        if (bd) bd.hidden = true;
+      });
+      if (!open && body) {
+        btn.setAttribute("aria-expanded", "true");
+        body.hidden = false;
+      }
+    });
   }
 
-  function renderSimplePicks() {
-    var box = $("#simplePicks");
-    if (!box) return;
-    var pd = simplePicksData();
-    var valid = simpleValidText();
-    if (!pd.list.length) {
-      box.innerHTML = '<div class="sp-headline"><h2 class="sp-title">👀 지켜보는 종목 <span class="sp-count">0개</span></h2></div>' +
-        '<div class="sp-card sp-empty"><b class="sp-empty-t">오늘은 지켜보는 종목이 없어요</b>' +
-        '<p class="sp-why">시장 형편이 나빠서 잠시 쉬어가는 날이에요.</p>' +
-        '<p class="sp-valid">🕒 ' + esc(valid) + '</p></div>';
-      return;
-    }
-    box.innerHTML =
-      '<div class="sp-headline"><h2 class="sp-title">👀 지켜보는 종목 <span class="sp-count">' + pd.list.length + '개</span></h2>' +
-        '<p class="sp-sub">사라는 뜻이 아니에요. 오늘은 사지 말고 지켜만 보세요.</p></div>' +
-      '<ul class="sp-list">' + pd.list.map(function (p, i) {
-        var st = simplePickStatus(p);
-        return '<li class="sp-card sp-' + st.tone + '">' +
-          '<div class="sp-chead">' +
-            '<span class="sp-rank" aria-hidden="true">' + (i + 1) + '</span>' +
-            '<b class="sp-name">' + esc(p.name || "") + '</b>' +
-          '</div>' +
-          '<div class="sp-status"><span class="sp-badge">' + st.ico + ' ' + esc(st.label) + '</span></div>' +
-          '<p class="sp-why">' + esc(simplePickWhy(p)) + '</p>' +
-          '<p class="sp-valid">🕒 ' + esc(valid) + '</p>' +
-        '</li>';
-      }).join("") + '</ul>' +
-      '<p class="sp-foot">다른 비교 목록과 더 자세한 숫자는 아래 ‘자세히 보기(전문가)’에 그대로 있어요.</p>';
+  function bindToday() {
+    var link = $("#todayStocksLink");
+    if (link) link.addEventListener("click", function () { selectView("stocks"); });
+    var more = $("#stocksMore");
+    if (more) more.addEventListener("click", function () {
+      selectView("more");
+      selectTab("today", false);
+    });
   }
 
-  function renderSimple() {
-    var info = simpleDataInfo();
-    var v = simpleVerdictInfo();
-    var stEl = $("#simpleDataState");
-    if (stEl) {
-      stEl.className = "st-state " + (info.ok ? "ok" : "unknown");
-      stEl.innerHTML = '데이터 상태: <b>' + (info.ok ? "확인 완료" : "확인 못 함") + '</b>';
-      stEl.setAttribute("title", info.ok ? "자료 검증을 통과했고 최신입니다" : (info.why || ""));
-    }
-    var asofEl = $("#simpleAsOf");
-    if (asofEl) asofEl.textContent = simpleAsOfText();
-    var vb = $("#simpleVerdict");
-    if (vb) {
-      vb.className = "simple-verdict sv-" + v.key;
-      vb.setAttribute("data-verdict", v.key);
-      vb.innerHTML = '<span class="sv-ico" aria-hidden="true">' + v.icon + '</span>' +
-        '<span class="sv-txt">' + esc(v.text) + '</span>';
-    }
-    renderSimpleWhy(v);
-    renderSimplePicks();
+  /* ---- 하단 4탭(뷰) 전환: 오늘 / 종목 / 내 보유 / 자세히 ---- */
+  function currentView() {
+    var v = "";
+    try { v = sessionStorage.getItem(VIEW_KEY) || ""; } catch (e) { v = ""; }
+    return VIEWS.indexOf(v) >= 0 ? v : "today";
+  }
+  function selectView(name, remember) {
+    if (VIEWS.indexOf(name) < 0) name = "today";
+    $$(".bn").forEach(function (b) {
+      var on = b.getAttribute("data-view") === name;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      b.classList.toggle("on", on);
+    });
+    VIEWS.forEach(function (v) {
+      var el = document.getElementById("view-" + v);
+      if (!el) return;
+      var on = v === name;
+      el.classList.toggle("on", on);
+      if (on) { el.removeAttribute("hidden"); el.setAttribute("aria-hidden", "false"); }
+      else { el.setAttribute("hidden", ""); el.setAttribute("aria-hidden", "true"); }
+    });
+    if (remember !== false) { try { sessionStorage.setItem(VIEW_KEY, name); } catch (e) {} }
+    try { window.scrollTo(0, 0); } catch (e) {}
+    if (name === "today") renderToday();
+    else if (name === "stocks") renderStocks();
+    else if (name === "holdings") renderHoldings();
+    else if (name === "more") window.requestAnimationFrame(function () { drawCharts(); drawOpenCharts(); });
+  }
+  function bindViews() {
+    $$(".bn").forEach(function (b) {
+      b.addEventListener("click", function () { selectView(b.getAttribute("data-view")); });
+      b.addEventListener("keydown", function (ev) {
+        if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+        ev.preventDefault();
+        var list = $$(".bn");
+        var i = list.indexOf(b);
+        var n = (i + (ev.key === "ArrowRight" ? 1 : list.length - 1)) % list.length;
+        list[n].focus();
+        selectView(list[n].getAttribute("data-view"));
+      });
+    });
+    selectView(currentView(), false);
   }
 
   /* ------------------------------------------------------------------ *
@@ -4384,16 +4429,18 @@
     TRACK = loadTrack();
     if (!D.meta) {
       document.getElementById("marketBox").innerHTML = '<div class="card"><div class="empty">데이터(data.js)를 읽지 못했습니다.</div></div>';
-      renderSimple();
+      renderToday();
+      renderStocks();
       return;
     }
     // 스냅샷 불일치 가드 — 혼합본은 렌더하지 않고 경고·직전 정상본 유지
-    if (!snapshotGuard()) { renderSimple(); return; }
+    if (!snapshotGuard()) { renderToday(); renderStocks(); return; }
     renderAllInner();
   }
 
   function renderAllInner() {
-    renderSimple();
+    renderToday();
+    renderStocks();
     renderHeader();
     renderModeStrip();
     renderOneLiner();
@@ -4430,18 +4477,11 @@
     bindLock();
     initTheme();
     bindFontSize();
-    var ed = $("#expertDetails");
-    if (ed) ed.addEventListener("toggle", function () {
-      if (!ed.open) return;
-      var top = $("#simpleTop");
-      var h = top ? top.getBoundingClientRect().height : 0;
-      window.setTimeout(function () {
-        var y = ed.getBoundingClientRect().top + (window.pageYOffset || 0) - h - 4;
-        try { window.scrollTo(0, Math.max(0, y)); } catch (e) {}
-      }, 30);
-    });
     applyGloss();
     bindGloss();
+    bindViews();
+    bindToday();
+    bindStocks();
     bindTabs();
     bindSessions();
     bindTrack();

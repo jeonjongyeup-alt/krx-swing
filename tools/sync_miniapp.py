@@ -5,6 +5,8 @@
   · PIN 잠금 화면·버튼 없음 (Pickle 앱 세션 안에서 실행)
   · <html data-wide> · <title>스윙 보드</title> · 자산 ?v= 캐시버스팅 없음
   · 저장된 테마가 없으면 폰(앱)의 밝은/어두운 모드를 따른다
+  · document.title 을 동적으로 바꾸지 않는다(앱 탭 이름 = 스윙 보드)
+  · [보안 · 잠금] 안내 행은 미니앱 문구로
 나머지 app.js · index.html · style.css 는 배포본과 같은 내용을 쓴다.
 """
 import hashlib
@@ -31,17 +33,27 @@ def _cut(text, start_marker, end_marker, replacement):
     i = text.find(start_marker)
     j = text.find(end_marker, i + len(start_marker)) if i >= 0 else -1
     if i < 0 or j < 0:
-        raise SystemExit(f"marker not found: {start_marker[:50]!r}")
+        raise SystemExit(f"marker not found: {start_marker[:60]!r}")
     return text[:i] + replacement + text[j:]
 
 
 def build_app_js(src):
     t = src
     # 1) PIN 상수 제거
-    t = re.sub(
-        r"  // 입장 번호\(PIN\) 4자리[^\n]*\n(?:  //[^\n]*\n)*  var PIN_SHA256 = \"[0-9a-f]+\";\n  var AUTH_KEY = \"krx-auth-v1\";\n",
-        "  // 미니앱은 PIN 잠금 없이 바로 열립니다(Pickle 앱 세션 안에서 실행).\n",
-        t, count=1)
+    old_pin = (
+        "  // 입장 번호(PIN) 4자리. 사용자 지정 번호로 설정됨.\n"
+        "  // 아래 해시는 SHA-256 해시입니다. 평문은 소스에 두지 않습니다.\n"
+        "  //   PIN 을 바꾸는 방법: 새 PIN 4자리를 SHA-256 으로 해시해 아래 문자열을 교체.\n"
+        "  //   예) python3 -c \"import hashlib,sys;print(hashlib.sha256(sys.argv[1].encode()).hexdigest())\" 1234\n"
+        "  var PIN_SHA256 = \""
+    )
+    i = t.find(old_pin)
+    if i < 0:
+        raise SystemExit("PIN 상수 블록을 찾지 못했습니다")
+    j = t.find("  var THEME_KEY = ", i)
+    if j < 0:
+        raise SystemExit("THEME_KEY 시작을 찾지 못했습니다")
+    t = t[:i] + "  // 미니앱은 PIN 잠금 없이 바로 열립니다(Pickle 앱 세션 안에서 실행).\n" + t[j:]
     # 2) SHA-256 섹션 제거
     t = _cut(t, "  /* ------------------------------------------------------------------ *\n   * 2. SHA-256",
              "  /* ------------------------------------------------------------------ *\n   * 3. 포맷 도우미", "")
@@ -55,6 +67,7 @@ def build_app_js(src):
              "    var app = $(\"#app\");\n"
              "    if (app) app.classList.add(\"on\");\n"
              "    renderAll();\n"
+             "    selectView(currentView(), false);\n"
              "    selectTab(currentTab(), false);\n"
              "  }\n\n")
     # 4) 테마: 저장된 선택이 없으면 폰(앱) 모드 따른다
@@ -78,8 +91,11 @@ def build_app_js(src):
         raise SystemExit("initTheme block not found")
     t = t.replace(old_theme, new_theme, 1)
     # 5) boot: bindLock 제거 + 인증 분기 → 바로 showApp
-    t = t.replace("  function boot() {\n    bindLock();\n", "  function boot() {\n", 1)
-    old_boot = ("    var authed = false;\n"
+    old_boot_head = "  function boot() {\n    bindLock();\n"
+    if old_boot_head not in t:
+        raise SystemExit("boot bindLock not found")
+    t = t.replace(old_boot_head, "  function boot() {\n", 1)
+    old_auth = ("    var authed = false;\n"
                 "    try { authed = sessionStorage.getItem(AUTH_KEY) === \"1\"; } catch (e) { authed = false; }\n"
                 "    if (authed) showApp();\n"
                 "    else {\n"
@@ -88,11 +104,14 @@ def build_app_js(src):
                 "      try { $('.keypad button[data-key=\"1\"]').focus({ preventScroll: true }); } catch (e) {}\n"
                 "    }\n"
                 "    fetchManifestCheck();\n")
-    if old_boot not in t:
+    if old_auth not in t:
         raise SystemExit("boot auth block not found")
-    t = t.replace(old_boot, "    showApp();\n    fetchManifestCheck();\n", 1)
+    t = t.replace(old_auth, "    showApp();\n    fetchManifestCheck();\n", 1)
     # 6) 미니앱은 탭 이름을 <title>"스윙 보드"로 유지한다(동적 document.title 변경 안 함)
-    t = t.replace('    document.title = (m.title || "KRX 스윙 퀀트") + " · " + (m.baseDateLabel || "");\n', "", 1)
+    dt = '    document.title = (m.title || "KRX 스윙 퀀트") + " · " + (m.baseDateLabel || "");\n'
+    if dt not in t:
+        raise SystemExit("document.title line not found")
+    t = t.replace(dt, "", 1)
     # 7) '이 대시보드의 데이터' 표의 잠금 안내 문구를 미니앱용으로
     old_lock_row = ('\'<tr><th class="nw" style="color:var(--dim);font-weight:600">보안 · 잠금</th>'
                     '<td class="tiny">4자리 PIN은 단순 UI 가림막(편의)일 뿐 실제 보안이 아닙니다 — 실제 보안이 필요하면 호스팅단 인증(예: Access·비밀번호)이 필요합니다. PIN 변경은 app.js 상단 PIN_SHA256 상수 교체 · 계좌·주문 기능 없음</td></tr>\' +')
@@ -109,6 +128,8 @@ def build_app_js(src):
 
 def build_index_html(src):
     t = src
+    if '<html lang="ko" data-theme="dark">' not in t:
+        raise SystemExit("<html data-theme> 시작 태그를 찾지 못했습니다")
     t = t.replace('<html lang="ko" data-theme="dark">', '<html lang="ko" data-wide data-theme="dark">', 1)
     t = t.replace('<title>KRX 스윙 퀀트 대시보드</title>', '<title>스윙 보드</title>', 1)
     i = t.find("<!-- ============================ 잠금 화면 (4자리 PIN) ============================ -->")
@@ -139,6 +160,8 @@ def main():
     print("synced →", DST)
     for name in sorted(os.listdir(DST)):
         p = os.path.join(DST, name)
+        if not os.path.isfile(p):
+            continue
         h = hashlib.sha256(open(p, "rb").read()).hexdigest()[:10]
         print(f"  {name:16s} {os.path.getsize(p):8d}  {h}")
 
