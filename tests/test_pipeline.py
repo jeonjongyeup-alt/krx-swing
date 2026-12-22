@@ -2110,5 +2110,166 @@ class VerificationBannerTest(unittest.TestCase):
         self.assertEqual(d["tracks"]["B"]["verification"]["banner"], "[매수 금지 · 파이프라인 검증 전용]")
 
 
+class SummaryTwoAxesTest(unittest.TestCase):
+    """2026-12-23 P1 — 데이터 품질(dataQuality)·진입 가능성(eligibility) 두 축 + nextUpdateAt/expiresAt 분리."""
+
+    def test_summary_has_two_axes_and_separate_update_expiry(self):
+        _, d = load_fixture()
+        s = u.build_summary(d, d.get("snapshot_id"), d.get("manifest"))
+        dq = s.get("dataQuality")
+        el = s.get("eligibility")
+        self.assertIsInstance(dq, dict)
+        self.assertIsInstance(el, dict)
+        self.assertEqual(dq["status"], "ok")
+        self.assertEqual(dq["checked"], dq["total"])
+        self.assertEqual(dq["total"], len(u._watched_picks(d)))
+        self.assertIn(f"{dq['checked']}/{dq['total']}", dq["label"])
+        self.assertEqual(el["eligibleCount"], 0)
+        self.assertIn(el["status"], ("blocked", "wait"))
+        self.assertTrue(el.get("reason"))
+        # 두 시각은 다른 필드이고 expiresAt 은 nextUpdateAt 보다 뒤(유예)
+        self.assertTrue(s.get("nextUpdateAt") and s.get("expiresAt"))
+        self.assertNotEqual(s["nextUpdateAt"], s["expiresAt"])
+        nxt = datetime.fromisoformat(s["nextUpdateAt"])
+        exp = datetime.fromisoformat(s["expiresAt"])
+        self.assertGreater(exp, nxt)
+        self.assertEqual(nxt.strftime("%Y-%m-%d %H:%M"), "2026-12-23 08:52")
+        self.assertEqual(exp.strftime("%Y-%m-%d %H:%M"), "2026-12-23 17:55")  # 다음 거래일 저녁 재분석 시각
+        self.assertIn("거래일", s.get("expiresRule", ""))
+
+    def test_freshness_expiry_uses_next_trading_day_and_evening_clock(self):
+        meta = {"nextRuns": [{"id": "evening", "when": "12/24(목) 17:55", "status": "pending"}]}
+        e1 = u.freshness_expiry("2026-12-24", meta, None)  # 12/25 성탄절 휴장 → 12/28(월)
+        self.assertEqual(e1.strftime("%Y-%m-%d %H:%M"), "2026-12-28 17:55")
+        e2 = u.freshness_expiry("2026-12-30", meta, None)  # 12/31·1/1 휴장 → 2027-01-04(월)
+        self.assertEqual(e2.strftime("%Y-%m-%d %H:%M"), "2027-01-04 17:55")
+        # nextUpdateAt 보다 최소 60분 뒤로
+        nxt = datetime(2026, 12, 23, 17, 55, tzinfo=u.KST)
+        e3 = u.freshness_expiry("2026-12-22", {"nextRuns": [{"id": "evening", "when": "12/23(수) 17:55"}]}, nxt)
+        self.assertEqual(e3.strftime("%Y-%m-%d %H:%M"), "2026-12-23 18:55")
+
+    def test_data_quality_reflects_partial_and_unknown(self):
+        _, d = load_fixture()
+        for p in u._watched_picks(d)[:2]:
+            p["eligibility"] = {"status": "확인 불가", "reasons": []}
+            p["eligibilityBlocked"] = True
+        dq = u.build_data_quality(d)
+        self.assertEqual(dq["status"], "partial")
+        self.assertEqual(dq["checked"], 3)
+        self.assertEqual(dq["total"], 5)
+        for p in u._watched_picks(d):
+            p["eligibility"] = {"status": "확인 불가"}
+            p["eligibilityBlocked"] = True
+        dq2 = u.build_data_quality(d)
+        self.assertEqual(dq2["status"], "unknown")
+        self.assertEqual(dq2["checked"], 0)
+
+    def test_eligibility_zero_in_verification_only_and_not_confused_with_quality(self):
+        _, d = load_fixture()
+        el = u.build_eligibility(d)
+        dq = u.build_data_quality(d)
+        self.assertEqual(dq["status"], "ok")          # 데이터 검사는 완료
+        self.assertEqual(el["eligibleCount"], 0)        # 그러나 진입 후보는 0
+        self.assertEqual(el["status"], "blocked")
+        self.assertIn("매수 금지", el["reason"])
+        d2 = copy.deepcopy(d)
+        d2["verification"]["status"] = "verified"
+        for p in u._watched_picks(d2):
+            p["eligibility"] = {"status": "통과"}
+            p["eligibilityBlocked"] = False
+            p["entryBlocked"] = False
+            p["heatBlocked"] = False
+            p["atr"] = 4.0
+            p["pullbackEntry"] = {"mode": "즉시·분할 가능", "overheated": False}
+        el2 = u.build_eligibility(d2)
+        self.assertEqual(el2["status"], "ok")
+        self.assertEqual(el2["eligibleCount"], len(u._watched_picks(d2)))
+
+
+class CohortSensitivityTest(unittest.TestCase):
+    """2026-12-23 P1 — 성적표 민감도 진단(평균·중앙값·최대 기여·ex-top1)과 허수 방지."""
+
+    def _entry(self, d, date):
+        for h in d.get("history") or []:
+            if isinstance(h, dict) and h.get("date") == date:
+                return h
+        return None
+
+    def test_1221_cohort_metrics_match_verified_returns(self):
+        _, d = load_fixture()
+        for h in d.get("history") or []:
+            h.pop("sensitivity", None)
+        u.attach_cohort_sensitivity(d)
+        e = self._entry(d, "2026-12-21")
+        s = e.get("sensitivity")
+        self.assertIsInstance(s, dict)
+        self.assertEqual(s["signalAt"], "2026-12-21T15:30:00+09:00")
+        self.assertEqual(s["evalAt"], "2026-12-22T15:30:00+09:00")
+        self.assertEqual(s["costAssumption"]["basePct"], 0.30)
+        self.assertEqual(s["costAssumption"]["altPct"], 0.35)
+        a = s["tracks"]["A"]
+        b = s["tracks"]["B"]
+        self.assertAlmostEqual(a["avg"], -4.15, places=2)
+        self.assertAlmostEqual(a["median"], -2.11, places=2)
+        self.assertEqual(a["top"]["name"], "삼진제약")
+        self.assertAlmostEqual(a["top"]["ret"], -10.13, places=2)
+        self.assertAlmostEqual(a["exTop1"], -2.65, places=2)
+        self.assertAlmostEqual(a["avgNet30"], -4.45, places=2)
+        self.assertAlmostEqual(a["avgNet35"], -4.50, places=2)
+        self.assertAlmostEqual(b["avg"], 0.46, places=2)
+        self.assertAlmostEqual(b["median"], -0.68, places=2)
+        self.assertEqual(b["top"]["name"], "롯데지주")
+        self.assertAlmostEqual(b["top"]["ret"], 6.73, places=2)
+        self.assertAlmostEqual(b["exTop1"], -1.11, places=2)   # 롯데지주 제외 시 마이너스 전환
+        self.assertLess(b["exTop1"], 0)
+        self.assertAlmostEqual(b["avgNet30"], 0.16, places=2)
+        self.assertAlmostEqual(b["avgNet35"], 0.11, places=2)
+        # 신호 시각 진입 가능 N — 과열·눌림 대기 분리, 검증 전용이라 진입 가능 0
+        self.assertEqual(a["entry"]["eligibleN"], 0)
+        self.assertEqual(a["entry"]["waitN"], 5)
+        self.assertEqual(b["entry"]["eligibleN"], 0)
+        self.assertEqual(b["entry"]["waitN"], 2)
+        self.assertIn("과열·눌림 대기", a["entry"]["note"])
+        self.assertIn("진입 금지", a["entryRule"])
+        self.assertIn("중앙값", s["disclaimer"])
+
+    def test_disclaimer_is_stored_in_data_js(self):
+        _, d = load_fixture()
+        e = self._entry(d, "2026-12-21")
+        sens = e.get("sensitivity") or {}
+        self.assertIn("실현 성적 대체값 아님", sens.get("disclaimer", ""))
+        self.assertIn("중앙값", sens.get("disclaimer", ""))
+        self.assertIn("ex-top1", sens.get("disclaimer", ""))
+
+    def test_no_sensitivity_for_uncomputable_entries_and_no_fabrication(self):
+        _, d = load_fixture()
+        for h in d.get("history") or []:
+            h.pop("sensitivity", None)
+        u.attach_cohort_sensitivity(d)
+        for h in d.get("history") or []:
+            if h.get("date") != "2026-12-21":
+                self.assertNotIn("sensitivity", h, h.get("date"))
+
+    def test_sensitivity_survives_when_postreview_rotates(self):
+        _, d = load_fixture()
+        first = copy.deepcopy(self._entry(d, "2026-12-21").get("sensitivity"))
+        self.assertIsInstance(first, dict)
+        # 다음 거래일 아침 점검에서 postReview 가 다른 코호트로 바뀌어도 12/21 진단은 남는다(review.returns 근거)
+        d["morning"]["postReview"] = [{"name": "x", "code": "000000", "track": "A", "ret": 1.0}]
+        u.attach_cohort_sensitivity(d)
+        after = self._entry(d, "2026-12-21").get("sensitivity")
+        self.assertEqual(after["tracks"]["B"]["exTop1"], first["tracks"]["B"]["exTop1"])
+        self.assertEqual(after["tracks"]["A"]["median"], first["tracks"]["A"]["median"])
+
+    def test_snapshot_entry_records_signal_time_entry_fields(self):
+        _, d = load_fixture()
+        e = u.snapshot_entry(d, d["meta"]["baseDate"])
+        for tk in ("A", "B"):
+            for p in e["tracks"][tk]["picks"]:
+                self.assertIn("eligibilityStatus", p)
+                self.assertIn("entryMode", p)
+                self.assertIn("entryBlockedSignal", p)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

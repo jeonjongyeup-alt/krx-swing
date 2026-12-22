@@ -69,10 +69,13 @@ def attach_listeners(page, tag):
 
 
 AUTH_SCRIPT = "try { sessionStorage.setItem('krx-auth-v1', '1'); } catch (e) {}"
+OPEN_CLOCK = None   # main() 에서 '다음 갱신 예정 직전'(ok 상태) 시각으로 설정 — 실제 시계와 무관하게 결정론적
 
 
 def open_app(page, url):
     page.add_init_script(AUTH_SCRIPT)
+    if OPEN_CLOCK:
+        page.clock.install(time=OPEN_CLOCK)
     page.goto(url, wait_until="domcontentloaded")
     page.wait_for_selector("#app.on", timeout=8000)
     page.wait_for_timeout(300)
@@ -263,10 +266,20 @@ def main():
     BASE_TS = BASE_DAY + " 15:30"
     UPDATED_TS = _D["meta"]["updatedAt"][:16].replace("T", " ")
     _exp = _dt.fromisoformat(_D["summary"]["expiresAt"])
+    _nxt = _dt.fromisoformat(_D["summary"]["nextUpdateAt"])
+    OK_CLOCK = (_nxt - _td(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S+09:00")
+    DELAY_CLOCK = (_nxt + _td(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S+09:00")
     EXPIRE_CLOCK = (_exp + _td(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S+09:00")
     BEFORE_CLOCK = (_exp - _td(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S+09:00")
-    MID_CLOCK = (_exp - _td(hours=1)).strftime("%Y-%m-%dT%H:%M:%S+09:00")
-    EXAMP = "5개 모두 통과"
+    MID_CLOCK = (_nxt + _td(hours=1)).strftime("%Y-%m-%dT%H:%M:%S+09:00")
+    NEXT_UPDATE = _D["summary"]["nextUpdateAt"]
+    NEXT_HHMM = _dt.fromisoformat(NEXT_UPDATE).strftime("%H:%M")
+    DELAY_NEXT = NEXT_HHMM + " · 갱신 지연(신선도 유지)"
+    _dq = _D["summary"]["dataQuality"]
+    _el = _D["summary"]["eligibility"]
+    EXAMP = f"데이터 검사 {_dq['checked']}/{_dq['total']} 완료 · 진입 후보 {_el['eligibleCount']}개"
+    global OPEN_CLOCK
+    OPEN_CLOCK = OK_CLOCK
     shots = os.path.join(tempfile.gettempdir(), "krx_shots_final")
     os.makedirs(shots, exist_ok=True)
     os.makedirs(DOWNLOADS, exist_ok=True)
@@ -369,6 +382,19 @@ def main():
               page.inner_text("#todayExam").strip() == EXAMP, page.inner_text("#todayExam"))
         check(f"today: 다음 확인 = {NEXT_WHEN}",
               page.inner_text("#todayNext").strip() == NEXT_WHEN, page.inner_text("#todayNext"))
+        # 2026-12-23 P1 — 데이터 품질·진입 가능 두 축 분리: 진입 후보 0개일 때 '통과' 단독 문구 금지
+        check("today(P1): #todayExam 에 '통과' 단독 문구 없음", "통과" not in page.inner_text("#todayExam"), page.inner_text("#todayExam"))
+        check("today(P1): '5개 모두 통과' 미노출", "5개 모두 통과" not in tv_all, tv_all[:200])
+        check("today(P1): 두 축 파생 문구", "데이터 검사" in EXAMP and "진입 후보 0개" in EXAMP, EXAMP)
+        _sm = page.evaluate("() => window.KRX_DATA.summary")
+        check("today(P1): summary.dataQuality·eligibility 분리 저장",
+              isinstance(_sm.get("dataQuality"), dict) and isinstance(_sm.get("eligibility"), dict) and
+              _sm["dataQuality"].get("status") == "ok" and _sm["eligibility"].get("eligibleCount") == 0 and
+              _sm["dataQuality"].get("checked") == _sm["dataQuality"].get("total") == 5, _sm.get("dataQuality"))
+        check("today(P1): nextUpdateAt·expiresAt 분리(만료가 갱신보다 뒤)",
+              bool(_sm.get("nextUpdateAt")) and bool(_sm.get("expiresAt")) and
+              _sm["nextUpdateAt"] != _sm["expiresAt"] and _sm["expiresAt"] > _sm["nextUpdateAt"],
+              (_sm.get("nextUpdateAt"), _sm.get("expiresAt")))
         check("today: 검사한 종목 링크 = '검사한 종목 5개 ›'",
               txt(page, "#todayStocksLink") == "검사한 종목 5개 ›", txt(page, "#todayStocksLink"))
 
@@ -403,6 +429,7 @@ def main():
         check("today(보통): 가로 넘침·잘림 0", len(ci) == 0, ci[:5])
         fs_n = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('#todayVerdict .tv-title')).fontSize)")
         page.screenshot(path=os.path.join(DOWNLOADS, "swing-final-today-normal.png"))
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-p1-today-normal.png"))
 
         # ---------- 종목 탭: 검사한 종목 5개 (가나다순 · 순번 0) ----------
         go_view(page, "stocks")
@@ -479,6 +506,7 @@ def main():
             cr = contrast_of(page, sel)
             check(f"today(크게): {nm} 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
         page.screenshot(path=os.path.join(DOWNLOADS, "swing-final-today-large.png"))
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-p1-today-large.png"))
 
         # [크게] 종목 탭 — 잘림·겹침 0
         go_view(page, "stocks")
@@ -652,6 +680,7 @@ def main():
         pgd = ctxd.new_page()
         attach_listeners(pgd, "direct_detail")
         pgd.add_init_script(AUTH_SCRIPT + " try { sessionStorage.setItem('krx-view-v1', 'more'); } catch (e) {}")
+        pgd.clock.install(time=OK_CLOCK)
         pgd.goto(url, wait_until="domcontentloaded")
         pgd.wait_for_selector("#app.on", timeout=8000)
         pgd.wait_for_timeout(350)
@@ -733,6 +762,41 @@ def main():
         check("history: 비용후 표시", "비용후" in hist)
         check("history: 비용 스트레스 0.30·0.35 포함", "0.23 → 0.30 → 0.345 → 0.35 → 0.46%" in hist, hist[:200])
         check("history: 통일 성적표·포트폴리오 재실험", "Track A vs Track B 통일 성적표" in hist and page.locator("#portfolioSimCard").count() == 1)
+        # 2026-12-23 P1 — 성적표 민감도 진단(평균·중앙값·최대 기여·ex-top1 · 신호 시각 · 진입 규칙 · 진입 가능 N · 비용 가정)
+        _sens_default = page.inner_text("#sensCard")
+        check("history(P1): 기본 선택(최신 기준일) = 평가 전 안내 + 최근 확정 코호트",
+              "평가 전" in _sens_default and "2026-12-21" in _sens_default, _sens_default[:200])
+        page.select_option("#histDate", "2026-12-21")
+        page.wait_for_timeout(400)
+        sens_txt = page.inner_text("#sensCard")
+        for tok in ("실제 성적", "민감도 진단", "평균", "중앙값", "최대 기여", "ex-top1", "실현 성적 대체값 아님",
+                    "신호 시각", "진입 규칙", "진입 가능", "과열·눌림 대기", "비용 가정", "0.30%", "0.35%",
+                    "-4.15%", "+0.46%", "-2.11%", "-0.68%", "-2.65%", "-1.11%", "삼진제약", "롯데지주"):
+            check(f"history(P1): 민감도 카드 '{tok}'", tok in sens_txt, sens_txt[:300])
+        check("history(P1): Track B ex-top1 마이너스 전환 한눈에",
+              "-1.11%" in sens_txt and "한 종목을 빼면" in sens_txt, sens_txt[:300])
+        check("history(P1): 신호 시각 12/21 15:30 · 평가 12/22 15:30",
+              "12/21(월) 15:30" in sens_txt and "12/22(화) 15:30" in sens_txt, sens_txt[:300])
+        check("history(P1): 진입 가능 0 · 과열·눌림 대기 5/2",
+              "진입 가능 0" in sens_txt and "과열·눌림 대기 5" in sens_txt and "과열·눌림 대기 2" in sens_txt, sens_txt[:400])
+        check("history(P1): 민감도 카드 1장", page.locator("#sensCard").count() == 1)
+        check("history(P1): 카드 포함 가로 넘침 없음",
+              page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+        page.eval_on_selector("#sensCard", "el => el.scrollIntoView({block: 'start'})")
+        page.wait_for_timeout(150)
+        page.evaluate("() => window.scrollBy(0, -70)")
+        page.wait_for_timeout(120)
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-p1-scorecard.png"))
+        # 근거 없는 과거 기준일은 임의로 채우지 않고 '미확인'
+        page.select_option("#histDate", "2026-12-07")
+        page.wait_for_timeout(350)
+        _sens_old = page.inner_text("#sensCard")
+        check("history(P1): 근거 없는 과거 기준일은 '미확인(—)'",
+              "미확인" in _sens_old and "ex-top1" in _sens_old and "—" in _sens_old, _sens_old[:200])
+        _latest_date = max(h["date"] for h in _D["history"])
+        page.select_option("#histDate", _latest_date)
+        page.wait_for_timeout(300)
         tap(page, "#bn-more", 250)
 
         # 3-4) 데이터 상태
@@ -1124,7 +1188,7 @@ def main():
             shutil.rmtree(td, ignore_errors=True)
 
         # =====================================================================
-        # 8) 다음 확인 시각 경과 자동 만료 — 시계를 18:00 KST로 밀어 실측
+        # 8) 신선도 만료 시각(expiresAt) 경과 자동 만료 — 시계를 만료 1분 뒤로 밀어 실측
         # =====================================================================
         ctx5 = browser.new_context(viewport={"width": 390, "height": 844})
         pg5 = ctx5.new_page()
@@ -1134,10 +1198,10 @@ def main():
         pg5.goto(url, wait_until="domcontentloaded")
         pg5.wait_for_selector("#app.on", timeout=8000)
         pg5.wait_for_timeout(400)
-        check("expire(18:00): data-verdict=unknown", pg5.get_attribute("#todayVerdict", "data-verdict") == "unknown")
+        check("expire(만료 후): data-verdict=unknown", pg5.get_attribute("#todayVerdict", "data-verdict") == "unknown")
         v5 = pg5.inner_text("#todayVerdict")
-        check("expire(18:00): ❓ 판단할 수 없어요", "❓" in v5 and "판단할 수 없어요" in v5, v5)
-        check("expire(18:00): 부제 '다음 확인 시각 경과'", "다음 확인 시각 경과" in v5, v5)
+        check("expire(만료 후): ❓ 판단할 수 없어요", "❓" in v5 and "판단할 수 없어요" in v5, v5)
+        check("expire(만료 후): 부제 '만료 시각 경과'", "만료 시각 경과" in v5, v5)
         check("expire(18:00): 가격 날짜 (만료)", pg5.inner_text("#todayPriceDate").strip() == f"{BASE_MD} 종가 (만료)",
               pg5.inner_text("#todayPriceDate"))
         check("expire(18:00): 지난 검사 결과 기준일 붙여 남김",
@@ -1158,7 +1222,7 @@ def main():
         check("expire(18:00): 데이터 상태 상세에 만료·지남 표시", "만료" in ds5 and "지남" in ds5, ds5[:300])
         ctx5.close()
 
-        # 17:54 KST — 아직 만료 전(경계값)
+        # 만료 1분 전 — 아직 만료는 아니지만 갱신 예정 시각은 지났으므로 '갱신 지연(신선도 유지)'
         ctx6 = browser.new_context(viewport={"width": 390, "height": 844})
         pg6 = ctx6.new_page()
         attach_listeners(pg6, "before_expire")
@@ -1167,12 +1231,65 @@ def main():
         pg6.goto(url, wait_until="domcontentloaded")
         pg6.wait_for_selector("#app.on", timeout=8000)
         pg6.wait_for_timeout(400)
-        check("expire(17:54): 아직 확인 완료 상태 유지",
-              pg6.get_attribute("#todayVerdict", "data-verdict") == "none" and
-              pg6.inner_text("#todayPriceDate").strip() == f"{BASE_MD} 종가 (확인됨)" and
-              pg6.inner_text("#dataStateChip").strip() == "확인 완료",
-              (pg6.get_attribute("#todayVerdict", "data-verdict"), pg6.inner_text("#todayPriceDate"), pg6.inner_text("#dataStateChip")))
+        check("delay(만료 1분 전): 결론은 판단 불가 아님(중립 유지)",
+              pg6.get_attribute("#todayVerdict", "data-verdict") == "none",
+              pg6.get_attribute("#todayVerdict", "data-verdict"))
+        check("delay(만료 1분 전): 가격 날짜 (확인됨)",
+              pg6.inner_text("#todayPriceDate").strip() == f"{BASE_MD} 종가 (확인됨)", pg6.inner_text("#todayPriceDate"))
+        check("delay(만료 1분 전): 꼬리표 '갱신 지연' · data-state=delay",
+              pg6.inner_text("#dataStateChip").strip() == "갱신 지연" and
+              pg6.get_attribute("#dataStateChip", "data-state") == "delay",
+              (pg6.inner_text("#dataStateChip"), pg6.get_attribute("#dataStateChip", "data-state")))
+        check("delay(만료 1분 전): 만료 아님(만료 꼬리표·❓ 없음)",
+              "만료" not in pg6.inner_text("#view-today").replace("만료 시각", "") and "판단할 수 없어요" not in pg6.inner_text("#view-today"),
+              pg6.inner_text("#view-today")[:200])
+        check("delay(만료 1분 전): #todayNext = 갱신 지연 문구",
+              pg6.inner_text("#todayNext").strip() == DELAY_NEXT, pg6.inner_text("#todayNext"))
+        check("delay(만료 1분 전): #todayExam = 두 축 파생 문구 유지",
+              pg6.inner_text("#todayExam").strip() == EXAMP, pg6.inner_text("#todayExam"))
+        check("delay(만료 1분 전): 4곳 data-state 일치",
+              all(v["state"] == "delay" for v in four_state(pg6).values()), four_state(pg6))
+        m6 = today_no_scroll_metrics(pg6)
+        check("delay(만료 1분 전): 390×844 스크롤 0", m6["docH"] <= m6["innerH"] + 1, m6)
         ctx6.close()
+
+        # 갱신 예정(nextUpdateAt) 1분 전 — 아직 정상(확인 완료)
+        ctx7 = browser.new_context(viewport={"width": 390, "height": 844})
+        pg7 = ctx7.new_page()
+        attach_listeners(pg7, "before_update")
+        pg7.add_init_script(AUTH_SCRIPT)
+        pg7.clock.install(time=OK_CLOCK)
+        pg7.goto(url, wait_until="domcontentloaded")
+        pg7.wait_for_selector("#app.on", timeout=8000)
+        pg7.wait_for_timeout(400)
+        check("ok(갱신 예정 1분 전): 꼬리표 '확인 완료' · data-state=ok",
+              pg7.inner_text("#dataStateChip").strip() == "확인 완료" and
+              pg7.get_attribute("#dataStateChip", "data-state") == "ok",
+              (pg7.inner_text("#dataStateChip"), pg7.get_attribute("#dataStateChip", "data-state")))
+        check("ok(갱신 예정 1분 전): #todayNext = 다음 갱신 예정 시각",
+              pg7.inner_text("#todayNext").strip() == NEXT_WHEN, pg7.inner_text("#todayNext"))
+        ctx7.close()
+
+        # 갱신 예정(nextUpdateAt) 1분 뒤 — 갱신 지연(신선도 유지), 만료 아님
+        ctx8 = browser.new_context(viewport={"width": 390, "height": 844})
+        pg8 = ctx8.new_page()
+        attach_listeners(pg8, "delay_1min")
+        pg8.add_init_script(AUTH_SCRIPT)
+        pg8.clock.install(time=DELAY_CLOCK)
+        pg8.goto(url, wait_until="domcontentloaded")
+        pg8.wait_for_selector("#app.on", timeout=8000)
+        pg8.wait_for_timeout(400)
+        check("delay(nextUpdateAt 경과·expiresAt 전): 꼬리표 '갱신 지연' · data-state=delay",
+              pg8.inner_text("#dataStateChip").strip() == "갱신 지연" and
+              pg8.get_attribute("#dataStateChip", "data-state") == "delay",
+              (pg8.inner_text("#dataStateChip"), pg8.get_attribute("#dataStateChip", "data-state")))
+        check("delay(nextUpdateAt 경과·expiresAt 전): #todayNext = 'HH:MM · 갱신 지연(신선도 유지)'",
+              pg8.inner_text("#todayNext").strip() == DELAY_NEXT, pg8.inner_text("#todayNext"))
+        check("delay(nextUpdateAt 경과·expiresAt 전): 결론·가격 날짜 유지(만료 아님)",
+              pg8.get_attribute("#todayVerdict", "data-verdict") == "none" and
+              pg8.inner_text("#todayPriceDate").strip() == f"{BASE_MD} 종가 (확인됨)",
+              (pg8.get_attribute("#todayVerdict", "data-verdict"), pg8.inner_text("#todayPriceDate")))
+        ctx8.close()
 
         # =====================================================================
         # 9) schemaVersion / dataVersion 불일치 · 구형 data.js 캐시 방어
@@ -1230,8 +1347,12 @@ def main():
             d.pop("summary", None)
 
         scenarios = [
-            ("만료 직전", BEFORE_CLOCK, mut_none, "ok", "확인 완료",
+            ("갱신 예정 직전", OK_CLOCK, mut_none, "ok", "확인 완료",
              f"{BASE_MD} 종가 (확인됨)", EXAMP, NEXT_WHEN),
+            ("갱신 지연(신선도 유지)", DELAY_CLOCK, mut_none, "delay", "갱신 지연",
+             f"{BASE_MD} 종가 (확인됨)", EXAMP, DELAY_NEXT),
+            ("만료 직전(갱신 지연)", BEFORE_CLOCK, mut_none, "delay", "갱신 지연",
+             f"{BASE_MD} 종가 (확인됨)", EXAMP, DELAY_NEXT),
             ("만료 후", EXPIRE_CLOCK, mut_none, "expired", "만료",
              f"{BASE_MD} 종가 (만료)", f"{BASE_MD} 기준 · {EXAMP}", NEXT_WHEN + " · 지남"),
             ("schemaVersion 불일치", MID_CLOCK, mut_schema_bad, "unknown", "미확인",

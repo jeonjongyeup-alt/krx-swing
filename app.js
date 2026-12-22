@@ -4522,13 +4522,13 @@
   }
 
   /* 두 축(데이터 검사 완료 · 진입 가능)에서 파생한 요약 — 진입 후보 0개일 때 '통과' 단독 문구 금지(2026-12-23 P1) */
-  function examTwoAxisText(n) {
+  function examTwoAxisText(n, nofail) {
     var s = (D.summary && typeof D.summary === "object") ? D.summary : {};
     var dq = (s.dataQuality && typeof s.dataQuality === "object") ? s.dataQuality : null;
     var el = (s.eligibility && typeof s.eligibility === "object") ? s.eligibility : null;
     var total = (dq && typeof dq.total === "number") ? dq.total : n;
-    var checked = (dq && typeof dq.checked === "number") ? dq.checked : n;
-    var dqWord = dq ? ("데이터 검사 " + checked + "/" + total + " 완료") : ("검사 " + n + "개 완료");
+    var checked = (dq && typeof dq.checked === "number") ? dq.checked : (n - (nofail || 0));
+    var dqWord = "데이터 검사 " + checked + "/" + total + " 완료";
     var cnt = (el && typeof el.eligibleCount === "number") ? el.eligibleCount : 0;
     return dqWord + " · 진입 후보 " + cnt + "개";
   }
@@ -4551,7 +4551,7 @@
     else if (nofail > 0) text = n + "개 중 " + nofail + "개 확인 못 해 제외";
     else if (excluded === n) text = n + "개 모두 제외";
     else if (excluded > 0) text = n + "개 중 " + excluded + "개 제외";
-    else text = examTwoAxisText(n);
+    else text = examTwoAxisText(n, nofail);
     var allOut = excluded === n;
     var linkLabel = "검사한 종목 " + n + "개" + (allOut ? " (모두 제외)" : (excluded ? " (제외 " + excluded + "개)" : ""));
     return { n: n, nofail: nofail, excluded: excluded, text: text, linkLabel: linkLabel, allExcluded: allOut };
