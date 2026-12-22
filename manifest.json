@@ -30,20 +30,20 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 7,
-  "snapshot_id": "20261222T110527-r7-cf8207",
-  "generatedAt": "2026-12-22T11:05:27+09:00",
+  "run_id": 9,
+  "snapshot_id": "20261222T112619-r9-09464f",
+  "generatedAt": "2026-12-22T11:26:19+09:00",
   "publisher": "tools/update_data.py",
-  "tradeDate": "2026-12-07",
-  "baseDateLabel": "12/7(월) 종가 기준",
-  "session": "intraday",
-  "sessionLabel": "장중 점검",
-  "sessionAsOf": "2026-12-10T12:13:00+09:00",
-  "updatedAt": "2026-12-22T11:05:27+09:00",
-  "status": "stale",
-  "partial": false,
-  "stale": true,
-  "staleBusinessDays": 8,
+  "tradeDate": "2026-12-21",
+  "baseDateLabel": "12/21(월) 종가 기준",
+  "session": "close",
+  "sessionLabel": "종가 확정",
+  "sessionAsOf": "2026-12-21T15:30:00+09:00",
+  "updatedAt": "2026-12-22T11:26:19+09:00",
+  "status": "partial",
+  "partial": true,
+  "stale": false,
+  "staleBusinessDays": 1,
   "staleThresholdBusinessDays": 2,
   "krxCalendarVersion": "krx-2026-2027-v1",
   "krxSpecialOpen": {
@@ -63,7 +63,7 @@
     "specialOpenNote": "2027-01-04(월) 증시 개장식 — 정규장 10:00~15:30(개장만 1시간 연기 · 장개시전 시간외 종가매매 09:30~09:40 · KRX 2026-12-17 안내)",
     "note": "거래일(staleBusinessDays · 냉각 · 유지)은 주말과 KRX 휴장일을 제외한 매매거래일 기준 · 임시공휴일 등 확정되지 않은 휴장은 manual update 필요"
   },
-  "latestObservationAt": "2026-12-10T12:13:00+09:00",
+  "latestObservationAt": "2026-12-21T15:30:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
@@ -72,43 +72,45 @@
     "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
     "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
   ],
-  "warnings": [],
+  "warnings": [
+    "제외 분류 미수신 10종목 — 후보 통과 금지(확인 불가)"
+  ],
   "coverage": {
-    "total": 9,
+    "total": 10,
     "overall": 100.0,
     "charts": {
-      "ok": 9,
+      "ok": 10,
       "missing": 0,
       "pct": 100.0
     },
     "quotes": {
-      "ok": 9,
+      "ok": 10,
       "missing": 0,
       "pct": 100.0
     },
     "v4": {
-      "ok": 9,
+      "ok": 10,
       "missing": 0,
       "pct": 100.0
     },
     "fin": {
-      "ok": 9,
+      "ok": 10,
       "pct": 100.0
     },
     "winRate": {
-      "ok": 9,
+      "ok": 10,
       "pct": 100.0
     },
     "eligibility": {
       "passed": 0,
       "excluded": 0,
-      "unverified": 9,
+      "unverified": 10,
       "pct": 0.0,
       "items": [
         {
           "track": "A",
-          "code": "079160",
-          "name": "CJ CGV",
+          "code": "005500",
+          "name": "삼진제약",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -120,8 +122,8 @@
         },
         {
           "track": "A",
-          "code": "003490",
-          "name": "대한항공",
+          "code": "073490",
+          "name": "LIG아큐버",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -133,8 +135,8 @@
         },
         {
           "track": "A",
-          "code": "013580",
-          "name": "계룡건설",
+          "code": "032190",
+          "name": "다우데이타",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -146,8 +148,8 @@
         },
         {
           "track": "A",
-          "code": "280360",
-          "name": "롯데웰푸드",
+          "code": "032620",
+          "name": "GC메디아이",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -159,8 +161,8 @@
         },
         {
           "track": "A",
-          "code": "002790",
-          "name": "아모레퍼시픽홀딩스",
+          "code": "181710",
+          "name": "NHN",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -172,8 +174,8 @@
         },
         {
           "track": "B",
-          "code": "024110",
-          "name": "기업은행",
+          "code": "018880",
+          "name": "한온시스템",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -185,8 +187,8 @@
         },
         {
           "track": "B",
-          "code": "003690",
-          "name": "코리안리",
+          "code": "086280",
+          "name": "현대글로비스",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -198,8 +200,8 @@
         },
         {
           "track": "B",
-          "code": "005440",
-          "name": "현대지에프홀딩스",
+          "code": "004990",
+          "name": "롯데지주",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -211,8 +213,21 @@
         },
         {
           "track": "B",
-          "code": "079160",
-          "name": "CJ CGV",
+          "code": "001450",
+          "name": "현대해상",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "B",
+          "code": "010140",
+          "name": "삼성중공업",
           "status": "확인 불가",
           "reasons": [],
           "missing": [
@@ -229,34 +244,39 @@
   "symbolErrors": [],
   "components": {
     "morning": {
-      "checks": 8,
+      "checks": 0,
       "unavailable": 0,
       "open902": 0,
       "moved": 0
     },
     "charts": {
-      "skipped": true,
-      "changed": 0,
+      "skipped": false,
+      "changed": 10,
       "failed": 0
     },
     "v4": {
-      "skipped": true,
-      "ok": null
+      "skipped": false,
+      "ok": true,
+      "eligibility": {
+        "passed": 0,
+        "excluded": 0,
+        "unverified": 10
+      }
     },
     "quotes": {
       "changed": 0,
       "staleIgnored": 0,
-      "codes": 27
+      "codes": 37
     },
     "snapshot": {
       "picksA": 5,
-      "picksB": 4,
-      "quotes": 27,
-      "history": 7
+      "picksB": 5,
+      "quotes": 37,
+      "history": 8
     },
     "coverage": {
       "overall": 100.0,
-      "total": 9
+      "total": 10
     },
     "riskState": {
       "halt_state": "normal",
@@ -267,7 +287,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261222T110527-r7-cf8207"
+      "snapshot_id": "20261222T112619-r9-09464f"
     }
   },
   "validation": {
@@ -285,6 +305,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261222T110527-r7-cf8207"
+    "snapshot_id": "20261222T112619-r9-09464f"
   }
 }

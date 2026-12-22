@@ -165,7 +165,9 @@ def main():
         check("rules: 미수신 확인 불가 원칙", "확인 불가" in rules)
         check("manifest: schema v4", "schema v4" in manu)
         check("manifest: 종가 고정 원칙", "15:30 KRX 정규장 확정종가 고정" in manu)
-        check("manifest: 분류 통과/확인 불가 표시", "확인 불가 9" in manu, manu[:400])
+        _dj = json.load(open(os.path.join(REPO, "data.json"), encoding="utf-8"))
+        _unv = (((_dj.get("manifest") or {}).get("coverage") or {}).get("eligibility") or {}).get("unverified")
+        check("manifest: 분류 통과/확인 불가 표시", f"확인 불가 {_unv}" in manu, manu[:400])
 
         # ---------- 2) 보유 JSON 백업/복원 ----------
         page.click("#tabbtn-holdings")

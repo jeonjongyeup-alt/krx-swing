@@ -100,6 +100,10 @@ class OutOfOrderRetryTest(unittest.TestCase):
     def _after_1213(self, d):
         d["meta"]["baseDate"] = "2026-12-07"
         d["quotes"] = {}
+        # 픽 로딩 순서와 무관하게 고정 종목(024110 · 종가 18990)으로 시세 전환을 검증한다
+        p = d["tracks"]["B"]["picks"][0]
+        p["code"] = "024110"
+        p["close"] = 18990
         set_intraday(d, "2026-12-10 12:13", "2026-12-10", [
             {"code": "024110", "name": "기업은행", "track": "B", "price": 19470, "state": "정상 범위"}
         ])
@@ -149,8 +153,9 @@ class CloseTransitionTest(unittest.TestCase):
         _, d = load_fixture()
         d["meta"]["baseDate"] = "2026-12-09"
         d["meta"]["baseDateLabel"] = "12/9(수) 종가 기준"
-        p = pick_of(d, "B", "024110")
-        self.assertIsNotNone(p)
+        # 현재 기준일 픽과 무관하게 B 1번 픽을 고정 종목(024110)으로 사용한다
+        p = d["tracks"]["B"]["picks"][0]
+        p["code"] = "024110"
         p["close"] = 18000
         p["target"] = 19800
         p["stop"] = 16740
@@ -282,8 +287,9 @@ class ValidationPublishTest(unittest.TestCase):
             before = {p: sha256_of(p) for p in paths}
             self.assertTrue(all(os.path.exists(p) for p in paths))
             man = read_json(paths[2])
+            _, cur_fixture = load_fixture()
             self.assertEqual(man["schemaVersion"], 4)
-            self.assertEqual(man["tradeDate"], "2026-12-07")
+            self.assertEqual(man["tradeDate"], cur_fixture["meta"]["baseDate"])
             self.assertIn("name", man)  # PWA manifest 필드 보존
             # 공통 snapshot_id · run_id 가 세 파일에 모두 들어간다
             self.assertTrue(man.get("snapshot_id"))
@@ -351,6 +357,12 @@ class ValidationPublishTest(unittest.TestCase):
 
     def test_stale_status_by_business_days(self):
         d = self._valid_snapshot()
+        # 기준일과 무관하게 최신 관측을 2026-12-10 12:13(목) 장중으로 고정한다
+        d["meta"]["baseDate"] = "2026-12-07"
+        d["meta"].pop("closeObservedAt", None)
+        d["quotes"] = {}
+        d["morning"] = {"status": "pending", "lastRun": None, "checks": []}
+        d["intraday"] = {"asOf": "2026-12-10 12:13", "date": "2026-12-10", "rows": []}
         # 최신 관측: 2026-12-10 12:13 (목) → 같은 날은 정상
         man_ok = u.build_manifest(d, now=u.parse_kst("2026-12-10T13:00:00+09:00"))
         self.assertFalse(man_ok["stale"])
@@ -531,7 +543,8 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         self.assertEqual(djson["run_id"], max(run_ids))
         self.assertEqual(djs["snapshot_id"], man["snapshot_id"])
         self.assertEqual(djson["snapshot_id"], man["snapshot_id"])
-        self.assertEqual(djs["meta"]["baseDate"], "2026-12-07")
+        _, cur_fixture = load_fixture()
+        self.assertEqual(djs["meta"]["baseDate"], cur_fixture["meta"]["baseDate"])
 
     def test_check_snapshot_set_detects_mismatch(self):
         self._publish(run_id=self.b1, snapshot_id="snap-20-good")
@@ -578,7 +591,9 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         code_b = p2["code"]
         d["quotes"].pop(code_b, None)
         cov = u.build_coverage(d)
-        self.assertEqual(cov["total"], 9)
+        _, fx = load_fixture()
+        fx_total = sum(len((((fx.get("tracks") or {}).get(t) or {}).get("picks")) or []) for t in ("A", "B"))
+        self.assertEqual(cov["total"], fx_total)
         self.assertEqual(cov["charts"]["missing"], 1)
         self.assertEqual(cov["quotes"]["missing"], 1)
         self.assertLess(cov["overall"], 100.0)
@@ -589,8 +604,9 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         self.assertIsNotNone(pick_of(d, "A", code_b), "시세 누락 종목이 삭제되면 안 됩니다")
         self.assertTrue(all(q.get("price") != 0 for q in d["quotes"].values()))
         # manifest 에는 커버리지와 종목별 오류가 분리 기록되고 partial 로 공개된다
-        now = u.parse_kst("2026-12-10T12:30:00+09:00")
-        d["meta"]["updatedAt"] = "2026-12-10T12:00:00+09:00"
+        base = d["meta"]["baseDate"]
+        now = u.parse_kst(base + "T16:00:00+09:00")
+        d["meta"]["updatedAt"] = base + "T15:40:00+09:00"
         man = u.build_manifest(d, now=now, warnings=["차트 미해결 1건 — 직전 차트 값 유지"],
                                coverage=cov, symbol_errors=[{"code": code_a, "stage": "chart", "error": "테스트"}] + cov["missingQuotes"])
         self.assertTrue(man["partial"])
