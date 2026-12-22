@@ -30,21 +30,39 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 5,
-  "snapshot_id": "20261222T101039-r5-f587ed",
-  "generatedAt": "2026-12-22T10:10:39+09:00",
+  "run_id": 7,
+  "snapshot_id": "20261222T110527-r7-cf8207",
+  "generatedAt": "2026-12-22T11:05:27+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-07",
   "baseDateLabel": "12/7(월) 종가 기준",
   "session": "intraday",
   "sessionLabel": "장중 점검",
   "sessionAsOf": "2026-12-10T12:13:00+09:00",
-  "updatedAt": "2026-12-22T10:10:39+09:00",
+  "updatedAt": "2026-12-22T11:05:27+09:00",
   "status": "stale",
   "partial": false,
   "stale": true,
   "staleBusinessDays": 8,
   "staleThresholdBusinessDays": 2,
+  "krxCalendarVersion": "krx-2026-2027-v1",
+  "krxSpecialOpen": {
+    "2027-01-04": "10:00"
+  },
+  "krxSpecialOpenNote": "2027-01-04(월) 증시 개장식 — 정규장 10:00~15:30(개장만 1시간 연기 · 장개시전 시간외 종가매매 09:30~09:40 · KRX 2026-12-17 안내)",
+  "krxCalendar": {
+    "version": "krx-2026-2027-v1",
+    "years": [
+      2026,
+      2027
+    ],
+    "holidaysCount": 26,
+    "specialOpen": {
+      "2027-01-04": "10:00"
+    },
+    "specialOpenNote": "2027-01-04(월) 증시 개장식 — 정규장 10:00~15:30(개장만 1시간 연기 · 장개시전 시간외 종가매매 09:30~09:40 · KRX 2026-12-17 안내)",
+    "note": "거래일(staleBusinessDays · 냉각 · 유지)은 주말과 KRX 휴장일을 제외한 매매거래일 기준 · 임시공휴일 등 확정되지 않은 휴장은 manual update 필요"
+  },
   "latestObservationAt": "2026-12-10T12:13:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
@@ -249,7 +267,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261222T101039-r5-f587ed"
+      "snapshot_id": "20261222T110527-r7-cf8207"
     }
   },
   "validation": {
@@ -267,6 +285,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261222T101039-r5-f587ed"
+    "snapshot_id": "20261222T110527-r7-cf8207"
   }
 }

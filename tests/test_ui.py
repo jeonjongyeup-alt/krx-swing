@@ -101,11 +101,19 @@ def main():
         check("mobile: 리스크 스트립 비용 0.30%", "비용 0.30%" in risk_txt or "0.30%" in risk_txt, risk_txt[:200])
         check("mobile: 리스크 스트립 냉각 10거래일", "10거래일" in risk_txt, risk_txt[:200])
 
+        # 2026-12-22 2차: UI 상단 모의 관찰 배지 · KOSPI 20일선 국면 게이트
+        ms_txt = page.inner_text("#modeStrip")
+        check("mobile: 상단 모의 관찰 배지", "모의 관찰" in ms_txt, ms_txt[:200])
+        check("mobile: 상단 국면 게이트 표시", "국면 게이트" in ms_txt and "진입 허용" in ms_txt, ms_txt[:200])
+
         # Track B 전환 → 카드 배지·신호태그·본절 규칙
         page.click('#trackBar [data-track-btn="B"]')
         page.wait_for_timeout(200)
         tb = page.inner_text("#trackBBox")
         check("mobile: Track B 카드 '분류 확인 불가' 배지", "분류 확인 불가" in tb or "❔" in tb)
+        check("mobile: Track B 카드 '모의 관찰' 배지", "모의 관찰" in tb, tb[:200])
+        check("mobile: Track B 카드 국면 게이트", "Track B 신규 진입 게이트" in tb and "KOSPI 20일선" in tb, tb[:300])
+        check("mobile: Track B 카드 진입 허용", "진입 허용" in tb, tb[:300])
         # 카드 펼치기
         page.click("#trackBBox .pick .pick-head")
         page.wait_for_timeout(200)
@@ -115,6 +123,7 @@ def main():
         check("mobile: 카드 본문 2차 분할 진입 조건", "2차 분할 진입" in body and "-3~4%" in body)
         check("mobile: 카드 본문 잔여 손절선 본절 0%", "반익절 후 잔여 손절선 → 본절 0%" in body, body[:300])
         check("mobile: 카드 본문 제외 분류 확인 불가 안내", "제외 분류 미수신" in body, body[:300])
+        check("mobile: 신호 태그 RSI 가점/참고(제외 아님)", "가점/참고" in body and "제외 아님" in body, body[:400])
 
         # 아침 갭 세션·장중 세션 탭 존재
         page.click("#sessbtn-gap")
@@ -145,6 +154,12 @@ def main():
         check("rules: 시간 기준 분리", "시간 기준 분리" in rules)
         check("rules: 2단계 냉각 10거래일", "냉각 10거래일" in rules)
         check("rules: riskState model v3", "split-peak-hysteresis-v3" in rules)
+        check("rules: Track B 모의 관찰·C + KOSPI 20일선", "C + KOSPI 20일선 상회 필터 (모의 관찰)" in rules, rules[:400])
+        check("rules: 2026-07~11 PF 0.342 이력 병기", "PF 0.342" in rules and "2026-07~11" in rules)
+        check("rules: RSI 가점·참고 태그", "가점" in rules and "참고" in rules)
+        check("rules: KOSPI 20일선 게이트", "KOSPI 20일선" in rules)
+        check("rules: TOP 5 선별 규칙", "4축 점수" in rules and "20일 평균 거래대금" in rules and "종목코드" in rules, rules[:200])
+        check("rules: KRX 달력 2027-01-04 10:00", "krx-2026-2027-v1" in manu and "2027-01-04 10:00" in manu, manu[:400])
         check("rules: PIN 가림막 안내", "단순 UI 가림막" in rules)
         check("rules: 데이터 출처 안내", "15:30 KRX 정규장 종가 고정" in rules)
         check("rules: 미수신 확인 불가 원칙", "확인 불가" in rules)
@@ -262,7 +277,13 @@ def main():
                              "gapPct": 0.55, "verdictA": "진입 가능", "verdictB": "진입 가능", "openObservedAt": "09:02",
                              "source": "확정 시초가(09:02)", "note": "09:02 확정 시초가"}],
             }
-            # 이 테스트용 data는 새 snapshot_id를 쓰지 않으므로 내장 manifest와 일치시킨다(렌더 확인용)
+            # 테스트용 data는 새 snapshot_id를 쓰지 않으므로 내장 manifest와 일치시킨다(렌더 확인용)
+            # 2026-12-22 2차: 재무 확인 불가 + profitStaleDays 경과 일수 배지 표시 확인용
+            d["tracks"]["A"]["picks"][0]["profitStatus"] = "확인 불가"
+            d["tracks"]["A"]["picks"][0]["profitStale"] = True
+            d["tracks"]["A"]["picks"][0]["profitAsOf"] = "2026-12-19"
+            d["tracks"]["A"]["picks"][0]["profitStaleDays"] = 3
+            d["tracks"]["A"]["picks"][0]["profitNote"] = "테스트 — 재무 조회 실패"
             open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
             httpd2 = ThreadingHTTPServer(("127.0.0.1", PORT + 1), functools.partial(
                 type("H", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=td))
@@ -271,6 +292,9 @@ def main():
             pg2 = ctx2.new_page()
             attach_listeners(pg2, "morning")
             open_app(pg2, f"http://127.0.0.1:{PORT + 1}/index.html")
+            ptxt = pg2.inner_text("#picksBox")
+            check("profitStaleDays: 확인 불가 · 직전 정상 3일 전(2026-12-19)",
+                  "확인 불가 · 직전 정상 3일 전(2026-12-19)" in ptxt, ptxt[:400])
             pg2.click("#sessbtn-gap")
             pg2.wait_for_timeout(300)
             mtxt = pg2.inner_text("#morningBox")

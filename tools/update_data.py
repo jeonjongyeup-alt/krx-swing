@@ -71,6 +71,46 @@ DATA_SOURCES = [
 REQUIRED_PICK_FIELDS = ("rank", "name", "code", "close", "change", "target", "stop", "stop7",
                         "gapBanA", "gapBanB", "holdA", "holdB", "atr")
 STALE_BUSINESS_DAYS = 2
+# ---- KRX 거래일 달력 (버전 고정 · 2026-12-22) ------------------------------------
+# 거래일 = 평일 − KRX_HOLIDAYS. 매매거래일 기준으로만 셉니다(주말·휴장일 제외).
+# · v1(2026-12-22): 2026-12-25(성탄절) · 2026-12-31(연말 휴장 · KRX 2026-12-17 안내, 결제일 제외)
+#   · 2027-01-01(신정) + 2027년 법정 공휴일·대체공휴일(우주항공청 2027년 월력요항 ·
+#   관공서의 공휴일에 관한 규정, 2026년 노동절·제헌절 공휴일 지정 반영).
+#   ※ 2026년은 현재 판정에 필요한 연말 구간(12-25·12-31)만 수록합니다.
+#   ※ 임시공휴일·선거일·2027-12-31 연말 휴장(관례상 휴장 · KRX 공식 공고 전)처럼 확정되지 않은
+#     휴장은 여기 넣지 않았습니다 — 지정·공고되면 이 세트를 갱신하세요(manual update 필요).
+KRX_CALENDAR_VERSION = "krx-2026-2027-v1"
+KRX_CALENDAR_YEARS = (2026, 2027)
+KRX_HOLIDAYS = frozenset({
+    # 2026
+    "2026-12-25",  # 성탄절 (금)
+    "2026-12-31",  # 연말 휴장 (목) — KRX 2026-12-17 안내 · 결제일에서도 제외
+    # 2027 — 법정 공휴일
+    "2027-01-01",  # 신정 (금)
+    "2027-02-06", "2027-02-07", "2027-02-08",  # 설날 연휴 (토·일·월)
+    "2027-02-09",  # 대체공휴일(설날) (화)
+    "2027-03-01",  # 삼일절 (월)
+    "2027-05-01",  # 노동절 (토)
+    "2027-05-03",  # 대체공휴일(노동절) (월)
+    "2027-05-05",  # 어린이날 (수)
+    "2027-05-13",  # 부처님오신날 (목)
+    "2027-06-06",  # 현충일 (일) — 대체공휴일 없음
+    "2027-07-17",  # 제헌절 (토)
+    "2027-07-19",  # 대체공휴일(제헌절) (월)
+    "2027-08-15",  # 광복절 (일)
+    "2027-08-16",  # 대체공휴일(광복절) (월)
+    "2027-09-14", "2027-09-15", "2027-09-16",  # 추석 연휴 (화·수·목)
+    "2027-10-03",  # 개천절 (일)
+    "2027-10-04",  # 대체공휴일(개천절) (월)
+    "2027-10-09",  # 한글날 (토)
+    "2027-10-11",  # 대체공휴일(한글날) (월)
+    "2027-12-25",  # 기독탄신일 (토)
+    "2027-12-27",  # 대체공휴일(기독탄신일) (월)
+})
+# 개장식 등으로 정규장 개장 시각이 임시 변경되는 날 (HH:MM · KST)
+KRX_SPECIAL_OPEN = {"2027-01-04": "10:00"}
+KRX_SPECIAL_OPEN_NOTE = ("2027-01-04(월) 증시 개장식 — 정규장 10:00~15:30(개장만 1시간 연기 · "
+                         "장개시전 시간외 종가매매 09:30~09:40 · KRX 2026-12-17 안내)")
 # 규칙 상태 기계(riskState) — 2026-12-22 개선판: -18% 냉각 10거래일 + 원인 분류·재검증·수동 재개 · Track B 단독 기준
 RISK_STATE_SCHEMA = 2
 RISK_MODEL = "split-peak-hysteresis-v3"
@@ -959,30 +999,67 @@ def _latest_observation(data):
     return max(times) if times else None
 
 
-def _weekdays_after(d0, d1):
+def _is_trading_day(d):
+    """KRX 매매거래일 여부 — 평일이면서 KRX_HOLIDAYS(휴장일)가 아닌 날."""
+    return d.weekday() < 5 and d.isoformat() not in KRX_HOLIDAYS
+
+
+def _calendar_out_of_range(d0, d1=None):
+    """KRX 달력 버전이 커버하지 않는 연도가 범위에 있으면 경고 문자열(calendar_out_of_range), 없으면 None."""
+    d1 = d1 or d0
+    y0, y1 = min(d0.year, d1.year), max(d0.year, d1.year)
+    bad = [y for y in range(y0, y1 + 1) if y not in KRX_CALENDAR_YEARS]
+    if not bad:
+        return None
+    return (f"calendar_out_of_range: KRX 달력({KRX_CALENDAR_VERSION}) 범위 밖 연도 "
+            f"{','.join(map(str, bad))} — 휴장일 미반영(추정), manual update 필요")
+
+
+def _warn_once(warnings, msg):
+    if warnings is not None and msg and msg not in warnings:
+        warnings.append(msg)
+
+
+def _weekdays_after(d0, d1, warnings=None):
+    """d0 다음 날부터 d1 까지의 KRX 매매거래일 수(주말 · KRX_HOLIDAYS 제외)."""
+    _warn_once(warnings, _calendar_out_of_range(d0, d1))
     n = 0
     d = d0 + timedelta(days=1)
     while d <= d1:
-        if d.weekday() < 5:
+        if _is_trading_day(d):
             n += 1
         d += timedelta(days=1)
     return n
 
 
 # ------------------------------------------------------------------ 규칙 상태 기계(riskState)
-def _add_business_days(date_str, n):
-    """YYYY-MM-DD 에서 평일(월~금) 기준 n영업일 뒤 날짜. 해석 실패 시 None."""
+def _add_business_days(date_str, n, warnings=None):
+    """YYYY-MM-DD 에서 KRX 매매거래일 기준 n영업일 뒤 날짜(주말 · KRX_HOLIDAYS 제외). 해석 실패 시 None."""
     try:
         d = datetime.strptime(str(date_str), "%Y-%m-%d").date()
     except Exception:
         return None
+    _warn_once(warnings, _calendar_out_of_range(d, d))
     added = 0
     while added < int(n):
         d += timedelta(days=1)
-        if d.weekday() < 5:
+        if _is_trading_day(d):
             added += 1
+            _warn_once(warnings, _calendar_out_of_range(d, d))
     return d.isoformat()
 
+
+def krx_calendar_info():
+    """manifest · meta 에 노출하는 KRX 달력 정보(버전 · 범위 · 특별 개장)."""
+    return {
+        "version": KRX_CALENDAR_VERSION,
+        "years": list(KRX_CALENDAR_YEARS),
+        "holidaysCount": len(KRX_HOLIDAYS),
+        "specialOpen": dict(KRX_SPECIAL_OPEN),
+        "specialOpenNote": KRX_SPECIAL_OPEN_NOTE,
+        "note": ("거래일(staleBusinessDays · 냉각 · 유지)은 주말과 KRX 휴장일을 제외한 매매거래일 기준 · "
+                 "임시공휴일 등 확정되지 않은 휴장은 manual update 필요"),
+    }
 
 def default_risk_state(now=None, snapshot_id=None):
     now = now or datetime.now(KST)
@@ -1361,7 +1438,7 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
     warnings = list(warnings or [])
     session, session_asof, session_label = _manifest_session(data)
     obs = _latest_observation(data)
-    bdays = _weekdays_after(obs.date(), now.date()) if obs else 999
+    bdays = _weekdays_after(obs.date(), now.date(), warnings=warnings) if obs else 999
     stale = bdays >= STALE_BUSINESS_DAYS
     meta = data.get("meta") or {}
     status = "stale" if stale else ("partial" if warnings else "ok")
@@ -1382,6 +1459,10 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
         "stale": stale,
         "staleBusinessDays": bdays,
         "staleThresholdBusinessDays": STALE_BUSINESS_DAYS,
+        "krxCalendarVersion": KRX_CALENDAR_VERSION,
+        "krxSpecialOpen": dict(KRX_SPECIAL_OPEN),
+        "krxSpecialOpenNote": KRX_SPECIAL_OPEN_NOTE,
+        "krxCalendar": krx_calendar_info(),
         "latestObservationAt": iso_kst(obs) if obs else None,
         "closeRule": CLOSE_RULE,
         "missingPolicy": MISSING_POLICY,
@@ -1752,12 +1833,13 @@ def build_message(payload, data, base_changed=False):
 def main():
     args = [a for a in sys.argv[1:]]
     if not args or args[0].startswith("-"):
-        print("usage: update_data.py payload.json [--no-push] [--no-charts] [--no-v4] [--data data.js]")
+        print("usage: update_data.py payload.json [--no-push] [--no-charts] [--no-v4] [--no-recover] [--data data.js]")
         return 2
     payload_path = args[0]
     no_push = "--no-push" in args
     no_charts = "--no-charts" in args
     no_v4 = "--no-v4" in args
+    no_recover = "--no-recover" in args   # 정적 마이그레이션으로 data.js 를 먼저 고친 뒤 재공개할 때만 사용
     data_path = DATA
     if "--data" in args:
         i = args.index("--data")
@@ -1792,13 +1874,17 @@ def main():
     print(f"  · run_id {run_id} · snapshot_id {snapshot_id}")
 
     # 0b) 강제 종료로 루트 세 파일이 섞였으면 활성 포인터(ACTIVE.json)의 세트로 복원
-    try:
-        rec = recover_snapshot(data_path)
-        if rec.get("recovered"):
-            print(f"  · 스냅샷 복원 — 활성 포인터 {rec.get('snapshot_id')} 세트로 루트 복원 "
-                  f"(불일치: {', '.join(rec.get('mismatch') or [])})")
-    except Exception as e:
-        print(f"  ! 스냅샷 복원 확인 실패(계속): {type(e).__name__}: {e}")
+    #     (--no-recover: 정적 마이그레이션으로 data.js 를 먼저 고친 재공개 전용 — 복원으로 편집을 덮지 않는다)
+    if no_recover:
+        print("  · 스냅샷 복원 확인 생략(--no-recover: 정적 마이그레이션 재공개)")
+    else:
+        try:
+            rec = recover_snapshot(data_path)
+            if rec.get("recovered"):
+                print(f"  · 스냅샷 복원 — 활성 포인터 {rec.get('snapshot_id')} 세트로 루트 복원 "
+                      f"(불일치: {', '.join(rec.get('mismatch') or [])})")
+        except Exception as e:
+            print(f"  ! 스냅샷 복원 확인 실패(계속): {type(e).__name__}: {e}")
 
     header, data = load_data(data_path)
     old_base = (data.get("meta") or {}).get("baseDate")
@@ -1820,6 +1906,7 @@ def main():
     data.setdefault("meta", {})
     data["meta"]["updatedAt"] = now.strftime("%Y-%m-%dT%H:%M:%S+09:00")
     data["meta"]["updatedLabel"] = now.strftime("%Y-%m-%d %H:%M 갱신")
+    data["meta"]["krxCalendar"] = krx_calendar_info()
 
     # 3) history 정리 — 현재 기준일 스냅샷 보장, 날짜순 정렬
     ensure_current_snapshot(data)

@@ -307,10 +307,16 @@
         desc: "1차 +5% 도달 시 절반을 익절하고, 잔여 절반의 손절선을 매수단가(본절)로 상향합니다. 장중 터치가 아니라 종가가 본절 아래로 내려가면 그 종가에 청산하며, 기본 버퍼 0%, -1% 버퍼를 설정값으로 둡니다. -7%를 그대로 두지 않는 이유: +5% 절반 익절 뒤 잔여를 -7%에 두면 합계가 -1%(비용 전)로 이긴 거래가 순손실로 끝날 수 있기 때문 — 실측(2026-12-22)에서도 본절 상향이 -7% 유지보다 PF·승률이 높았습니다.", status: "합의 반영", scope: "Track B" },
       { id: "staged", name: "2회 분할 매수 50%+50%", short: "2차는 -3~4% 눌림 지지", value: "2차: -3~4% 눌림·지지 확인 시 · 손절선 이탈 시 금지",
         desc: "1차 진입 뒤 -3~4% 눌림 또는 주요 지지 확인 시 2차 50%를 넣습니다. 종가가 손절선을 이탈하면 2차 진입 금지, 갭상승 추격 물타기 금지. 잔여 손절선은 1차 본절 상향 규칙을 따릅니다.", status: "합의 반영", scope: "공통" },
-      { id: "signal", name: "Track B 신호 정량 · 시차화", short: "매집봉 20일 이력(1~10/11~20일) · CMF20>0 · RSI<30(A급)/30~35(관찰)", value: "매집봉 경과일 1~10일 / 11~20일 태그 · RSI 30~35 관찰등급 분리",
-        desc: "매집봉 = 거래량 20일 평균 2.0배↑ · 양봉 · 종가가 고가 대비 상위 30% 이내. 당일 발생이 아니라 최근 20거래일 내 이력으로 보고 경과일(1~10일/11~20일)을 태그합니다. 현재 눌림에서 CMF(20)>0, RSI(14)<30은 A급, 30~35는 관찰등급으로 분리 집계합니다.", status: "적용 중", scope: "Track B" },
-      { id: "liquidity", name: "거래대금 하한 · 구간 태그", short: "100억 미만 제외 · 100~500억 우선 · 500억 초과 허용", value: "100억 미만 제외 · 100~500억 우선 · 500억 초과 허용(태그 분리)",
-        desc: "20일 평균 거래대금 100억 원 미만은 제외하고 100~500억 구간을 우선합니다. 500억 초과는 허용하되 구간 태그를 붙여 분리 집계합니다. 2026-12-22 실측: 이 조합은 2년 500거래일 중 98.0%가 후보 0건(총 11건)이라 후보 고갈을 별도 경고로 표시합니다.", status: "적용 중", scope: "Track B" },
+      { id: "mode", name: "Track B 운용 모드 · 모의 관찰", short: "모의 관찰 (2027-01-04 10:00 개장 후 재개)", value: "모의 관찰 · 자동 주문 없음",
+        desc: "Track B는 2027-01-04(월) 10:00 개장(증시 개장식 1시간 연기)부터 `C + KOSPI 20일선 상회 필터 (모의 관찰)` 구조로 재개합니다. 실전 자금·자동 주문 없이 신호·가격·판정을 기록만 합니다. 정직한 이력: C·100억↑·ATR≤5%는 2년(2024-11~2026-11) n=9,618·승률 59.1%·평균 +0.44%·PF 1.170(왕복 0.30% 차감)이지만 2025 PF 1.319 → 2026 0.995 → 2026-07~11 PF 0.342로 약세 구간이 무너졌습니다.", status: "모의 관찰", scope: "Track B" },
+      { id: "signal", name: "Track B 신호 — C (매집봉 · CMF · ATR · 거래대금)", short: "매집봉 20일 이력 · CMF20>0 · ATR≤5% · 거래대금 100억↑ (RSI는 가점/참고)", value: "필수 4종: 매집봉 · CMF(20)>0 · ATR(14)≤5% · 20일 평균 거래대금 100억↑",
+        desc: "매집봉 = 거래량 20일 평균 2.0배↑ · 양봉 · 종가가 고가 대비 상위 30% 이내 — 최근 20거래일 내 이력으로 보고 경과일(1~10일/11~20일)을 태그합니다. 필수 신호는 매집봉 + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑이고, RSI(14)는 필수·제외 조건에서 빼서 가점·참고 태그로만 남깁니다(RSI<30 가점 · 30~35 참고 · 35 이상은 참고 없음). 2년 실측(2024-11~2026-11·500거래일): n=9,618 · 승률 59.1% · 평균 +0.44% · PF 1.170 · 빈 날 3.4% · 하루 중앙값 18건.", status: "모의 관찰", scope: "Track B" },
+      { id: "regimeGate", name: "시장 국면 게이트 · KOSPI 20일선", short: "KOSPI > 20SMA만 진입 · 하회 시 관망(신규 진입 보류)", value: "상회: 진입 허용 / 하회: 관망(신규 진입 보류)",
+        desc: "KOSPI 종합지수 종가가 20일 단순이동평균(20SMA) 위일 때만 Track B 신규 진입을 허용합니다. 하회하면 자동으로 `관망(신규 진입 보류)`으로 표시하며 모의 관찰 기록은 유지합니다. 국면 분리 실측: C·100억↑·ATR≤5%는 KOSPI 20일선 상회 PF 1.243(7,863건) vs 하회 PF 0.882(1,755건) — 상회에서만 돈을 법니다. KOSPI 일봉이 부족하면 `확인 불가(신규 진입 보류)`로 둡니다.", status: "모의 관찰", scope: "Track B" },
+      { id: "liquidity", name: "거래대금 하한 · 구간 태그", short: "100억 미만 제외 · 100~500억 우선 · 500억 초과 허용", value: "100억↑ 필수 · 100~500억 우선 · 500억 초과 허용(태그 분리)",
+        desc: "20일 평균 거래대금 100억 원 미만은 제외하고 100~500억 구간을 우선합니다. 500억 초과는 허용하되 구간 태그를 붙여 분리 집계합니다. 2년 실측: C·100억↑·ATR≤5%는 하루 중앙값 18건의 점수 풀(총 10,877건·빈 날 3.4%)이므로 상위 N 선별이 필요합니다.", status: "모의 관찰", scope: "Track B" },
+      { id: "topn", name: "상위 N 선별 · TOP 5", short: "동점·정렬: 4축 점수 → 20일 평균 거래대금 → 종목코드", value: "TOP 5 (4축 점수↓ → 20일 평균 거래대금↓ → 종목코드↑)",
+        desc: "새 Track B 기준은 하루 중앙값 18건(최대 81건) 규모의 점수 풀이라 후보 목록이 아니라 상위 N 선별이 필요합니다. 동점·정렬 규칙(4축 점수 내림차순 → 20일 평균 거래대금 내림차순 → 종목코드 오름차순, 결측은 맨 뒤)에 따른 TOP 5를 선별합니다.", status: "모의 관찰", scope: "Track B" },
       { id: "eligibility", name: "공통 제외 필터", short: "ETF·ETN·스팩·리츠·우선주·관리·경고·정지 등 · 분류 미수신 통과 금지", value: "제외 분류 미수신 시 통과 금지(확인 불가)",
         desc: "ETF·ETN·스팩·리츠·우선주, 관리종목·투자경고·투자위험·거래정지·정리매매는 후보에서 제외합니다. 제외 분류를 받지 못한 종목은 통과시키지 않고 ‘확인 불가’로 표시합니다.", status: "적용 중", scope: "공통" },
       { id: "time", name: "시간 기준 분리", short: "08:52 예상체결 · 09:02 시초가 · 15:30 정규장 종가", value: "15:30 KRX 정규장 확정종가 고정",
@@ -335,7 +341,7 @@
             '<span class="pill sm ' + (/적용/.test(String(r.status || "")) ? "ok" : "warn") + '">' + esc(r.status || "잠정") + '</span>' +
             '<span class="ri-desc">' + esc(r.desc || "") + '</span></div>';
         }).join("") + '</div>' +
-        '<p class="tiny muted">Track B(주력 후보) 단독 기준 · Track A는 모의 기록 분리. 고점 2개 분리 — 1단계는 <b>운영 고점 대비 -10%</b>(신규 진입만 중단·기존 보유는 규칙대로 청산, 10거래일 뒤 재개하며 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 <b>전역 고점 대비 -18%</b>(보유 전량 청산 · 최소 10거래일 냉각 + 원인 분류·재검증·수동 해제). 비중은 20% 정상 비중으로 시작해 완료(종료) 20건 이상 & PF &lt; 0.90이면 10%로 축소, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 비용은 왕복 0.30% 차감(0.35% 민감도) · 1차 +5% 절반 익절 후 잔여는 본절(종가) 상향 · 2차 분할은 -3~4% 눌림 지지(손절선 이탈 시 금지). ‘잠정 기준’은 2027-01-04 재개 전에 확정할 값입니다.</p>' +
+        '<p class="tiny muted">Track B(주력 후보) 단독 기준 · Track A는 모의 기록 분리. 고점 2개 분리 — 1단계는 <b>운영 고점 대비 -10%</b>(신규 진입만 중단·기존 보유는 규칙대로 청산, 10거래일 뒤 재개하며 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 <b>전역 고점 대비 -18%</b>(보유 전량 청산 · 최소 10거래일 냉각 + 원인 분류·재검증·수동 해제). 거래일은 KRX 휴장일을 제외한 매매거래일 기준 — <b>2027-01-04(월)은 10:00 개장(개장식 1시간 연기)</b>. 비중은 20% 정상 비중으로 시작해 완료(종료) 20건 이상 & PF &lt; 0.90이면 10%로 축소, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 비용은 왕복 0.30% 차감(0.35% 민감도) · 1차 +5% 절반 익절 후 잔여는 본절(종가) 상향 · 2차 분할은 -3~4% 눌림 지지(손절선 이탈 시 금지). <b>Track B는 2027-01-04 10:00 개장 후 `C + KOSPI 20일선 상회 필터 (모의 관찰)`로 재개</b>합니다.</p>' +
       '</details>';
   }
 
@@ -452,9 +458,9 @@
     { id: "rs", cat: "시장 지표", term: "상대강도 (지수 대비)", en: "relative strength vs index", label: "지수 대비 -6.0%p",
       short: "같은 날 지수 등락률과 그 종목 등락률의 차이입니다(%p). 마이너스면 시장보다 뒤처졌습니다.",
       app: "지수가 +6.21% 오른 날 셀트리온은 +0.23%로 -5.98%p — 자금이 다른 곳으로 간 것으로 보고 교체했습니다. 추세가 살아 있어도 상대강도가 꺾이면 후보에서 뺍니다." },
-    { id: "rsi", cat: "시장 지표", term: "RSI(14)", en: "상대강도지수", label: "RSI<30",
+    { id: "rsi", cat: "시장 지표", term: "RSI(14)", en: "상대강도지수", label: "RSI 가점/참고",
       short: "최근 14일 상승폭과 하락폭의 비율(0~100). 30 아래면 과매도, 70 위면 과열입니다.",
-      app: "Track B 는 RSI 30 미만(과매도)만 매수 후보로 씁니다. RSI 높은 과열 추격은 2년 검증에서 성적이 나빴습니다." },
+      app: "Track B 는 RSI(14)를 필수 제외 조건이 아니라 가점·참고 태그로 씁니다(2026-12-22 2차 — RSI<30 가점 · 30~35 참고 · 35 이상은 참고 없음). 필수 신호는 매집봉·CMF(20)>0·ATR(14)≤5%·거래대금 100억↑입니다." },
     { id: "atr14", cat: "시장 지표", term: "ATR(14)", en: "평균 진폭", label: "5%↑ 제외",
       short: "최근 14일 하루 변동폭(고가-저가)의 평균을 현재가 대비 %로 표시한 값입니다.",
       app: "ATR 5% 초과 종목은 Track B에서 제외하고 3% 미만은 우대합니다. 손절 -7%를 '변동성 1.0~1.2배'로 잡은 근거입니다." },
@@ -536,9 +542,9 @@
     { id: "breakeven", cat: "매매 원칙", term: "본절 상향(반익절 후)", en: "breakeven stop after half take-profit", label: "반익절 후 본절",
       short: "1차 +5%에서 절반을 팔고 남은 절반의 손절선을 매수단가(본절)로 올리는 규칙입니다.",
       app: "장중 터치가 아니라 종가가 본절 아래로 내려가면 그 종가에 청산합니다. 버퍼는 기본 0%, -1% 설정값. +5% 절반 뒤 잔여를 -7%에 그대로 두면 합계가 -1%(비용 전)가 될 수 있어, 실측(2026-12-22)에서도 본절 상향이 -7% 유지보다 PF·승률이 높았습니다." },
-    { id: "rsigrade", cat: "수급·모멘텀", term: "RSI 관찰등급", en: "RSI 30~35 watch grade", label: "RSI 30~35 관찰",
-      short: "과매도 경계 바로 위 구간을 A급(RSI<30)과 분리해 기록하는 등급입니다.",
-      app: "RSI(14)<30은 A급, 30~35는 관찰등급으로 후보 집계를 분리합니다. 실측: 2년 500거래일 A급·100억↑은 11건(98.0% 0건), 관찰등급 30~35·100억↑은 45건(91.8% 0건)입니다." },
+    { id: "rsigrade", cat: "수급·모멘텀", term: "RSI 가점·참고 태그", en: "RSI bonus / reference tag", label: "RSI<30 가점 · 30~35 참고",
+      short: "RSI(14)를 Track B 필수 조건에서 빼고 가점·참고로만 남긴 태그입니다.",
+      app: "RSI(14)<30은 가점, 30~35는 참고, 35 이상은 참고 없음으로 기록합니다. 필수·제외 조건이 아니므로 RSI가 높아도 매집봉·CMF(20)>0·ATR(14)≤5%·거래대금 100억↑을 통과하면 후보 풀에 들어갑니다(하루 중앙값 18건 → 정렬 규칙 TOP 5 선별)." },
     { id: "elig", cat: "매매 원칙", term: "제외 분류(확인 불가)", en: "eligibility", label: "분류 미수신=확인 불가",
       short: "ETF·ETN·스팩·리츠·우선주·관리·투자경고/위험·거래정지·정리매매는 후보에서 뺍니다.",
       app: "제외 분류를 받지 못한 종목은 통과시키지 않고 ‘확인 불가’로 표시합니다(분류 미수신 시 후보 통과 금지)." },
@@ -1333,6 +1339,48 @@
     document.title = (m.title || "KRX 스윙 퀀트") + " · " + (m.baseDateLabel || "");
   }
 
+  /* ---- 2026-12-22 2차: Track B = 모의 관찰 · KOSPI 20일선 시장 국면 게이트 ---- */
+  function trackBMode(t) {
+    var B = t || ((D.tracks || {}).B || {});
+    return String(B.mode || B.modeLabel || "모의 관찰");
+  }
+  function kospiGate() {
+    var mk = D.market || {};
+    var B = (D.tracks || {}).B || {};
+    return mk.kospiRegime || B.gate || null;
+  }
+  function gateBlocked(g) {
+    return !g || !g.above20Sma || /관망|보류|확인 불가/.test(String(g.status || ""));
+  }
+  function regimeGateHtml(g, title) {
+    if (!g || typeof g !== "object") return "";
+    var blocked = gateBlocked(g);
+    var st = g.status || (blocked ? "관망(신규 진입 보류)" : "진입 허용");
+    var head = (title || "시장 국면 게이트 · KOSPI 20일선") + " — " + st;
+    var nums = (g.close != null ? "KOSPI " + nf(g.close, 2) : "KOSPI —") +
+      (g.sma20 != null ? " vs 20SMA " + nf(g.sma20, 2) : "") +
+      (g.diffPct != null ? " (" + (Number(g.diffPct) >= 0 ? "+" : "") + Number(g.diffPct).toFixed(2) + "%)" : "") +
+      (g.asOf ? " · " + g.asOf : "");
+    return '<div class="gate-box ' + (blocked ? "warn" : "ok") + '" role="group">' +
+      '<b class="gt">' + esc(head) + '</b> <span class="num">' + esc(nums) + '</span>' +
+      '<div class="tiny muted">' + esc(g.rule || "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)") +
+      (blocked ? '<br><b style="color:var(--warn)">관망(신규 진입 보류)</b> — 신규 진입은 보류하고 모의 관찰 기록만 유지합니다.' : '') + '</div></div>';
+  }
+  function renderModeStrip() {
+    var box = $("#modeStrip");
+    if (!box) return;
+    var B = (D.tracks || {}).B || {};
+    var g = kospiGate();
+    var blocked = gateBlocked(g);
+    var st = (g && g.status) || (blocked ? "확인 불가(신규 진입 보류)" : "—");
+    box.innerHTML =
+      '<span class="role-badge watch sm" title="' + esc(B.modeNote || "Track B 모의 관찰") + '">' + esc(trackBMode(B)) + '</span>' +
+      '<span class="ms-t">Track B = C + KOSPI 20일선 상회 필터</span>' +
+      '<span class="pill sm ' + (blocked ? "warn" : "ok") + '">국면 게이트: ' + esc(st) + '</span>' +
+      (g && g.close != null ? '<span class="ms-muted num">KOSPI ' + nf(g.close, 2) + (g.sma20 != null ? ' / 20SMA ' + nf(g.sma20, 2) : '') + (g.asOf ? ' · ' + esc(g.asOf) : '') + '</span>' : '') +
+      '<span class="ms-muted">자동 주문 없음</span>';
+  }
+
   /* ---- v4: 시장 폭(20/60/200일선 위 비율) — 1줄 칩 ---- */
   function breadthTone(b) {
     var t = String((b && b.tone) || "");
@@ -1399,6 +1447,7 @@
         '<div class="banner"><span class="ico">📉</span><div><b>' + esc(mk.regime || "") + '</b> — ' + esc(mk.regimeNote || "") + '</div></div>' +
         '<div class="idx-strip">' + strip + '</div>' +
         breadthHtml(mk) +
+        regimeGateHtml(mk.kospiRegime, "Track B 국면 게이트 · KOSPI 20일선") +
         hintsRow(["ema200", "high52", "rsi"]) +
         '<details class="fold">' +
           '<summary>지수 상세 · 메모 · 이번 주 변수 ' + (mk.events || []).length + '건</summary>' +
@@ -1435,9 +1484,11 @@
 
     var riskShort = riskRules().map(function (x) { return x.short || (x.name + " " + x.value); }).join(" · ");
     var rows = [
-      ["트랙 역할", "비교 관찰군 — 원안 기준 비교·관찰", "주력 후보 — 2년 OOS 검증 통과"],
+      ["트랙 역할", "비교 관찰군 — 원안 기준 비교·관찰", "주력 후보 — 모의 관찰 (2027-01-04 10:00 개장 후)"],
       ["선정 신호", A.rule && A.rule.signal, B.rule && B.rule.signal],
-      ["거래대금 필터", (A.rule && A.rule.valueFilter) || "20일 평균 15억↑", (B.rule && B.rule.valueFilter) || "—"],
+      ["거래대금 필터", (A.rule && A.rule.valueFilter) || "20일 평균 15억↑", (B.rule && B.rule.valueFilter) || "100억↑ (100~500억 우선 · 500억 초과 허용)"],
+      ["RSI(14)", "참고 지표", (B.rule && B.rule.rsi) || "가점·참고 태그 (제외 조건 아님)"],
+      ["시장 국면 필터", "기록용 — 상한 미적용", (B.rule && B.rule.gate) || "KOSPI 종가 > 20SMA일 때만 신규 진입 · 하회 시 관망(신규 진입 보류)"],
       ["시초가 갭 처리", "＋2~5% 1/3만 · ＋2% 미만 50/50 분할", "＋2% 이상 전면 진입 금지"],
       ["분할 매수", "1차 1/2 + 눌림 1/2", "리스크 관리용(2차 -3% 1회)"],
       ["리스크 규칙", "기록용 — 상한 미적용", riskShort]
@@ -1654,8 +1705,17 @@
     if (/확인 불가|조회 실패/.test(s)) {
       var stale = !!(p && (p.profitStale || (p.profitDetail && p.profitDetail.stale)));
       var asOf = p && (p.profitAsOf || (p.profitDetail && p.profitDetail.asOf));
+      var days = (p && p.profitStaleDays !== undefined && p.profitStaleDays !== null) ? Number(p.profitStaleDays) : null;
+      /* 2026-12-22: 직전 정상 profitAsOf 가 있으면 경과 일수(profitStaleDays)를 함께 — 확인 불가 자체는 그대로 */
+      var staleTxt = "";
+      if (stale && asOf) {
+        staleTxt = (days !== null && !isNaN(days))
+          ? "직전 정상 " + days + "일 전(" + asOf + ")"
+          : "직전 확인 " + asOf;
+      }
+      var label = "확인 불가" + (staleTxt ? " · " + staleTxt : "");
       var tt = [p && p.profitNote, stale && asOf ? "직전 확인 " + asOf : "", "조회 실패 — 직전 값을 현재값처럼 쓰지 않음"].filter(function (x) { return !!x; }).join(" · ");
-      return '<span class="pb warn' + (compact ? " only" : "") + '" title="' + esc(tt || "재무 확인 불가") + '">⚠' + (compact ? "" : " 확인 불가") + '</span>';
+      return '<span class="pb warn' + (compact ? " only" : "") + '" title="' + esc(tt || "재무 확인 불가") + '">⚠' + (compact ? "" : " " + esc(label)) + '</span>';
     }
     var cls = /흑자/.test(s) ? "ok" : /적자/.test(s) ? "bad" : "neu";
     var ico = /흑자/.test(s) ? "✅" : /적자/.test(s) ? "⚠️" : "⚪";
@@ -1684,12 +1744,12 @@
     var bits = [];
     bits.push("매집봉 경과 " + (t.elapsedDays != null ? t.elapsedDays + "일(" + (t.elapsedBand || "") + ")" : "20일 내 없음"));
     bits.push("CMF20 " + (t.cmf20 == null ? "—" : (t.cmf20 > 0 ? "+" : "") + Number(t.cmf20).toFixed(3)) + (t.cmfPositive ? " >0" : " ≤0"));
-    bits.push("RSI14 " + (t.rsi14 == null ? "—" : Number(t.rsi14).toFixed(1)) + " · " + (t.rsiGrade || "—"));
-    bits.push("거래대금 " + (t.tv20Eok == null ? "—" : nf(t.tv20Eok, 1) + "억") + " (" + (t.tv20Band || "—") + ")");
     bits.push("ATR " + (t.atr14Pct == null ? "—" : Number(t.atr14Pct).toFixed(2) + "%"));
+    bits.push("거래대금 " + (t.tv20Eok == null ? "—" : nf(t.tv20Eok, 1) + "억") + " (" + (t.tv20Band || "—") + ")");
+    bits.push("RSI14 " + (t.rsi14 == null ? "—" : Number(t.rsi14).toFixed(1)) + " · " + (t.rsiGrade || "—") + " (가점/참고 · 제외 아님)");
     return '<div class="tb-sig tiny" style="margin-top:6px;line-height:1.55">' +
-      '<b>Track B 신호 태그</b> — ' + esc(bits.join(" · ")) +
-      ((t.failed || []).length ? '<div class="tiny" style="color:var(--warn)">미달: ' + esc(t.failed.join(", ")) + '</div>' : '') +
+      '<b>Track B 신호 태그</b> (C · 모의 관찰) — ' + esc(bits.join(" · ")) +
+      ((t.failed || []).length ? '<div class="tiny" style="color:var(--warn)">필수 미달: ' + esc(t.failed.join(", ")) + '</div>' : '<div class="tiny" style="color:var(--ok)">필수 4종 통과</div>') +
       '<div class="tiny muted">' + esc(t.rule || "") + '</div></div>';
   }
 
@@ -2077,6 +2137,9 @@
     var all = B.picks || [];
 
     var roleB = trackRole("B");
+    var modeB = trackBMode(B);
+    var gateB = B.gate || (D.market || {}).kospiRegime || null;
+    var modeBadgeB = '<span class="role-badge watch sm" title="' + esc(B.modeNote || "Track B 모의 관찰") + '">' + esc(modeB) + '</span>';
     var roleNoteB = '<div class="role-note main"><b>' + esc(roleB.label) + '</b> — ' + esc(roleB.note) + '</div>';
     if (all.length) {
       var f = applyFilters(all, "B");
@@ -2084,8 +2147,9 @@
       var countTxt = picks.length !== all.length ? " · " + picks.length + "/" + all.length + "종목" : "";
       box.innerHTML =
         '<div class="card">' +
-          '<div class="card-head"><h2>' + esc(B.label) + ' · TOP ' + all.length + ' ' + roleBadge("B") + '</h2><span class="aside">' + esc(B.asOf || "") + ' 종가' + esc(countTxt) + '</span></div>' +
+          '<div class="card-head"><h2>' + esc(B.label) + ' · TOP ' + all.length + ' ' + roleBadge("B") + ' ' + modeBadgeB + '</h2><span class="aside">' + esc(B.asOf || "") + ' 종가' + esc(countTxt) + '</span></div>' +
           roleNoteB +
+          regimeGateHtml(gateB, "Track B 신규 진입 게이트 · KOSPI 20일선") +
           (picks.length
             ? ((B.eta ? '<p class="tiny muted" style="margin:0 0 6px">' + esc(B.eta) + '</p>' : '') +
               '<div class="wide-only">' +
@@ -2098,7 +2162,11 @@
             : filteredEmptyHtml("Track B", f.hidden)) +
           '<details class="fold"><summary>Track B 기준 · 읽는 법</summary><div class="note" style="margin-top:6px">' +
             '<b>카드 읽기</b> — 종목을 누르면 이슈·차트·투입금 계산기·선정 근거가 펼쳐집니다. 손절은 -7%, 보유 15거래일 기준입니다.<br>' +
-            esc(B.ruleText || "") + '<br><b>주력 후보</b> — 리스크 규칙: ' + esc(riskRules().map(function (x) { return x.short || (x.name + " " + x.value); }).join(" · ")) + '</div></details>' +
+            esc(B.ruleText || "") +
+            (B.selection ? '<br><b>TOP 5 선별</b> — ' + esc(B.selection.note || "") + (B.selection.sort ? ' (' + esc(B.selection.sort) + ')' : '') : '') +
+            (B.historyNote ? '<br>' + esc(B.historyNote) : '') +
+            '<br><b>운용 모드</b> — ' + esc(modeB) + (B.modeNote ? ' · ' + esc(B.modeNote) : '') +
+            '<br><b>주력 후보</b> — 리스크 규칙: ' + esc(riskRules().map(function (x) { return x.short || (x.name + " " + x.value); }).join(" · ")) + '</div></details>' +
         '</div>';
       bindPicks(box);
       bindCalc(box);
@@ -2107,10 +2175,11 @@
     }
 
     var rules = [
-      ["선정 신호", "매집봉 + CMF>0 · RSI<30 · 스퀴즈 발산 (OOS 생존 3종)"],
-      ["배제 지표", "120일 신고가·VCP 돌파·BOS 등 추격형 — OOS에서 기준선 이하"],
-      ["변동성 필터", "ATR(14) 5% 초과 제외 · ATR 3% 미만 우대"],
-      ["거래대금", "20일 평균 100~500억 구간 우선(500억↑·15~30억은 열위)"],
+      ["운용 모드", "모의 관찰 — C + KOSPI 20일선 상회 필터 (2027-01-04 10:00 개장 후 재개 · 자동 주문 없음)"],
+      ["필수 신호", "최근 20거래일 내 매집봉(거래량 2.0배↑·양봉·종가 상위 30%) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑"],
+      ["RSI(14)", "가점·참고 태그 (<30 가점 · 30~35 참고 · 필수/제외 조건 아님)"],
+      ["시장 국면 필터", "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 신규 진입 · 하회 시 관망(신규 진입 보류)"],
+      ["TOP 5 선별", "동점·정렬: 4축 점수 → 20일 평균 거래대금 → 종목코드 (하루 중앙값 18건 수준의 점수 풀)"],
       ["손절·보유", "-7% · 보유 15거래일 (2년 검증 최적 조합)"],
       ["시초가", "+2% 이상 전면 진입 금지 · -2~0% 소폭 갭하락·보합 최우선"]
     ].map(function (r) {
@@ -2119,11 +2188,12 @@
 
     $("#trackBBox").innerHTML =
       '<div class="card">' +
-        '<div class="card-head"><h2>' + esc(B.label) + ' · ' + esc(B.name) + ' ' + roleBadge("B") + '</h2><span class="aside">첫 추출 대기</span></div>' +
+        '<div class="card-head"><h2>' + esc(B.label) + ' · ' + esc(B.name) + ' ' + roleBadge("B") + ' ' + modeBadgeB + '</h2><span class="aside">첫 추출 대기</span></div>' +
         roleNoteB +
+        regimeGateHtml(gateB, "Track B 신규 진입 게이트 · KOSPI 20일선") +
         '<div class="empty"><b>' + esc(B.eta || "추출 예정") + '</b>' + esc(B.etaNote || "") + '</div>' +
         '<div class="tbl-wrap" style="margin-top:10px"><table class="min"><tbody>' + rules + '</tbody></table></div>' +
-        hintsRow(["maip", "cmf", "rsi", "squeeze", "high120", "vcp", "bos", "atr14", "value20"]) +
+        (B.historyNote ? '<div class="note" style="margin-top:10px">' + esc(B.historyNote) + '</div>' : '') +
         '<div class="note" style="margin-top:10px"><b>왜 따로 뽑나</b> — 2년 검증에서 원안(4축 합산·-5% 손절)은 적중률 27.4%·PF 0.93으로 무작위 진입과 사실상 같았습니다. OOS에서 살아남은 패턴만으로 다시 뽑아 원안과 나란히 성적을 비교하기 위한 트랙입니다.</div>' +
       '</div>';
   }
@@ -2462,7 +2532,7 @@
               '<div class="tiny muted" style="margin-top:2px;line-height:1.45">' + esc(r.desc || "") + '</div></td>' +
             '<td class="r nw"><b>' + esc(r.value || "—") + '</b></td></tr>';
         }).join("") + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">2026-12-22 개선판 반영: <b>비용 0.30%</b>(세금 0.20 + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p · 0.35% 민감도) · <b>1차 +5% 절반 익절 후 잔여 본절 상향</b>(종가 기준, 버퍼 0% 기본·-1% 설정값) · <b>2회 분할 50%+50%</b>(2차 -3~4% 눌림 지지, 손절선 이탈 시 금지) · <b>고점 2개 분리</b>(1단계 운영 고점 -10% → 10거래일 뒤 재개·운영 고점 리셋 / 2단계 전역 고점 -18% → 최소 10거래일 냉각 + 원인 분류·재검증·수동 해제) · <b>단계적 비중</b>(20% 정상 시작, 종료 20건 이상 &amp; PF &lt; 0.90 → 10% 축소, PF ≥ 1.10 → 20% 복귀) · <b>Track B 신호 정량·시차화</b>(최근 20거래일 내 매집봉 경과일 1~10/11~20일 · CMF20&gt;0 · RSI14&lt;30 A급 / 30~35 관찰등급 · 거래대금 100억 미만 제외·100~500억 우선·500억 초과 허용 · ATR 5% 초과 제외) · <b>공통 제외 필터</b>(ETF·ETN·스팩·리츠·우선주·관리·투자경고/위험·거래정지·정리매매 — 분류 미수신은 통과 금지·확인 불가) · 동점이면 4축 점수 → 거래대금 → 종목코드 순으로 고정합니다. ‘잠정 기준’은 2027-01-04 재개 전 확정할 값입니다.</p>' + psNote +
+        '<p class="tiny muted" style="margin:8px 0 0">2026-12-22 2차 반영(개선판 + 구조 전환): <b>Track B = C + KOSPI 20일선 상회 필터 (모의 관찰)</b> — 필수 <b>매집봉(최근 20거래일 · 거래량 2.0배↑ · 양봉 · 종가 상위 30%) + CMF(20)&gt;0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑</b> · <b>RSI(14)&lt;30 가점 / 30~35 참고 태그(제외 조건 아님)</b> · <b>KOSPI 종가 &gt; 20SMA일 때만 신규 진입, 하회 시 관망(신규 진입 보류)</b> · 하루 중앙값 18건 점수 풀에서 <b>TOP 5 선별(4축 점수 → 20일 평균 거래대금 → 종목코드)</b> · <b>정직한 이력: 2026-07~11 구간 PF 0.342 약세</b>(2년 전체 PF 1.170 · n=9,618 · 승률 59.1% · 왕복 0.30% 차감, 상회 PF 1.243 vs 하회 0.882) · <b>모의 관찰</b>(자동 주문 없음 · 2027-01-04(월) 10:00 개장 후 재개) · <b>비용 0.30%</b>(세금 0.20 + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p · 0.35% 민감도) · <b>1차 +5% 절반 익절 후 잔여 본절 상향</b>(종가 기준, 버퍼 0% 기본·-1% 설정값) · <b>2회 분할 50%+50%</b>(2차 -3~4% 눌림 지지, 손절선 이탈 시 금지) · <b>고점 2개 분리</b>(1단계 운영 고점 -10% → 10거래일 뒤 재개·운영 고점 리셋 / 2단계 전역 고점 -18% → 최소 10거래일 냉각 + 원인 분류·재검증·수동 해제) · <b>단계적 비중</b>(20% 정상 시작, 종료 20건 이상 &amp; PF &lt; 0.90 → 10% 축소, PF ≥ 1.10 → 20% 복귀) · <b>공통 제외 필터</b>(ETF·ETN·스팩·리츠·우선주·관리·투자경고/위험·거래정지·정리매매 — 분류 미수신은 통과 금지·확인 불가) · 동점이면 4축 점수 → 거래대금 → 종목코드 순으로 고정합니다. 거래일 계산은 KRX 휴장일(2026-12-25·12-31 · 2027-01-01·설·추석·대체공휴일)을 제외합니다(KRX 달력 ' + esc(((D.meta || {}).krxCalendar || {}).version || "krx-2026-2027-v1") + ').</p>' + psNote +
       '</div>' +
       riskStateCardHtml();
 
@@ -2574,6 +2644,9 @@
           '<tr><th>종목별 오류</th><td>' + symHtml + '</td></tr>' +
           '<tr><th>구성</th><td class="tiny">' + compBits.map(esc).join("<br>") + '</td></tr>' +
           '<tr><th>종가 고정</th><td class="tiny">' + esc(m.closeRule || "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)") + '</td></tr>' +
+          '<tr><th>KRX 달력</th><td class="tiny">' + esc(m.krxCalendarVersion || "—") + (m.krxCalendar && m.krxCalendar.years ? ' · ' + esc(m.krxCalendar.years.join(", ")) + ' · 휴장일 ' + esc(m.krxCalendar.holidaysCount) + '일' : '') +
+            ((m.krxSpecialOpen && Object.keys(m.krxSpecialOpen).length) ? ' · <b>특별 개장 ' + Object.keys(m.krxSpecialOpen).map(function (k) { return esc(k) + ' ' + esc(m.krxSpecialOpen[k]); }).join(', ') + '</b> (' + esc(m.krxSpecialOpenNote || "개장식 1시간 연기") + ')' : '') +
+            ' <span class="muted">— ' + esc((m.krxCalendar && m.krxCalendar.note) || "거래일은 주말과 KRX 휴장일을 제외한 매매거래일 기준 · 임시공휴일은 manual update 필요") + '</span></td></tr>' +
           '<tr><th>미수신 원칙</th><td class="tiny">' + esc(m.missingPolicy || "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)") + '</td></tr>' +
           ((m.dataSources || []).length ? '<tr><th>데이터 출처</th><td class="tiny"><ul class="small" style="margin:0;padding-left:15px;line-height:1.5">' + m.dataSources.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></td></tr>' : '') +
           '<tr><th>공개 방식</th><td class="tiny muted">스테이징한 버전 세트(.snapshots/{snapshot_id}/) 검증 → 단일 활성 포인터(ACTIVE.json) 원자 전환 → 루트 data.json → manifest.json → data.js 교체·파일별 SHA-256·세트 검증. 교체 중단 시 직전 정상본 복원, 강제 종료 시 다음 실행이 활성 포인터 세트로 복원(섞인 스냅샷 0건) · 더 최신 run_id 가 이미 공개됐으면 이전 run 결과는 버림</td></tr>' +
@@ -3952,6 +4025,7 @@
 
   function renderAllInner() {
     renderHeader();
+    renderModeStrip();
     renderOneLiner();
     renderMarket();
     renderCommonIssues();

@@ -71,7 +71,7 @@
 | 1차 +5% 절반 익절 후 잔여 본절 상향 | `firstTakeProfit.remainingStop` = `{mode:"breakeven_close", exitBasis:"close", bufferPct:0, price:계획가, options:[0,-1]}`. 장중 터치가 아닌 **종가 기준**, 기본 버퍼 0%·-1% 설정값. -7% 유지를 대체합니다. |
 | 2회 분할 매수 50%+50% | `stagedEntry` — 1차 50% + **-3~4% 눌림·지지 확인 시** 2차 50%, 종가가 손절선 이탈하면 2차 진입 금지(갭상승 추격 물타기 금지). 카드·규칙·계산기에 표시. |
 | 2단계(-18%) 냉각 10거래일 | `riskState` model `split-peak-hysteresis-v3` (schema 2). `resumeCooldownDays: 10`, 2단계는 **10거래일 냉각 + 원인 분류(시장 급락/신호 실패/체결·결측/기타) + 재검증 통과 + 수동 해제(manualResume) + 신선한 시세**가 모두 맞아야 재개. Track B 단독 기준(Track A 모의 기록 분리)을 UI·문서에 명시. |
-| Track B 신호 정량·시차화 | `trackBSignal` — 최근 20거래일 내 매집봉(거래량 직전 20일 평균 2.0배↑ · 양봉 · (고가−종가) ≤ 0.30×(고가−저가)) **경과일 1~10일 / 11~20일** 태그 · CMF(20)>0 · RSI(14)<30 A급 / 30~35 관찰등급 분리 · 20일 평균 거래대금 100억 미만 제외 · 100~500억 우선 · 500억 초과 허용(구간 태그 분리). |
+| Track B 신호 정량·시차화 | `trackBSignal` — 최근 20거래일 내 매집봉(거래량 직전 20일 평균 2.0배↑ · 양봉 · (고가−종가) ≤ 0.30×(고가−저가)) **경과일 1~10일 / 11~20일** 태그 · CMF(20)>0 · ATR(14)≤5% · 20일 평균 거래대금 100억↑ 필수 · RSI(14)는 **가점/참고 태그**(<30 가점 · 30~35 참고 · 제외 조건 아님, 2026-12-22 2차에서 전환) · 100~500억 우선 · 500억 초과 허용(구간 태그 분리). |
 | 공통 제외 필터 | `eligibility` — ETF·ETN·스팩·리츠·우선주(이름 규칙), 관리·투자경고·투자위험·정리매매·거래정지(`classification.json` + 유니버스 스냅샷). **분류 미수신이면 통과 금지 → `확인 불가`**(현재 네이버 시세·시총 API에는 관리/경고 분류가 없어 `classification.json`을 넣기 전까지는 확인 불가). |
 | 08:52 vs 09:02 분리 | `morning.checks`는 08:52 동시호가 예상체결가만. 없거나 09시 이후 값이면 `preOpenStatus:"unavailable"` · `preOpen:null` · `gapPct:null` · 판정 `확인 불가`(대체값 금지). 09:02 확정 시초가는 `morning.open902[]`(`kind:"open_0902"`)로 분리 저장·표시. |
 | 복원 원자성 · 스냅샷 포인터 | `update_data.py`가 `.snapshots/{snapshot_id}/` 버전 세트를 스테이징·검증 → `.snapshots/ACTIVE.json` 단일 포인터 원자 전환 → 루트 data.json → manifest.json → data.js 교체(파일별 SHA-256 + 세트 검증) → 실패 시 직전 정상본 롤백. 강제 종료로 섞였으면 다음 실행이 `recover_snapshot()`으로 활성 세트를 복원. |
@@ -84,10 +84,23 @@
 2. **08:52 vs 09:02 분리** — `normalize_morning()`이 예상체결가 로그를 검증하고, 09:02 확정 시초가는 `morning.open902[]`로 옮깁니다. `manifest.components.morning`에 checks/unavailable/open902/moved 건수 기록, 경고 문구 자동 추가.
 3. **복원 원자성 & 스냅샷 포인터** — 스테이징 세트 + `ACTIVE.json` 포인터 + `recover_snapshot()` + 프론트 JSON 체크섬 검증.
 
+#### 2026-12-22 2차 (KRX 휴장일 달력 · profitStaleDays · Track B `모의 관찰` 전환)
+
+실측 보고서 `documents/krx-swing/matrix-2026-12-22.md`(유동성 × ATR 매트릭스 · 연도/국면 분리) 반영분입니다.
+
+| 항목 | 반영 내용 |
+|---|---|
+| KRX 휴장일 달력 | `update_data.py`에 버전 달력 `KRX_CALENDAR_VERSION = "krx-2026-2027-v1"` · `KRX_HOLIDAYS`(2026-12-25 성탄절 · 2026-12-31 연말 휴장 · 2027-01-01 신정 · 2027년 법정 공휴일·설·추석·대체공휴일) · `KRX_SPECIAL_OPEN = {"2027-01-04": "10:00"}`(증시 개장식 1시간 연기 · 정규장 10:00~15:30). `_weekdays_after`/`_add_business_days`가 주말과 휴장일을 함께 건너뛰므로 `staleBusinessDays`·냉각 10거래일·유지 10거래일이 실제 매매거래일 기준이 됩니다. 달력 범위 밖 연도는 추정하지 않고 `calendar_out_of_range` 경고(manifest.warnings, manual update 필요). manifest(`krxCalendarVersion`·`krxSpecialOpen`·`krxCalendar`)와 `meta.krxCalendar`에 노출, `원칙·검증` 탭 manifest 카드에 표시. |
+| `profitStaleDays` | 재무 조회 실패 시 `profitStatus`는 `"확인 불가"` 그대로 두되(임의 대체 금지), 직전 정상 `profitAsOf`가 있으면 조회일 기준 경과 일수 `profitStaleDays`(정수)를 함께 기록. 카드 배지에 `확인 불가 · 직전 정상 3일 전(2026-12-19)`처럼 별도 표시. 직전 확인 자체가 없으면(`asOf` 없음) `profitStaleDays`도 없음. |
+| Track B 구조 전환 | Track B = **`C + KOSPI 20일선 상회 필터 (모의 관찰)`**. 필수: 최근 20거래일 내 매집봉(거래량 20일 평균 2.0배↑·양봉·종가 고가 대비 상위 30%) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑(500억 초과 허용·구간 태그 분리). **RSI(14)<30·30~35는 필수 제외 조건에서 빼고 가점/참고 태그로 전환.** |
+| 시장 국면 게이트 | `KOSPI 종가 > 20일 단순이동평균(20SMA)`일 때만 신규 진입 허용, 하회 시 `관망(신규 진입 보류)` 자동 표시(모의 관찰 기록은 유지) · 자료 부족 시 `확인 불가(신규 진입 보류)`. `market.kospiRegime` · `tracks.B.gate`(부 값은 `work/quant/data/index_hist.json` KOSPI 일봉으로 계산). |
+| 모의 관찰 배지 · TOP 5 | UI 상단 모드 스트립 · Track B 카드 머리에 **`모의 관찰`** 배지. `원칙·검증`에 2026-07~11 구간 PF 0.342 약세 이력(2년 PF 1.170 · n=9,618 · 상회 1.243 vs 하회 0.882) 병기. 하루 중앙값 18건(최대 81건) 점수 풀에서 동점·정렬 규칙(4축 점수 → 20일 평균 거래대금 → 종목코드)에 따른 **TOP 5** 선별임을 `tracks.B.selection`·비교표에 명시. |
+| 정적 마이그레이션 | `tools/migrate_1222_trackb.py` → `update_data.py payload_empty_1222.json --no-v4 --no-charts --no-recover` 로 data.js·manifest·미니앱 미러·`?v=` 캐시버스팅 재공개. |
+
 #### 검증
 
-- `python3 tmp/stock-deploy/tests/test_pipeline.py` — 47개(기존 33 + 실패 주입 4종 ① 오래된 재무 캐시 ② 누락된 제외 분류 ③ 08:52 예상체결가 미수신 ④ 교체 중 강제 종료/복구 + 새 규칙 상태·분류 커버리지 등).
-- `python3 tmp/stock-deploy/tests/test_ui.py` — Playwright 53개(모바일 390px · PC 1280px · 콘솔 에러 0건 · JSON 백업/복원 정상·손상 3종 · 08:52 미수신/09:02 분리 렌더).
+- `python3 tmp/stock-deploy/tests/test_pipeline.py` — **59개** (기존 47 + 12: KRX 휴장일 거래일 계산·manifest staleBusinessDays 2027-01-01/01-04 · `calendar_out_of_range` 경고 · `profitStaleDays` 경과 일수 · KOSPI 20일선 하회 시 `관망(신규 진입 보류)` 게이트 · RSI 가점/참고 태그).
+- `python3 tmp/stock-deploy/tests/test_ui.py` — Playwright **66개** (모바일 390px · PC 1280px · 콘솔 에러 0건 · `모의 관찰` 배지·국면 게이트·`profitStaleDays` 배지·KRX 달력 표시 포함).
 
 데이터 갱신 규약은 `README-DATA.md`, 갱신 도구는 `tools/update_data.py`·`tools/add_charts.py`·`tools/v4_metrics.py`·`tools/eligibility.py`·`tools/sync_miniapp.py`·`tools/migrate_1222.py` 참고.
 `data.js` 구조(payload 스키마)는 v4에서도 그대로입니다.

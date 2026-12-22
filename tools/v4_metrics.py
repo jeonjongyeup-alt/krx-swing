@@ -13,7 +13,7 @@ update_data.py 가 병합 직후 attach(data) 를 호출합니다(payload 에 �
    수수료 전제(MTS 0.12%면 명목비용만 0.44%)를 함께 표기합니다.
  - profitStatus: 네이버 금융 분기 실적의 확정치(isConsensus=N)만 사용. 영업·순이익 모두 +면 흑자,
    모두 -면 적자, 부호가 갈리면 혼조. **조회 실패 시 직전 캐시를 현재값처럼 쓰지 않고 "확인 불가"**
-   (profitStale=true · profitAsOf=직전 확인일 · profitNote 에 직전 확인값을 참고로만 표기).
+   (profitStale=true · profitAsOf=직전 확인일 · profitStaleDays=조회일 기준 경과 일수 · profitNote 에 직전 확인값을 참고로만 표기).
  - pullbackEntry: 당일 등락 +5% 이상 또는 20일선 이격 +8% 이상이면 '눌림 대기'(종가 -5~-8% 구간,
    5·20일선이 구간에 붙어 있으면 구간에 포함), 아니면 '즉시·분할 가능' + 추격 상한(A +3% · B +2%).
  - firstTakeProfit = 매수 계획가(눌림이면 구간 상단) × 1.05. 도달 시 절반 익절, 잔여 절반 손절선은
@@ -21,8 +21,11 @@ update_data.py 가 병합 직후 attach(data) 를 호출합니다(payload 에 �
  - stagedEntry: 2회 분할 매수 50%+50% — 2차는 -3~4% 눌림·지지 확인 시, 손절선 이탈 시 2차 진입 금지.
  - winRate1y: 최근 251거래일 일봉으로 종가 진입·단일 포지션 회전(1차 +5% 절반 익절 → 잔여 본절 종가,
    같은 날 목표·손절 동시 도달 시 손절 우선, 표본 3회 미만이면 '데이터 부족').
- - trackBSignal(Track B): 최근 20거래일 내 매집봉(경과일 1~10/11~20 태그) + CMF(20)>0 + RSI(14)<30(A급)
-   / 30~35(관찰등급) · 거래대금 100억 미만 제외 · 100~500억 우선 · 500억 초과 허용(구간 태그) · ATR(14)≤5%.
+ - trackBSignal(Track B = C + KOSPI 20일선 상회 필터 · 모의 관찰): 최근 20거래일 내 매집봉(경과일 1~10/11~20 태그)
+   + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑ 이 필수. **RSI(14)는 제외 조건이 아닌 가점/참고 태그**
+   (<30 가점 · 30~35 참고). 거래대금 100~500억 우선 · 500억 초과 허용(구간 태그 분리).
+ - kospiRegime / tracks.B.gate: **시장 국면 게이트** — KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 신규 진입 허용,
+   하회 시 `관망(신규 진입 보류)`(모의 관찰 기록은 유지). 자료 부족은 `확인 불가(신규 진입 보류)`.
  - eligibility: 제외 분류(ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매) · **분류 미수신이면 통과 금지(확인 불가)**.
  - market.breadth: 일봉 200개 이상 종목의 종가가 20/60/200일 단순이평 위인 비율.
  - 1년 시뮬레이션 실패는 직전 승률을 유지합니다(계산 실패가 대시보드 갱신 자체를 막지는 않습니다).
@@ -41,6 +44,8 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TOOLS)
 WS = os.path.dirname(os.path.dirname(REPO))
 HIST_DIR = os.path.join(WS, "work", "quant", "data", "hist")
+INDEX_HIST = os.path.join(WS, "work", "quant", "data", "index_hist.json")
+KOSPI_SMA_WINDOW = 20
 FIN_CACHE = os.path.join(TOOLS, ".v4_fin_cache.json")
 UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Mobile Safari/537.36"
 COST = 0.30          # 왕복 거래비용 기본값(%) — 세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p
@@ -202,16 +207,28 @@ def _fetch_fin(code):
     return None, None, None
 
 
-def profit(code, cache, state):
+def stale_days(as_of, today=None):
+    """직전 확인일(YYYY-MM-DD)부터 조회일(YYYY-MM-DD)까지 경과 일수(정수). 음수는 0, 해석 불가면 None."""
+    today = today or datetime.now(KST).strftime("%Y-%m-%d")
+    try:
+        d0 = datetime.strptime(str(as_of)[:10], "%Y-%m-%d").date()
+        d1 = datetime.strptime(str(today)[:10], "%Y-%m-%d").date()
+        return max(0, (d1 - d0).days)
+    except Exception:
+        return None
+
+
+def profit(code, cache, state, today=None):
     """(status, note, detail) — 조회 실패 시 직전 캐시를 현재값처럼 쓰지 않고 '확인 불가'로 분리.
 
-    실패해도 직전 캐시(status·day)는 지우지 않고 detail.stale=True · detail.asOf(직전 확인일)로만 남깁니다.
+    실패해도 직전 캐시(status·day)는 지우지 않고 detail.stale=True · detail.asOf(직전 확인일) ·
+    detail.staleDays(조회일 기준 경과 일수, 정수)로만 남깁니다.
     """
-    today = datetime.now(KST).strftime("%Y-%m-%d")
+    today = today or datetime.now(KST).strftime("%Y-%m-%d")
     hit = cache.get(code) or {}
     if hit.get("day") == today and hit.get("status") not in (None, "미확인", "확인 불가"):
         det = dict(hit.get("detail") or {})
-        det.update(stale=False, asOf=hit.get("day"))
+        det.update(stale=False, asOf=hit.get("day"), staleDays=0)
         return hit.get("status"), hit.get("note"), det
 
     err = None
@@ -222,7 +239,7 @@ def profit(code, cache, state):
             state["fails"] = 0
             if status:
                 det = dict(detail or {})
-                det.update(stale=False, asOf=today)
+                det.update(stale=False, asOf=today, staleDays=0)
                 cache[code] = dict(day=today, status=status, note=note, detail=det)
                 return status, note, det
             err = "확정 실적 없음"
@@ -236,13 +253,16 @@ def profit(code, cache, state):
 
     # 실패: 직전 캐시는 참고(as-of)로만 분리하고 현재값으로 대체하지 않는다
     prev_status, prev_day = hit.get("status"), hit.get("day")
+    prev_norm = prev_status not in (None, "미확인", "확인 불가") and bool(prev_day)
+    sd = stale_days(prev_day, today) if prev_norm else None
     if prev_status:
         note = (f"재무 조회 실패({err}) — 확인 불가 · 직전 확인 {prev_day or '—'}: {prev_status}"
                 + (f" ({hit.get('note')})" if hit.get("note") else ""))
     else:
         note = f"재무 조회 실패({err}) — 확인 불가"
-    detail = dict(stale=True, asOf=prev_day, previousStatus=prev_status,
-                  previousNote=hit.get("note"), error=err, source="재무 조회 실패 — 확인 불가")
+    detail = dict(stale=True, asOf=prev_day if prev_norm else None, previousStatus=prev_status,
+                  previousNote=hit.get("note"), error=err, source="재무 조회 실패 — 확인 불가",
+                  staleDays=sd, previousNormalAsOf=(prev_day if prev_norm else None))
     if state["verbose"]:
         print(f"  · 재무 확인 불가 {code}: {note}")
     return "확인 불가", note, detail
@@ -461,8 +481,11 @@ def _atr14pct(h):
 
 
 def signal_tags(h):
-    """Track B 신호 정량·시차 태그 — 최근 20거래일 내 매집봉(경과일 1~20) + CMF20>0 + RSI14 등급 +
-    거래대금 구간 + ATR(14)% + 통과/미달 목록."""
+    """Track B 신호 태그 — `C + KOSPI 20일선 상회 필터 (모의 관찰)`.
+
+    필수: 최근 20거래일 내 매집봉(경과일 1~10/11~20일) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑.
+    RSI(14)는 제외 조건에서 빼고 **가점/참고 태그**(<30 가점 · 30~35 참고)로만 기록합니다.
+    """
     if not h or len(h["c"]) < 25:
         return None
     o, hh, ll, c, v = h["o"], h["h"], h["l"], h["c"], h["v"]
@@ -496,29 +519,143 @@ def signal_tags(h):
         tv_band = "100~500억(우선)"
     else:
         tv_band = "500억 초과(허용)"
+    # RSI(14) — 필수/제외 조건이 아니라 가점·참고 태그
     if rsi is None:
-        rsi_grade = "확인 불가"
+        rsi_grade, rsi_role, rsi_bonus = "확인 불가", "—", False
     elif rsi < 30:
-        rsi_grade = "A급(RSI<30)"
+        rsi_grade, rsi_role, rsi_bonus = "가점(RSI<30)", "가점", True
     elif rsi < 35:
-        rsi_grade = "관찰등급(RSI30~35)"
+        rsi_grade, rsi_role, rsi_bonus = "참고(RSI 30~35)", "참고", False
     else:
-        rsi_grade = "기준 밖(RSI≥35)"
+        rsi_grade, rsi_role, rsi_bonus = "참고 없음(RSI≥35)", "없음", False
     passed, failed = [], []
     def chk(label, ok):
         (passed if ok else failed).append(label)
     chk("매집봉 경과일 1~20", elapsed is not None)
     chk("CMF(20)>0", cmf is not None and cmf > 0)
-    chk("RSI(14) A급(<30)", rsi is not None and rsi < 30)
     chk("ATR(14)≤5%", atrp is not None and atrp <= 5.0)
     chk("거래대금 100억↑", tv20 is not None and tv20 >= 100e8)
     return dict(elapsedDays=elapsed, elapsedBand=band,
                 accumBarsLast20=[h["dates"][t] for t in acc_days],
                 rsi14=(round(rsi, 1) if rsi is not None else None), rsiGrade=rsi_grade,
+                rsiRole=rsi_role, rsiBonus=rsi_bonus,
                 cmf20=(round(cmf, 3) if cmf is not None else None), cmfPositive=bool(cmf is not None and cmf > 0),
                 atr14Pct=(round(atrp, 2) if atrp is not None else None),
                 tv20Eok=tv_eok, tv20Band=tv_band, passed=passed, failed=failed,
-                rule="매집봉=거래량 20일 평균 2.0배↑·양봉·종가 상위 30% 이내 · 경과일 1~10/11~20 · RSI 30~35는 관찰등급 분리 · 거래대금 100억 미만 제외·100~500억 우선·500억 초과 허용")
+                rule=("Track B = C(매집봉 20일 이력 · CMF(20)>0 · ATR(14)≤5% · 거래대금 100억↑) + KOSPI 20일선 상회 필터 · "
+                      "매집봉=거래량 20일 평균 2.0배↑·양봉·종가 상위 30% 이내 · 경과일 1~10/11~20 · "
+                      "RSI(14)는 가점/참고 태그(<30 가점 · 30~35 참고 · 제외 조건 아님) · "
+                      "거래대금 100억 미만 제외·100~500억 우선·500억 초과 허용(구간 태그 분리)"))
+
+
+# ---------------------------------------------------------------- 시장 국면 게이트 (KOSPI 20일선)
+TRACK_B_MODE = "모의 관찰"
+TRACK_B_SIGNAL_NAME = "C + KOSPI 20일선 상회 필터 (모의 관찰)"
+TRACK_B_RULE = {
+    "target": 10, "stop": 7, "hold": 15, "gapBan": 2, "gapPartial": None,
+    "atrFilter": 5,
+    "valueFilter": "100억↑ (100~500억 우선 · 500억 초과 허용 · 구간 태그 분리)",
+    "signal": ("매집봉(최근 20거래일 · 거래량 2.0배↑ · 양봉 · 종가 상위 30%) + CMF(20)>0 + ATR(14)≤5% "
+               "+ 20일 평균 거래대금 100억↑"),
+    "rsi": "가점·참고 태그 (RSI(14)<30 가점 · 30~35 참고 · 필수/제외 조건 아님)",
+    "gate": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 신규 진입 · 하회 시 관망(신규 진입 보류)",
+}
+TRACK_B_RULE_TEXT = (
+    "Track B = C + KOSPI 20일선 상회 필터 (모의 관찰) / 목표 +10%(1차 +5% 절반 익절 → 잔여 본절 종가) / "
+    "손절 -7% / 보유 15거래일 / 시초가 +2%↑ 전면 진입 금지 / "
+    "필수: 매집봉(최근 20거래일 · 거래량 2.0배↑ · 양봉 · 종가 상위 30%) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑ / "
+    "RSI(14)<30·30~35는 가점·참고 태그(제외 조건 아님) / "
+    "KOSPI 종가 > 20SMA일 때만 신규 진입, 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지) / "
+    "TOP 5는 4축 점수 → 20일 평균 거래대금 → 종목코드 순으로 선별")
+TRACK_B_MODE_NOTE = (
+    "C(매집봉+CMF>0 · 20일 거래대금 100억↑ · ATR(14)≤5%)에 KOSPI 20일선 상회 필터를 붙인 새 기준을 "
+    "모의 관찰로 기록합니다 · 2027-01-04(월) 10:00 개장(1시간 연기) 재개 후 적용 · "
+    "현재 TOP 픽은 2026-12-07 기존 기준 스냅샷 · 자동 주문 없음")
+TRACK_B_HISTORY_NOTE = (
+    "정직한 이력: C·100억↑·ATR≤5%는 2년(2024-11~2026-11) n=9,618 · 승률 59.1% · 평균 +0.44% · PF 1.170"
+    "(왕복 0.30% 차감)이지만 2025 PF 1.319 → 2026 0.995 → 2026-07~11 PF 0.342로 약세 구간이 무너졌습니다. "
+    "같은 C 조합의 국면 분리: KOSPI 20일선 상회 PF 1.243 vs 하회 0.882 — 상회에서만 진입하는 국면 필터를 붙여 모의 관찰합니다.")
+TRACK_B_SELECTION = {
+    "topN": 5,
+    "sort": "4축 점수↓ → 20일 평균 거래대금↓ → 종목코드↑",
+    "sortKeys": ["score.total", "value20", "code"],
+    "note": ("하루 중앙값 18건(최대 81건) 규모의 점수 풀에서 동점·정렬 규칙(4축 점수 → 20일 평균 거래대금 → 종목코드)에 따른 "
+             "TOP 5 선별 · 500억 초과는 허용하되 구간 태그로 분리 집계"),
+}
+
+KOSPI_GATE_RULE = ("KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · "
+                   "하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)")
+
+
+def kospi_regime(base_date=None, rows=None, index_path=None, window=KOSPI_SMA_WINDOW):
+    """KOSPI 종가 vs 20일 단순이동평균 — Track B 시장 국면 게이트.
+
+    · above20Sma True  → status "진입 허용"
+    · above20Sma False → status "관망(신규 진입 보류)"
+    · 자료 부족        → status "확인 불가(신규 진입 보류)" (추정 금지)
+    """
+    if rows is None:
+        try:
+            with open(index_path or INDEX_HIST, encoding="utf-8") as f:
+                doc = json.load(f)
+            rows = doc.get("KOSPI") if isinstance(doc, dict) else None
+        except Exception:
+            rows = None
+    use = []
+    for r in rows or []:
+        try:
+            ds = str(r[0])
+            if len(ds) == 8 and ds.isdigit():
+                ds = f"{ds[:4]}-{ds[4:6]}-{ds[6:8]}"
+            c = float(r[4])
+        except Exception:
+            continue
+        if base_date and ds > str(base_date)[:10]:
+            continue
+        if c > 0:
+            use.append((ds, c))
+    out = {"index": "KOSPI", "window": window, "rule": KOSPI_GATE_RULE,
+           "source": "work/quant/data/index_hist.json (KOSPI 일봉)"}
+    if len(use) < window:
+        out.update(asOf=use[-1][0] if use else None, close=round(use[-1][1], 2) if use else None,
+                   sma20=None, above20Sma=None, diffPct=None, label="확인 불가",
+                   status="확인 불가(신규 진입 보류)",
+                   note="KOSPI 20일선 계산에 필요한 일봉이 부족합니다 — 확인 불가로 두고 신규 진입을 보류합니다.")
+        return out
+    asof, close = use[-1]
+    sma20 = sum(c for _, c in use[-window:]) / float(window)
+    above = close > sma20
+    diff = (close / sma20 - 1) * 100 if sma20 else None
+    out.update(asOf=asof, close=round(close, 2), sma20=round(sma20, 2), above20Sma=above,
+               diffPct=(round(diff, 2) if diff is not None else None),
+               label=("KOSPI 20일선 상회" if above else "KOSPI 20일선 하회"),
+               status=("진입 허용" if above else "관망(신규 진입 보류)"),
+               note=(f"{asof} KOSPI 종가 {close:,.2f} {'>' if above else '≤'} 20SMA {sma20:,.2f} "
+                     f"({diff:+.2f}%) — "
+                     + ("Track B 신규 진입 허용(모의 관찰 기록)" if above
+                        else "관망(신규 진입 보류) · 모의 관찰 기록은 유지")))
+    return out
+
+
+def apply_track_b_profile(data, regime=None):
+    """Track B 를 `C + KOSPI 20일선 상회 필터 (모의 관찰)` 구조로 갱신하고 국면 게이트를 채웁니다."""
+    if not isinstance(data, dict):
+        return None
+    base_date = (data.get("meta") or {}).get("baseDate")
+    regime = regime or kospi_regime(base_date)
+    data.setdefault("market", {})["kospiRegime"] = dict(regime)
+    tr = (data.get("tracks") or {}).get("B")
+    if isinstance(tr, dict):
+        tr["mode"] = TRACK_B_MODE
+        tr["modeLabel"] = TRACK_B_MODE
+        tr["modeNote"] = TRACK_B_MODE_NOTE
+        tr["historyNote"] = TRACK_B_HISTORY_NOTE
+        tr["signalName"] = TRACK_B_SIGNAL_NAME
+        tr["rule"] = dict(TRACK_B_RULE)
+        tr["ruleText"] = TRACK_B_RULE_TEXT
+        tr["gate"] = dict(regime)
+        tr["selection"] = dict(TRACK_B_SELECTION)
+    return regime
 
 
 # ---------------------------------------------------------------- attach
@@ -529,11 +666,13 @@ def _rule_vals(track_obj, track):
     return float(stop), int(hold)
 
 
-def attach(data, base_date=None, verbose=True):
-    """data(dict) 의 picks[].profitStatus/…/winRate1y/trackBSignal/eligibility 와 market.breadth 를 계산해 덮어씁니다."""
+def attach(data, base_date=None, verbose=True, today=None):
+    """data(dict) 의 picks[].profitStatus/…/winRate1y/trackBSignal/eligibility, market.breadth·kospiRegime,
+    tracks.B.mode·gate·rule·selection 을 계산해 덮어씁니다. today(YYYY-MM-DD)는 경과 일수 계산 기준일."""
     if not isinstance(data, dict):
         return {}
     base_date = base_date or (data.get("meta") or {}).get("baseDate")
+    today = today or datetime.now(KST).strftime("%Y-%m-%d")
     cache = _load_fin_cache()
     state = dict(ok=0, fails=0, verbose=verbose)
     stats = dict(fin=0, pullback=0, win=0, errors=[])
@@ -552,8 +691,8 @@ def attach(data, base_date=None, verbose=True):
             except Exception:
                 continue
 
-            # 1) 재무 배지 — 조회 실패면 '확인 불가'(직전 캐시를 현재값처럼 쓰지 않음 · as-of 분리)
-            status, note, detail = profit(code, cache, state)
+            # 1) 재무 배지 — 조회 실패면 '확인 불가'(직전 캐시를 현재값처럼 쓰지 않음 · as-of · 경과 일수 분리)
+            status, note, detail = profit(code, cache, state, today=today)
             if status:
                 pick["profitStatus"] = status
                 if note:
@@ -561,6 +700,11 @@ def attach(data, base_date=None, verbose=True):
                 pick["profitDetail"] = detail
                 pick["profitStale"] = bool((detail or {}).get("stale"))
                 pick["profitAsOf"] = (detail or {}).get("asOf")
+                sd = (detail or {}).get("staleDays")
+                if pick["profitStale"] and sd is not None:
+                    pick["profitStaleDays"] = int(sd)   # 조회일 기준 경과 일수(정수) — 확인 불가는 유지
+                else:
+                    pick.pop("profitStaleDays", None)
                 if status == "확인 불가" or pick["profitStale"]:
                     stats["errors"].append({"code": code, "name": pick.get("name") or code,
                                             "error": "재무 조회 실패 — 확인 불가(직전 값 대체 안 함)"})
@@ -570,6 +714,7 @@ def attach(data, base_date=None, verbose=True):
                 pick["profitStatus"] = "확인 불가"
                 pick["profitStale"] = True
                 pick["profitNote"] = "재무 실적 없음 — 확인 불가"
+                pick.pop("profitStaleDays", None)
                 stats["errors"].append({"code": code, "name": pick.get("name") or code,
                                         "error": "재무 조회 실패 — 확인 불가"})
 
@@ -647,6 +792,17 @@ def attach(data, base_date=None, verbose=True):
     except Exception as e:
         if verbose:
             print(f"  ! 시장 폭 계산 실패: {type(e).__name__}: {e}")
+    # 5) Track B 구조 — C + KOSPI 20일선 상회 필터 (모의 관찰) · 시장 국면 게이트
+    try:
+        regime = apply_track_b_profile(data)
+        stats["kospiRegime"] = regime
+        if verbose:
+            print(f"  · KOSPI 국면 {regime.get('label')} — {regime.get('status')} "
+                  f"(종가 {regime.get('close')} / 20SMA {regime.get('sma20')} · {regime.get('asOf')})")
+    except Exception as e:
+        stats["errors"].append({"error": f"KOSPI 국면 게이트 실패: {type(e).__name__}: {e}"})
+        if verbose:
+            print(f"  ! KOSPI 국면 게이트 실패: {type(e).__name__}: {e}")
     return stats
 
 

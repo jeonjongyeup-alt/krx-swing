@@ -761,7 +761,7 @@ class RiskStateMachineTest(unittest.TestCase):
 
     def test_split_peaks_and_stale_quote_resume_block(self):
         d = self._fixture()
-        now = u.parse_kst("2027-01-08T12:30:00+09:00")
+        now = u.parse_kst("2027-01-13T12:30:00+09:00")
         # 1) 초기화
         s = u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 100.0}, now=now, snapshot_id="snap-t1")
         self.assertEqual(s["halt_state"], "normal")
@@ -799,12 +799,12 @@ class RiskStateMachineTest(unittest.TestCase):
         self.assertEqual(rs["frac_pct"], 20.0)
         self.assertEqual(rs["frac_mode"], "full")
         self.assertFalse(rs["resume_guard"]["blocked"])
-        # 5) 운영 고점 리셋 뒤에도 전역 고점 -18.1% 이면 2단계 최종 차단선이 걸린다 · 냉각 10영업일(2027-01-07)
+        # 5) 운영 고점 리셋 뒤에도 전역 고점 -18.1% 이면 2단계 최종 차단선이 걸린다 · 냉각 10거래일(2027-01-12: 12/25·12/31·1/1 휴장 제외)
         s = u.evaluate_risk_state(d, {"asOf": "2026-12-24", "equity": 81.9}, now=now, snapshot_id="snap-t5")
         rs = d["riskState"]
         self.assertEqual(rs["halt_state"], "stage2")
         self.assertEqual(rs["global_peak"], 100.0)
-        self.assertEqual(rs["resume_eligible_after"], "2027-01-07")
+        self.assertEqual(rs["resume_eligible_after"], "2027-01-12")
         # 6) 2단계: 원인 분류 없이 수동 재개 → 차단(halt_reason_missing)
         s = u.evaluate_risk_state(d, {"asOf": "2026-12-28", "equity": 81.9, "manualResume": True},
                                   now=now, snapshot_id="snap-t6")
@@ -820,15 +820,15 @@ class RiskStateMachineTest(unittest.TestCase):
         self.assertEqual(rs["halt_state"], "stage2")
         self.assertEqual(rs["resume_guard"]["reason"], "cooldown")
         # 8) 냉각 후 + 신선한 시세지만 재검증 미통과 → 차단(revalidation_required)
-        self._set_fresh_obs(d, "2027-01-07")
-        s = u.evaluate_risk_state(d, {"asOf": "2027-01-07", "equity": 81.9, "manualResume": True,
+        self._set_fresh_obs(d, "2027-01-12")
+        s = u.evaluate_risk_state(d, {"asOf": "2027-01-12", "equity": 81.9, "manualResume": True,
                                       "revalidation": {"passed": False, "note": "냉각 중 성적 미확인"}},
                                   now=now, snapshot_id="snap-t8")
         rs = d["riskState"]
         self.assertEqual(rs["halt_state"], "stage2")
         self.assertEqual(rs["resume_guard"]["reason"], "revalidation_required")
-        # 9) 냉각 10영업일 + 원인 분류 + 재검증 통과 + 수동 해제 → 재개
-        s = u.evaluate_risk_state(d, {"asOf": "2027-01-07", "equity": 81.9, "manualResume": True,
+        # 9) 냉각 10거래일 + 원인 분류 + 재검증 통과 + 수동 해제 → 재개
+        s = u.evaluate_risk_state(d, {"asOf": "2027-01-12", "equity": 81.9, "manualResume": True,
                                       "revalidation": {"passed": True, "note": "냉각 중 모의 신호 정상 · 후보 수 회복"}},
                                   now=now, snapshot_id="snap-t9")
         rs = d["riskState"]
@@ -1294,6 +1294,207 @@ class ForcedKillRecoveryTest(unittest.TestCase):
         self.assertEqual(u.check_snapshot_set(self.data_path), [])
         self.assertEqual(u._read_active(self.td)["snapshot_id"], "snap-A")
         self.assertFalse(u.recover_snapshot(self.data_path)["recovered"])
+
+
+# ------------------------------------------------------------------
+# ⑩ KRX 휴장일 달력 · 2027-01-04 10:00 개장 (2026-12-22 2차)
+# ------------------------------------------------------------------
+class KrxHolidayCalendarTest(unittest.TestCase):
+    def _obs_1230(self):
+        _, d = load_fixture()
+        d["meta"]["baseDate"] = "2026-12-30"
+        d["meta"]["baseDateLabel"] = "12/30(수) 종가 기준"
+        d.setdefault("intraday", {})["asOf"] = "2026-12-30 15:30"
+        d["intraday"]["date"] = "2026-12-30"
+        d["intraday"]["rows"] = []
+        for q in d.get("quotes", {}).values():
+            if isinstance(q, dict):
+                q["observed_at"] = "2026-12-30T15:30:00+09:00"
+        return d
+
+    def test_trading_days_skip_krx_holidays_year_end_and_2027(self):
+        self.assertIn("2026-12-25", u.KRX_HOLIDAYS)
+        self.assertIn("2026-12-31", u.KRX_HOLIDAYS)
+        self.assertIn("2027-01-01", u.KRX_HOLIDAYS)
+        self.assertEqual(u.KRX_SPECIAL_OPEN, {"2027-01-04": "10:00"})
+        self.assertEqual(u.KRX_CALENDAR_VERSION, "krx-2026-2027-v1")
+        from datetime import date
+        d0 = date(2026, 12, 30)
+        # 12-31(연말 휴장) · 1-1(신정) · 1-2~3(주말)은 거래일이 아니다
+        self.assertEqual(u._weekdays_after(d0, date(2026, 12, 31)), 0)
+        self.assertEqual(u._weekdays_after(d0, date(2027, 1, 1)), 0)
+        self.assertEqual(u._weekdays_after(d0, date(2027, 1, 3)), 0)
+        # 2027-01-04(월 · 10:00 개장)이 첫 거래일
+        self.assertEqual(u._weekdays_after(d0, date(2027, 1, 4)), 1)
+        self.assertEqual(u._weekdays_after(d0, date(2027, 1, 5)), 2)
+        self.assertEqual(u._add_business_days("2026-12-30", 1), "2027-01-04")
+        self.assertEqual(u._add_business_days("2026-12-30", 2), "2027-01-05")
+        self.assertEqual(u._add_business_days("2026-12-24", 1), "2026-12-28")  # 12-25 성탄절 건너뜀
+        self.assertEqual(u._add_business_days("2027-02-05", 1), "2027-02-10")  # 설날 연휴 + 대체공휴일(2/9)
+        self.assertEqual(u._add_business_days("2027-09-13", 1), "2027-09-17")  # 추석 연휴(9/14~16)
+
+    def test_manifest_stale_business_days_on_2027_01_01_and_01_04(self):
+        d = self._obs_1230()
+        # 2027-01-01(휴장일) 관측 기준 거래일 경과 0 → 지연 아님
+        man_0101 = u.build_manifest(d, now=u.parse_kst("2027-01-01T10:00:00+09:00"))
+        self.assertEqual(man_0101["staleBusinessDays"], 0)
+        self.assertFalse(man_0101["stale"])
+        # 2027-01-04(첫 거래일 · 10:00 개장) 09:30 점검 시점: 거래일 경과 1 → 아직 지연 아님
+        man_0104 = u.build_manifest(d, now=u.parse_kst("2027-01-04T09:30:00+09:00"))
+        self.assertEqual(man_0104["staleBusinessDays"], 1)
+        self.assertFalse(man_0104["stale"])
+        self.assertEqual(man_0104["krxCalendarVersion"], u.KRX_CALENDAR_VERSION)
+        self.assertEqual(man_0104["krxSpecialOpen"], {"2027-01-04": "10:00"})
+        self.assertIn("10:00", man_0104["krxSpecialOpenNote"])
+        # 2027-01-05: 거래일 경과 2 → 지연
+        man_0105 = u.build_manifest(d, now=u.parse_kst("2027-01-05T08:00:00+09:00"))
+        self.assertEqual(man_0105["staleBusinessDays"], 2)
+        self.assertTrue(man_0105["stale"])
+
+    def test_calendar_out_of_range_warns_instead_of_guessing(self):
+        w = []
+        n = u._weekdays_after(__import__("datetime").date(2027, 12, 29),
+                              __import__("datetime").date(2028, 1, 5), warnings=w)
+        self.assertGreaterEqual(n, 1)
+        self.assertTrue(any("calendar_out_of_range" in x for x in w), w)
+        w2 = []
+        self.assertEqual(u._add_business_days("2027-12-30", 3, warnings=w2), "2028-01-04")
+        self.assertTrue(any("calendar_out_of_range" in x for x in w2), w2)
+        d = self._obs_1230()
+        man = u.build_manifest(d, now=u.parse_kst("2028-01-05T10:00:00+09:00"))
+        self.assertTrue(any("calendar_out_of_range" in x for x in man["warnings"]), man["warnings"])
+
+
+# ------------------------------------------------------------------
+# ⑪ profitStaleDays — 확인 불가 + 직전 정상 경과 일수 (2026-12-22 2차)
+# ------------------------------------------------------------------
+class ProfitStaleDaysTest(unittest.TestCase):
+    def test_profit_stale_days_from_as_of(self):
+        orig = V._fetch_fin
+        cache = {"024110": {"day": "2026-12-19", "status": "흑자", "note": "2026.3Q 영업이익 +1억",
+                             "detail": {"period": "2026.3Q", "op": 1, "net": 1}}}
+        try:
+            V._fetch_fin = lambda code: (_ for _ in ()).throw(TimeoutError("down"))
+            st, note, det = V.profit("024110", cache, {"fails": 0, "ok": 0, "verbose": False}, today="2026-12-22")
+        finally:
+            V._fetch_fin = orig
+        self.assertEqual(st, "확인 불가")          # 확인 불가는 그대로 유지
+        self.assertTrue(det["stale"])
+        self.assertEqual(det["asOf"], "2026-12-19")
+        self.assertEqual(det["staleDays"], 3)      # 12-19 → 12-22 = 3일
+        self.assertEqual(V.stale_days("2026-12-22", "2026-12-22"), 0)
+        self.assertEqual(V.stale_days("2026-12-10", "2026-12-22"), 12)
+        self.assertIsNone(V.stale_days("", "2026-12-22"))
+
+    def test_no_previous_as_of_has_no_stale_days(self):
+        orig = V._fetch_fin
+        cache = {"024110": {"day": "2026-12-19", "status": "확인 불가", "note": "직전 실패", "detail": {}}}
+        try:
+            V._fetch_fin = lambda code: (_ for _ in ()).throw(TimeoutError("down"))
+            st, note, det = V.profit("024110", cache, {"fails": 0, "ok": 0, "verbose": False}, today="2026-12-22")
+        finally:
+            V._fetch_fin = orig
+        self.assertEqual(st, "확인 불가")
+        self.assertIsNone(det["staleDays"])
+        self.assertIsNone(det["asOf"])
+
+    def test_attach_sets_profit_stale_days_on_pick(self):
+        with tempfile.TemporaryDirectory() as td:
+            cache_path = os.path.join(td, "fin.json")
+            with open(cache_path, "w", encoding="utf-8") as f:
+                json.dump({"079160": {"day": "2026-12-19", "status": "흑자", "note": "직전", "detail": {}}}, f,
+                          ensure_ascii=False)
+            _, d = load_fixture()
+            pick = copy.deepcopy(d["tracks"]["A"]["picks"][0])
+            pick["code"], pick["name"] = "079160", "CJ CGV"
+            d["tracks"]["A"]["picks"] = [pick]
+            d["tracks"]["B"]["picks"] = []
+            for k in ("profitStatus", "profitNote", "profitDetail", "profitStale", "profitAsOf", "profitStaleDays"):
+                pick.pop(k, None)
+            orig = (V._fetch_fin, V.FIN_CACHE, V.breadth)
+            try:
+                V.FIN_CACHE = cache_path
+                V._fetch_fin = lambda code: (_ for _ in ()).throw(ConnectionError("no net"))
+                V.breadth = lambda *a, **k: None
+                V.attach(d, base_date="2026-12-07", verbose=False, today="2026-12-22")
+            finally:
+                V._fetch_fin, V.FIN_CACHE, V.breadth = orig
+            p0 = d["tracks"]["A"]["picks"][0]
+            self.assertEqual(p0["profitStatus"], "확인 불가")
+            self.assertTrue(p0["profitStale"])
+            self.assertEqual(p0["profitAsOf"], "2026-12-19")
+            self.assertEqual(p0["profitStaleDays"], 3)
+
+
+# ------------------------------------------------------------------
+# ⑫ Track B — C + KOSPI 20일선 상회 필터 (모의 관찰) · 국면 게이트
+# ------------------------------------------------------------------
+class TrackBRegimeGateTest(unittest.TestCase):
+    def _rows(self, closes):
+        from datetime import date, timedelta
+        out, d = [], date(2026, 11, 1)
+        for i, c in enumerate(closes):
+            out.append([d.strftime("%Y%m%d"), str(c), str(c), str(c), str(c), "100"])
+            d += timedelta(days=1)
+        return out
+
+    def test_kospi_below_20sma_blocks_new_entry(self):
+        rows = self._rows([100.0] * 19 + [90.0])   # 종가 90 < 20SMA 99.5
+        g = V.kospi_regime("2026-12-31", rows=rows)
+        self.assertFalse(g["above20Sma"])
+        self.assertEqual(g["label"], "KOSPI 20일선 하회")
+        self.assertEqual(g["status"], "관망(신규 진입 보류)")
+        self.assertIn("관망", g["note"])
+        self.assertIn("모의 관찰 기록은 유지", g["rule"])
+
+    def test_kospi_above_20sma_allows_entry(self):
+        rows = self._rows([100.0] * 19 + [105.0])   # 종가 105 > 20SMA 100.25
+        g = V.kospi_regime("2026-12-31", rows=rows)
+        self.assertTrue(g["above20Sma"])
+        self.assertEqual(g["status"], "진입 허용")
+
+    def test_insufficient_data_is_unconfirmed_and_blocked(self):
+        g = V.kospi_regime("2026-12-31", rows=self._rows([100.0] * 5))
+        self.assertIsNone(g["above20Sma"])
+        self.assertEqual(g["status"], "확인 불가(신규 진입 보류)")
+
+    def test_apply_track_b_profile_sets_mode_gate_rule_and_selection(self):
+        _, d = load_fixture()
+        rows = self._rows([100.0] * 19 + [90.0])
+        g = V.kospi_regime("2026-12-07", rows=rows)
+        V.apply_track_b_profile(d, g)
+        B = d["tracks"]["B"]
+        self.assertEqual(B["mode"], "모의 관찰")
+        self.assertEqual(B["gate"]["status"], "관망(신규 진입 보류)")
+        self.assertEqual(d["market"]["kospiRegime"]["above20Sma"], False)
+        self.assertIn("KOSPI", B["rule"]["gate"])
+        self.assertIn("가점", B["rule"]["rsi"])
+        self.assertIn("4축 점수", B["selection"]["sort"])
+        self.assertIn("PF 0.342", B["historyNote"])
+        # 상회로 바뀌면 같은 데이터의 게이트만 진입 허용으로 자동 전환된다
+        V.apply_track_b_profile(d, V.kospi_regime("2026-12-07", rows=self._rows([100.0] * 19 + [110.0])))
+        self.assertEqual(d["tracks"]["B"]["gate"]["status"], "진입 허용")
+
+    def test_real_index_hist_regime_on_base_date(self):
+        g = V.kospi_regime("2026-12-07")
+        if g.get("close") is None:
+            self.skipTest("index_hist.json 없음")
+        self.assertEqual(g["asOf"], "2026-12-07")
+        self.assertAlmostEqual(g["sma20"], 5113.47, places=1)
+        self.assertTrue(g["above20Sma"])
+        self.assertEqual(g["status"], "진입 허용")
+
+    def test_signal_tags_rsi_is_bonus_reference_not_requirement(self):
+        h = V.series_for("024110", "2026-12-07", 18990)
+        if not h:
+            self.skipTest("hist 캐시 없음")
+        t = V.signal_tags(h)
+        self.assertFalse(any("RSI" in f for f in t["failed"]), t["failed"])
+        self.assertNotIn("RSI(14) A급(<30)", t["passed"])
+        self.assertEqual(set(t["passed"]) | set(t["failed"]),
+                         {"매집봉 경과일 1~20", "CMF(20)>0", "ATR(14)≤5%", "거래대금 100억↑"})
+        self.assertIn(t["rsiRole"], ("가점", "참고", "없음"))
+        self.assertIn("가점", t["rule"])
 
 
 if __name__ == "__main__":

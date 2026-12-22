@@ -1181,3 +1181,23 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
 }
 @media (min-width: 720px) { .snap-warn { margin: 14px auto 0; max-width: 980px; } }
 .snap-warn b { color: var(--warn); }
+
+/* 운용 모드 · 시장 국면 게이트 스트립 (2026-12-22 2차) */
+.mode-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px;
+  padding: 6px 14px; border-bottom: 1px solid var(--line);
+  background: var(--panel); font-size: 10.5px; color: var(--txt-2);
+  line-height: 1.45; min-width: 0;
+}
+.mode-strip:empty { display: none; }
+.mode-strip .ms-t { font-weight: 700; color: var(--txt); }
+.mode-strip .ms-muted { color: var(--dim); }
+@media (min-width: 720px) { .mode-strip { padding-left: calc((100% - 1180px) / 2 + 14px); padding-right: calc((100% - 1180px) / 2 + 14px); } }
+.gate-box {
+  margin: 0 0 8px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--panel-2);
+  font-size: 10.5px; line-height: 1.55; color: var(--txt-2); word-break: keep-all;
+}
+.gate-box.ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.gate-box.warn { border-color: color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.gate-box b.gt { color: var(--txt); }
