@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 9,
-  "snapshot_id": "20261222T112619-r9-09464f",
-  "generatedAt": "2026-12-22T11:26:19+09:00",
+  "run_id": 12,
+  "snapshot_id": "20261222T141135-r12-145304",
+  "generatedAt": "2026-12-22T14:11:35+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-21",
   "baseDateLabel": "12/21(월) 종가 기준",
   "session": "close",
   "sessionLabel": "종가 확정",
   "sessionAsOf": "2026-12-21T15:30:00+09:00",
-  "updatedAt": "2026-12-22T11:26:19+09:00",
+  "updatedAt": "2026-12-22T14:11:35+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -63,6 +63,12 @@
     "specialOpenNote": "2027-01-04(월) 증시 개장식 — 정규장 10:00~15:30(개장만 1시간 연기 · 장개시전 시간외 종가매매 09:30~09:40 · KRX 2026-12-17 안내)",
     "note": "거래일(staleBusinessDays · 냉각 · 유지)은 주말과 KRX 휴장일을 제외한 매매거래일 기준 · 임시공휴일 등 확정되지 않은 휴장은 manual update 필요"
   },
+  "verification": {
+    "status": "rejected",
+    "banner": "[매수 금지 · 파이프라인 검증 전용]",
+    "trackBLabel": "관찰 트랙 (EXP-001 기각)",
+    "asOf": "2026-12-22"
+  },
   "latestObservationAt": "2026-12-21T15:30:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
@@ -73,7 +79,7 @@
     "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
   ],
   "warnings": [
-    "제외 분류 미수신 10종목 — 후보 통과 금지(확인 불가)"
+    "제외 분류 미수신·만료 10종목 — 후보 통과 금지(확인 불가·진입 차단)"
   ],
   "coverage": {
     "total": 10,
@@ -117,7 +123,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -130,7 +137,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -143,7 +151,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -156,7 +165,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -169,7 +179,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -182,7 +193,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -195,7 +207,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -208,7 +221,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -221,7 +235,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         },
         {
@@ -234,7 +249,8 @@
             "delisting",
             "investmentRisk",
             "investmentWarning",
-            "managed"
+            "managed",
+            "universeExpired"
           ]
         }
       ]
@@ -247,25 +263,23 @@
       "checks": 0,
       "unavailable": 0,
       "open902": 0,
-      "moved": 0
+      "moved": 0,
+      "sessionDate": "2026-12-22",
+      "openTime": "09:00"
     },
     "charts": {
-      "skipped": false,
-      "changed": 10,
+      "skipped": true,
+      "changed": 0,
       "failed": 0
     },
     "v4": {
-      "skipped": false,
-      "ok": true,
-      "eligibility": {
-        "passed": 0,
-        "excluded": 0,
-        "unverified": 10
-      }
+      "skipped": true,
+      "ok": null
     },
     "quotes": {
       "changed": 0,
       "staleIgnored": 0,
+      "outsideSessionIgnored": 0,
       "codes": 37
     },
     "snapshot": {
@@ -287,7 +301,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261222T112619-r9-09464f"
+      "snapshot_id": "20261222T141135-r12-145304"
     }
   },
   "validation": {
@@ -305,6 +319,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261222T112619-r9-09464f"
+    "snapshot_id": "20261222T141135-r12-145304"
   }
 }

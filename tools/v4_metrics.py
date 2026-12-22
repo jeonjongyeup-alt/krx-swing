@@ -58,20 +58,134 @@ BREAKEVEN_BUFFER_PCT = 0.0        # 0% = 본절, -1 = -1% 버퍼(설정값 · 0%
 BREAKEVEN_BUFFER_OPTIONS = (0.0, -1.0)
 TP1_PCT = 5.0
 STOP_DAYS = {"A": (5, 10), "B": (7, 15)}   # (손절 %, 보유 거래일)
+# ---- hist 무결성 · 잠정치 · 확정종가 교차검증 (2026-12-22 감사 반영) ----
+HIST_SUSPECT_VOL_MULT = 3.0      # 마지막 봉 잠정치 의심: 거래량 ≥ 직전 20봉 평균의 3.0배
+HIST_SUSPECT_WICK_PCT = 2.0      #   + (고가−종가)/종가 ≥ 2.0%
+HIST_CLOSE_MISMATCH_PCT = 0.5    # picks.close ↔ hist 확정종가 허용 오차(%)
+HIST_MARKER_VALUES = ("p", "p*", "provisional", "잠정", "true", "1", "y", "yes")
+HIST_REGULAR_CLOSE_MIN = 15 * 60 + 30   # KRX 정규장 마감 15:30 (잠정치 진행 봉 판정)
+
+# ---- 매수 금지 · 파이프라인 검증 전용 (2026-12-22 사용자 확정 · EXP-001 기각) ----
+VERIFY_BANNER = "[매수 금지 · 파이프라인 검증 전용]"
+VERIFY_STATUS = "rejected"
+TRACK_B_ROLE = "관찰 트랙 (EXP-001 기각)"
+VERIFY_SUMMARY = (
+    "Track B C(매집봉 20일 + CMF(20)>0 + ATR≤5% + 100억↑)는 무작위 기준선 A 대조에서 5개 구간 전부 "
+    "무작위 이하로 기각(EXP-001 · 매수 금지)되었습니다. 새 신호 가설이 기준선 A를 통과하기 전까지 이 대시보드는 "
+    "매수 추천이 아니라 데이터 파이프라인·잠정치 격리·모의 기록 규격 검증 전용입니다.")
+TRACK_B_ROLE_NOTE = (
+    "EXP-001 무작위 기준선 A 대조(5개 구간 전부 무작위 이하 · 2년 1.170 vs 1.273)에서 기각된 관찰 트랙입니다. "
+    "새 신호 가설이 기준선 A 95백분위를 통과할 때까지 매수 금지 — 데이터 파이프라인·잠정치 격리·모의 기록 규격 검증 전용입니다. "
+    "Track A 4축 점수는 보조 참고 기록입니다.")
+TRACK_A_ROLE_NOTE = (
+    "원안(4축 합산) 기준을 비교·관찰하기 위한 기록 트랙 — 2년 OOS PF 0.93 · MDD -50.9%. "
+    "관찰 대상은 Track B(EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)입니다.")
+VERIFY_REJECTED = [
+    {"id": "EXP-001", "hypothesis": "Track B C (매집봉 20일 + CMF(20)>0 + ATR≤5% + 100억↑)",
+     "source": "기존 개선안",
+     "result": "V2 출구 5개 구간 전부 무작위 이하 (2년 1.170 vs 1.273 · 0.0백분위 · 2025 1.5백분위 · 2026 0.0백분위)",
+     "verdict": "기각 (매수 금지)", "report": "baseline-random-check-2026-12-22.md"},
+    {"id": "EXP-002", "hypothesis": "일별 시장폭(t-1) ≥50% 보조 게이트 · 5일 기울기 · 지수-시장폭 괴리",
+     "source": "2026 전체 리뷰(수정)",
+     "result": "미래정보 제거 시 PF 1.531/0.320 증발 (2026 0.933 vs 1.078 역전 · 2년 +0.025 비유의 · 괴리 상관 +0.002)",
+     "verdict": "기각 (참고 지표만)", "report": "breadth-pit-check-2026-12-22.md"},
+    {"id": "EXP-003", "hypothesis": "단기 고유수익률 반전 (20일 초과수익률 Q1)",
+     "source": "@뮤즈 #93",
+     "result": "고정 10일 2년 평균 4.5% · PF 74.5%, Q4 최고로 비단조, 2026 1~11 0.0%",
+     "verdict": "기각", "report": "new-hypotheses-check-2026-12-22.md"},
+    {"id": "EXP-004", "hypothesis": "시장 대비 상대강도 (20일 초과수익률 Q5)",
+     "source": "@인스팅트 #91",
+     "result": "2년 PF 1.0%, 2026 전 구간 0.0% (05~11 −4.76% vs 무작위 −3.06%)",
+     "verdict": "기각", "report": "new-hypotheses-check-2026-12-22.md"},
+    {"id": "EXP-005", "hypothesis": "20일 신고가 돌파 + 거래대금 확장",
+     "source": "@인스팅트 #91",
+     "result": "2년 평균 50.0% · PF 1.0%, 2026 1~11 0.0%, 약한 확장 S1 최고(비단조)",
+     "verdict": "기각", "report": "new-hypotheses-check-2026-12-22.md"},
+]
+VERIFY_FROZEN = [
+    {"id": "OBS-001", "definition": "20일 시장조정 초과수익률 Q4 (고정 10일)", "status": "동결 관찰",
+     "rule": "2027 미사용 구간에서만 기록, 중간 임계값 변경 시 즉시 자격 소멸"},
+    {"id": "OBS-002", "definition": "20일 시장조정 초과수익률 Q1 + V2 출구", "status": "동결 관찰",
+     "rule": "사후 출구 선택 위험이 있어 승격 근거 아님, 2027 미사용 구간에서만 기록"},
+]
+VERIFY_PENDING = [
+    {"id": "EXP-006", "name": "실적공시 후 표류 (PEAD · OpenDART 연결 후)", "status": "대기",
+     "note": "OpenDART 인증키 승인 및 point-in-time 데이터 품질·커버리지 확인 완료 후 실행 · SUE 상위 20% · "
+             "rcept_no 최초 접수시각 기준 · 공시 다음 거래일 진입 · 1차 10거래일(보조 20/60) · "
+             "기준선 A 95백분위 미달 또는 0.50% 비용에서 부호 반전 시 즉시 기각"},
+    {"id": "EXP-007", "name": "수급 / 공매도 단일 팩터 (KIS 연결 후)", "status": "보류",
+     "note": "한투 비대면 계좌 개설·KIS API 발급 이후 별도 사전 등록, EXP-006과 합치지 않음"},
+]
+VERIFY_OHLCV = "OHLCV 결론: 단일 가격·거래량 지표 기반 변형 탐색은 다중검정 방지 차원에서 2026-12-22 공식 종료."
 
 _hist_memo = {}
 
 
+def _in_progress_bar(date_str, now=None):
+    """오늘(KST) 15:30 전 진행 중인 일봉 봉인가 — 잠정치."""
+    now = now or datetime.now(KST)
+    if str(date_str) != now.date().isoformat():
+        return False
+    return (now.hour * 60 + now.minute) < HIST_REGULAR_CLOSE_MIN
+
+
+def verification_profile():
+    """data.verification — experiments.md(2026-12-22 확정) 기준 매수 금지 · 파이프라인 검증 전용 상태."""
+    return {
+        "status": VERIFY_STATUS, "banner": VERIFY_BANNER, "trackBLabel": TRACK_B_ROLE,
+        "asOf": "2026-12-22", "decidedBy": "2026-12-22 사용자 확정",
+        "summary": VERIFY_SUMMARY,
+        "rejected": [dict(x) for x in VERIFY_REJECTED],
+        "frozen": [dict(x) for x in VERIFY_FROZEN],
+        "pending": [dict(x) for x in VERIFY_PENDING],
+        "ohlcvConclusion": VERIFY_OHLCV,
+        "source": "documents/krx-swing/experiments.md",
+        "rule": ("새 신호 가설이 기준선 A(같은 날짜·같은 건수 무작위 · 95백분위)를 통과하기 전까지 매수 금지 · "
+                 "파이프라인 검증 전용"),
+    }
+
+
+def apply_verification(data):
+    """data.verification 과 Track B 역할 라벨('관찰 트랙 (EXP-001 기각)')을 강제로 세팅한다."""
+    if not isinstance(data, dict):
+        return None
+    data["verification"] = verification_profile()
+    tr = data.setdefault("tracks", {})
+    b = tr.get("B") if isinstance(tr.get("B"), dict) else None
+    if b is not None:
+        b["role"] = TRACK_B_ROLE
+        b["roleLabel"] = TRACK_B_ROLE
+        b["roleNote"] = TRACK_B_ROLE_NOTE
+        b["verification"] = {"status": VERIFY_STATUS, "banner": VERIFY_BANNER}
+    a = tr.get("A") if isinstance(tr.get("A"), dict) else None
+    if a is not None:
+        a["roleNote"] = TRACK_A_ROLE_NOTE
+    rs = data.get("riskState")
+    if isinstance(rs, dict):
+        rs["appliesTo"] = "Track B 관찰 트랙 (EXP-001 기각) 단독 기준 (Track A 모의 기록 분리 · 페이퍼 규칙 상태 · 자동 주문 없음)"
+    data.setdefault("meta", {})["verification"] = {"status": VERIFY_STATUS, "banner": VERIFY_BANNER,
+                                                    "trackBLabel": TRACK_B_ROLE}
+    return data["verification"]
+
+
 # ---------------------------------------------------------------- 일봉 캐시
-def hist(code):
-    """work/quant/data/hist/{code}.csv.gz → dict(dates, o, h, l, c, v) 또는 None."""
-    if code in _hist_memo:
+def hist(code, now=None):
+    """work/quant/data/hist/{code}.csv.gz → dict(dates, o, h, l, c, v, valid, issues, ...) 또는 None.
+
+    무결성 검증(2026-12-22 감사 반영):
+      · 가격(시·고·저·종) ≤ 0 · 비유한 · 고가<저가 같은 비정상 봉 → 제외 + issue, 해당 파일은 valid=False(확인 불가)
+      · 같은 날짜 중복 → 마지막 봉만 유지(issue) · 날짜 역순 → 오름차순 정렬(issue)
+      · 잠정치 봉(7열 표시 P · 오늘(KST) 15:30 전 진행 봉) → 계산에서 격리(provisional) + issue
+      · 잠정치 의심(마지막 봉 거래량 ≥ 3.0×직전 20봉 평균 & (고가−종가)/종가 ≥ 2.0%) → suspectLast 경고
+    """
+    if now is None and code in _hist_memo:
         return _hist_memo[code]
     p = os.path.join(HIST_DIR, f"{code}.csv.gz")
     out = None
     if os.path.exists(p):
         try:
-            dates, o, h, l, c, v = [], [], [], [], [], []
+            issues = []
+            seen, order = {}, []
             with gzip.open(p, "rt", encoding="utf-8-sig") as f:
                 for ln in f:
                     ln = ln.strip()
@@ -80,28 +194,65 @@ def hist(code):
                     col = ln.split("|") if "|" in ln else ln.split(",")
                     if len(col) < 6:
                         continue
-                    d = str(col[0]).strip()
+                    col = [str(x).strip() for x in col]
+                    d = col[0]
                     if not re.fullmatch(r"\d{8}", d):
                         continue
+                    ds = f"{d[:4]}-{d[4:6]}-{d[6:]}"
                     try:
-                        dates.append(f"{d[:4]}-{d[4:6]}-{d[6:]}")
-                        o.append(float(col[1]))
-                        h.append(float(col[2]))
-                        l.append(float(col[3]))
-                        c.append(float(col[4]))
-                        v.append(float(col[5]))
+                        vals = [float(col[i]) for i in range(1, 6)]
                     except ValueError:
+                        issues.append(f"숫자 아님: {ds}")
                         continue
-            if c:
-                out = dict(dates=dates, o=o, h=h, l=l, c=c, v=v)
+                    marker = len(col) >= 7 and col[6].lower() in HIST_MARKER_VALUES
+                    if ds in seen:
+                        issues.append(f"중복 날짜 {ds} — 마지막 봉만 유지(중복 봉 제거)")
+                        order.remove(ds)
+                    seen[ds] = (vals, marker)
+                    order.append(ds)
+            dates_sorted = sorted(order)
+            if order != dates_sorted:
+                issues.append("날짜 역순 — 오름차순 정렬")
+            dates, o, h, l, c, v = [], [], [], [], [], []
+            provisional, invalid = [], []
+            for ds in dates_sorted:
+                vals, marker = seen[ds]
+                oo, hh, ll, cc, vv = vals
+                finite = all(x == x and x not in (float("inf"), float("-inf")) for x in vals)
+                if (not finite) or oo <= 0 or hh <= 0 or ll <= 0 or cc <= 0 or vv < 0 or hh < ll:
+                    invalid.append(ds)
+                    issues.append(f"비정상 가격 {ds} (시 {oo:g} · 고 {hh:g} · 저 {ll:g} · 종 {cc:g}) — 봉 제외")
+                    continue
+                if marker or _in_progress_bar(ds, now):
+                    provisional.append(ds)
+                    issues.append(f"잠정치 봉 격리 {ds}" + ("(표시 P)" if marker else "(장중 진행 봉)"))
+                    continue
+                dates.append(ds); o.append(oo); h.append(hh); l.append(ll); c.append(cc); v.append(vv)
+            valid = bool(c) and not invalid
+            if not c:
+                issues.append("유효한 일봉 없음")
+            suspect, suspect_reason = False, None
+            if len(c) >= 22:
+                avg20 = sum(v[-21:-1]) / 20.0
+                wick = (h[-1] - c[-1]) / c[-1] * 100.0 if c[-1] > 0 else 0.0
+                if avg20 > 0 and v[-1] >= HIST_SUSPECT_VOL_MULT * avg20 and wick >= HIST_SUSPECT_WICK_PCT:
+                    suspect = True
+                    suspect_reason = (f"마지막 봉({dates[-1]}) 잠정치 의심 — 거래량 {v[-1] / avg20:.1f}배 · "
+                                      f"(고가−종가)/종가 {wick:.1f}%")
+                    issues.append(suspect_reason + " · 확정 전 수치일 수 있음")
+            out = dict(dates=dates, o=o, h=h, l=l, c=c, v=v, valid=valid, issues=issues,
+                       repaired=any(("중복" in x or "역순" in x or "비정상 가격" in x) for x in issues),
+                       provisional=provisional, invalid=invalid,
+                       suspectLast=suspect, suspectReason=suspect_reason)
         except Exception:
             out = None
-    _hist_memo[code] = out
+    if now is None:
+        _hist_memo[code] = out
     return out
 
 
 def hist_until(code, base_date):
-    """base_date(YYYY-MM-DD) 이하 봉만 잘라서 돌려줍니다."""
+    """base_date(YYYY-MM-DD) 이하 봉만 잘라서 돌려줍니다(무결성 메타 유지)."""
     h = hist(code)
     if not h:
         return None
@@ -111,7 +262,11 @@ def hist_until(code, base_date):
     if not keep:
         return None
     k = keep[-1] + 1
-    return {key: h[key][:k] for key in ("dates", "o", "h", "l", "c", "v")}
+    out = {key: h[key][:k] for key in ("dates", "o", "h", "l", "c", "v")}
+    for key in ("valid", "issues", "repaired", "provisional", "invalid", "suspectLast", "suspectReason"):
+        if key in h:
+            out[key] = h[key]
+    return out
 
 
 def sma(vals, n):
@@ -120,9 +275,12 @@ def sma(vals, n):
 
 
 def series_for(code, base_date, close):
-    """지표 계산용 일봉. 캐시 마지막 종가가 pick.close 와 다르면 네이버로 보충을 시도합니다."""
+    """지표 계산용 일봉. 캐시 마지막 종가가 pick.close 와 다르면 네이버로 보충을 시도합니다.
+
+    · 보충 실패·불일치 시 낡은 hist 종가를 경고 없이 쓰지 않는다 — closeMismatch 를 남기고 valid=False(확인 불가).
+    """
     h = hist_until(code, base_date)
-    if not h:
+    if not h or not h.get("c"):
         return None
     if close is not None and h["c"][-1] != close:
         try:
@@ -134,8 +292,22 @@ def series_for(code, base_date, close):
             if base_date:
                 fresh = [r for r in fresh if r[0] <= base_date]
             if fresh and fresh[-1][4] == close:
-                h = dict(dates=[r[0] for r in fresh], o=[r[1] for r in fresh], h=[r[2] for r in fresh],
-                         l=[r[3] for r in fresh], c=[r[4] for r in fresh], v=[r[5] for r in fresh])
+                return dict(dates=[r[0] for r in fresh], o=[r[1] for r in fresh], h=[r[2] for r in fresh],
+                            l=[r[3] for r in fresh], c=[r[4] for r in fresh], v=[r[5] for r in fresh],
+                            valid=True, issues=list(h.get("issues") or []), repaired=False, provisional=[],
+                            invalid=[], suspectLast=False, suspectReason=None)
+        hc = h["c"][-1]
+        diff = (float(close) / hc - 1.0) * 100.0 if hc else None
+        h["closeMismatch"] = {
+            "pickClose": close, "histClose": hc, "histDate": h["dates"][-1],
+            "diffPct": (round(diff, 2) if diff is not None else None),
+            "refetch": "실패(네이버 보충 불가)" if not fresh else "보충값도 pick.close와 불일치",
+            "rule": "15:30 KRX 정규장 확정종가 교차검증",
+        }
+        h["valid"] = False
+        h["issues"] = list(h.get("issues") or []) + [
+            f"picks.close {float(close):,.0f} ≠ hist {h['dates'][-1]} 확정종가 {hc:,.0f}"
+            + (f" ({diff:+.2f}%)" if diff is not None else "") + " — 확정종가 교차검증 실패"]
     return h
 
 
@@ -319,8 +491,9 @@ def pullback(close, change, track, h):
 # ---------------------------------------------------------------- 1년 승률
 def winrate(h, stop, hold, base_date=None):
     """종가 진입 · 단일 포지션 회전. 1차 +5% 절반 익절 → 잔여 절반은 종가 본절(BREAKEVEN_BUFFER_PCT)
-    이탈 시 청산. 같은 날 목표·손절 동시 도달 시 손절 우선. 비용은 왕복 COST(%) 차감."""
-    if not h or len(h["c"]) < 30:
+    이탈 시 청산. 같은 날 목표·손절 동시 도달 시 손절 우선. 비용은 왕복 COST(%) 차감.
+    무결성 오류(valid=False) 일봉은 계산하지 않고 None(직전 값 유지)."""
+    if not h or h.get("valid") is False or len(h.get("c") or []) < 30:
         return None
     N = len(h["c"])
     start = max(20, N - 251)
@@ -409,7 +582,7 @@ def breadth(base_date=None):
     last_dates = {}
     for code in codes:
         h = hist(code)
-        if not h or len(h["c"]) < 200:
+        if not h or h.get("valid") is False or len(h["c"]) < 200:
             continue
         last_dates[h["dates"][-1]] = last_dates.get(h["dates"][-1], 0) + 1
         c = h["c"]
@@ -481,11 +654,20 @@ def _atr14pct(h):
 
 
 def signal_tags(h):
-    """Track B 신호 태그 — `C + KOSPI 20일선 상회 필터 (모의 관찰)`.
+    """Track B 신호 태그 — `C + KOSPI 20일선 상회 필터 (모의 관찰 · EXP-001 기각 · 매수 금지)`.
 
     필수: 최근 20거래일 내 매집봉(경과일 1~10/11~20일) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑.
     RSI(14)는 제외 조건에서 빼고 **가점/참고 태그**(<30 가점 · 30~35 참고)로만 기록합니다.
+    무결성 오류(valid=False) 일봉은 계산을 중단하고 status='확인 불가'로 돌려줍니다.
     """
+    base_rule = ("Track B = C(매집봉 20일 이력 · CMF(20)>0 · ATR(14)≤5% · 거래대금 100억↑) + KOSPI 20일선 상회 필터 · "
+                 "관찰 트랙 (EXP-001 기각) · 매수 금지 · 파이프라인 검증 전용 · "
+                 "매집봉=거래량 20일 평균 2.0배↑·양봉·종가 상위 30% 이내 · 경과일 1~10/11~20 · "
+                 "RSI(14)는 가점/참고 태그(<30 가점 · 30~35 참고 · 제외 조건 아님) · "
+                 "거래대금 100억 미만 제외·100~500억 우선·500억 초과 허용(구간 태그 분리)")
+    if h is not None and h.get("valid") is False:
+        return dict(status="확인 불가", passed=[], failed=[], issues=list(h.get("issues") or []),
+                    integrity="error", note="일봉 무결성 오류 — 신호 계산 중단(확인 불가)", rule=base_rule)
     if not h or len(h["c"]) < 25:
         return None
     o, hh, ll, c, v = h["o"], h["h"], h["l"], h["c"], h["v"]
@@ -535,6 +717,7 @@ def signal_tags(h):
     chk("CMF(20)>0", cmf is not None and cmf > 0)
     chk("ATR(14)≤5%", atrp is not None and atrp <= 5.0)
     chk("거래대금 100억↑", tv20 is not None and tv20 >= 100e8)
+    warn = bool(h.get("suspectLast") or h.get("repaired") or h.get("provisional"))
     return dict(elapsedDays=elapsed, elapsedBand=band,
                 accumBarsLast20=[h["dates"][t] for t in acc_days],
                 rsi14=(round(rsi, 1) if rsi is not None else None), rsiGrade=rsi_grade,
@@ -542,39 +725,43 @@ def signal_tags(h):
                 cmf20=(round(cmf, 3) if cmf is not None else None), cmfPositive=bool(cmf is not None and cmf > 0),
                 atr14Pct=(round(atrp, 2) if atrp is not None else None),
                 tv20Eok=tv_eok, tv20Band=tv_band, passed=passed, failed=failed,
-                rule=("Track B = C(매집봉 20일 이력 · CMF(20)>0 · ATR(14)≤5% · 거래대금 100억↑) + KOSPI 20일선 상회 필터 · "
-                      "매집봉=거래량 20일 평균 2.0배↑·양봉·종가 상위 30% 이내 · 경과일 1~10/11~20 · "
-                      "RSI(14)는 가점/참고 태그(<30 가점 · 30~35 참고 · 제외 조건 아님) · "
-                      "거래대금 100억 미만 제외·100~500억 우선·500억 초과 허용(구간 태그 분리)"))
+                status=("주의" if warn else "ok"),
+                integrity={"status": ("warning" if warn else "ok"), "issues": list(h.get("issues") or []),
+                           "suspectLast": bool(h.get("suspectLast")), "suspectReason": h.get("suspectReason"),
+                           "provisional": list(h.get("provisional") or []), "repaired": bool(h.get("repaired"))},
+                rule=base_rule)
 
 
 # ---------------------------------------------------------------- 시장 국면 게이트 (KOSPI 20일선)
 TRACK_B_MODE = "모의 관찰"
-TRACK_B_SIGNAL_NAME = "C + KOSPI 20일선 상회 필터 (모의 관찰)"
+TRACK_B_SIGNAL_NAME = "C + KOSPI 20일선 상회 필터 (모의 관찰 · EXP-001 기각 · 매수 금지)"
 TRACK_B_RULE = {
     "target": 10, "stop": 7, "hold": 15, "gapBan": 2, "gapPartial": None,
     "atrFilter": 5,
+    "verification": "EXP-001 기각 (매수 금지) · 파이프라인 검증 전용 — 새 신호 가설이 기준선 A 95백분위를 통과하기 전까지 매수 추천 아님",
     "valueFilter": "100억↑ (100~500억 우선 · 500억 초과 허용 · 구간 태그 분리)",
     "signal": ("매집봉(최근 20거래일 · 거래량 2.0배↑ · 양봉 · 종가 상위 30%) + CMF(20)>0 + ATR(14)≤5% "
                "+ 20일 평균 거래대금 100억↑"),
     "rsi": "가점·참고 태그 (RSI(14)<30 가점 · 30~35 참고 · 필수/제외 조건 아님)",
-    "gate": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 신규 진입 · 하회 시 관망(신규 진입 보류)",
+    "gate": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 신규 진입 · 하회 시 관망(신규 진입 보류 · TOP 5 비노출)",
 }
 TRACK_B_RULE_TEXT = (
-    "Track B = C + KOSPI 20일선 상회 필터 (모의 관찰) / 목표 +10%(1차 +5% 절반 익절 → 잔여 본절 종가) / "
+    "Track B = C + KOSPI 20일선 상회 필터 (모의 관찰 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용) / "
+    "목표 +10%(1차 +5% 절반 익절 → 잔여 본절 종가) / "
     "손절 -7% / 보유 15거래일 / 시초가 +2%↑ 전면 진입 금지 / "
     "필수: 매집봉(최근 20거래일 · 거래량 2.0배↑ · 양봉 · 종가 상위 30%) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑ / "
     "RSI(14)<30·30~35는 가점·참고 태그(제외 조건 아님) / "
-    "KOSPI 종가 > 20SMA일 때만 신규 진입, 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지) / "
+    "KOSPI 종가 > 20SMA일 때만 신규 진입, 하회 시 관망(신규 진입 보류 · 신규 진입 TOP 5 비노출 · 모의 관찰 기록은 보관) / "
     "TOP 5는 4축 점수 → 20일 평균 거래대금 → 종목코드 순으로 선별")
 TRACK_B_MODE_NOTE = (
-    "C(매집봉+CMF>0 · 20일 거래대금 100억↑ · ATR(14)≤5%)에 KOSPI 20일선 상회 필터를 붙인 새 기준을 "
-    "모의 관찰로 기록합니다 · 2027-01-04(월) 10:00 개장(1시간 연기) · "
-    "TOP 픽은 기준일 종가 기준 재계산 · 자동 주문 없음")
+    "Track B는 관찰 트랙 (EXP-001 기각) — 매수 금지 · 파이프라인 검증 전용입니다. "
+    "C(매집봉+CMF>0 · 20일 거래대금 100억↑ · ATR(14)≤5%) + KOSPI 20일선 상회 필터를 모의 기록으로만 추적합니다 · "
+    "2027-01-04(월) 10:00 개장(1시간 연기) · TOP 픽은 기준일 종가 기준 재계산 · 자동 주문 없음")
 TRACK_B_HISTORY_NOTE = (
     "정직한 이력: C·100억↑·ATR≤5%는 2년(2024-11~2026-11) n=9,618 · 승률 59.1% · 평균 +0.44% · PF 1.170"
     "(왕복 0.30% 차감)이지만 2025 PF 1.319 → 2026 0.995 → 2026-07~11 PF 0.342로 약세 구간이 무너졌습니다. "
-    "같은 C 조합의 국면 분리: KOSPI 20일선 상회 PF 1.243 vs 하회 0.882 — 상회에서만 진입하는 국면 필터를 붙여 모의 관찰합니다.")
+    "2026-12-22 무작위 기준선 A 대조에서 5개 구간 전부 무작위 이하로 기각(EXP-001 · 매수 금지) — "
+    "파이프라인 검증 전용 관찰 트랙입니다.")
 TRACK_B_SELECTION = {
     "topN": 5,
     "sort": "4축 점수↓ → 20일 평균 거래대금↓ → 종목코드↑",
@@ -584,7 +771,17 @@ TRACK_B_SELECTION = {
 }
 
 KOSPI_GATE_RULE = ("KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · "
-                   "하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)")
+                   "하회 시 관망(신규 진입 보류 · 신규 진입 TOP 5 비노출 · 모의 관찰 기록은 유지)")
+
+
+def _gate_blocked(g):
+    """시장 국면 게이트로 Track B 신규 진입이 막혔는가 — 상회(True)가 아니면 막힘(관망·확인 불가)."""
+    if not isinstance(g, dict):
+        return True
+    if g.get("above20Sma") is not True:
+        return True
+    st = str(g.get("status") or "")
+    return ("관망" in st) or ("보류" in st) or ("확인 불가" in st)
 
 
 def kospi_regime(base_date=None, rows=None, index_path=None, window=KOSPI_SMA_WINDOW):
@@ -638,12 +835,18 @@ def kospi_regime(base_date=None, rows=None, index_path=None, window=KOSPI_SMA_WI
 
 
 def apply_track_b_profile(data, regime=None):
-    """Track B 를 `C + KOSPI 20일선 상회 필터 (모의 관찰)` 구조로 갱신하고 국면 게이트를 채웁니다."""
+    """Track B 를 `C + KOSPI 20일선 상회 필터 (모의 관찰 · EXP-001 기각)` 구조로 갱신하고 국면 게이트를 채웁니다.
+
+    · 게이트 하회/확인 불가 → entryBlocked=True · entryStatus='관망(신규 진입 보류)' · picksExposed=False (UI TOP 5 비노출)
+    · 게이트 상회 → entryBlocked=False · picksExposed=True · status='active'
+    · 항상 apply_verification() 으로 [매수 금지 · 파이프라인 검증 전용] 배너·역할 라벨을 강제한다.
+    """
     if not isinstance(data, dict):
         return None
     base_date = (data.get("meta") or {}).get("baseDate")
     regime = regime or kospi_regime(base_date)
     data.setdefault("market", {})["kospiRegime"] = dict(regime)
+    blocked = _gate_blocked(regime)
     tr = (data.get("tracks") or {}).get("B")
     if isinstance(tr, dict):
         tr["mode"] = TRACK_B_MODE
@@ -655,6 +858,28 @@ def apply_track_b_profile(data, regime=None):
         tr["ruleText"] = TRACK_B_RULE_TEXT
         tr["gate"] = dict(regime)
         tr["selection"] = dict(TRACK_B_SELECTION)
+        if "baseStatusLabel" not in tr and tr.get("statusLabel"):
+            tr["baseStatusLabel"] = tr.get("statusLabel")
+        tr["entryBlocked"] = bool(blocked)
+        tr["entryStatus"] = str(regime.get("status") or ("관망(신규 진입 보류)" if blocked else "진입 허용"))
+        tr["picksExposed"] = not blocked
+        if blocked:
+            tr["status"] = "관망(신규 진입 보류)"
+            tr["statusLabel"] = "관망(신규 진입 보류) · 신규 진입 TOP 5 비노출(모의 관찰 기록은 보관)"
+        else:
+            tr["status"] = "active"
+            if tr.get("baseStatusLabel"):
+                tr["statusLabel"] = tr["baseStatusLabel"]
+        for p in tr.get("picks") or []:
+            if not isinstance(p, dict):
+                continue
+            if blocked:
+                p["marketGateBlocked"] = True
+                p["marketGateReason"] = tr["entryStatus"]
+            else:
+                p.pop("marketGateBlocked", None)
+                p.pop("marketGateReason", None)
+    apply_verification(data)
     return regime
 
 
@@ -675,7 +900,7 @@ def attach(data, base_date=None, verbose=True, today=None):
     today = today or datetime.now(KST).strftime("%Y-%m-%d")
     cache = _load_fin_cache()
     state = dict(ok=0, fails=0, verbose=verbose)
-    stats = dict(fin=0, pullback=0, win=0, errors=[])
+    stats = dict(fin=0, pullback=0, win=0, errors=[], warnings=[])
 
     for track in ("A", "B"):
         tr = (data.get("tracks") or {}).get(track) or {}
@@ -723,6 +948,31 @@ def attach(data, base_date=None, verbose=True, today=None):
             if h is None:
                 stats["errors"].append({"code": code, "name": pick.get("name") or code,
                                         "error": "일봉 캐시 없음 — 눌림 구간은 종가 기준·승률 직전 값 유지"})
+            elif h.get("valid") is False:
+                # 무결성 오류(음수/0 가격 · picks.close ↔ 15:30 확정종가 불일치 · 보충 실패) → 계산 중단(확인 불가)
+                issues = list(h.get("issues") or []) or ["일봉 무결성 오류"]
+                stats["errors"].append({"code": code, "name": pick.get("name") or code,
+                                        "error": "일봉 무결성 오류 — 확인 불가(" + "; ".join(issues[:2]) + ")"})
+                pick["dataIntegrity"] = {"status": "확인 불가", "issues": issues,
+                                         "closeMismatch": h.get("closeMismatch"),
+                                         "source": "hist 무결성 / 15:30 확정종가 교차검증"}
+                if track == "B":
+                    pick["trackBSignal"] = signal_tags(h)   # status '확인 불가' 마커
+                h = None
+            else:
+                issues = list(h.get("issues") or [])
+                if issues:
+                    stats["warnings"].append(f"{track} {pick.get('name') or code}({code}) 일봉 무결성: "
+                                              + "; ".join(issues[:2]))
+                if h.get("suspectLast") or h.get("repaired") or h.get("provisional"):
+                    pick["dataIntegrity"] = {
+                        "status": "주의", "issues": issues, "suspectLast": bool(h.get("suspectLast")),
+                        "suspectReason": h.get("suspectReason"),
+                        "provisional": list(h.get("provisional") or []), "repaired": bool(h.get("repaired")),
+                        "rule": "hist 무결성 검증 — 잠정치 봉 격리·의심 경고 · 중복/역순 정리"}
+                else:
+                    pick["dataIntegrity"] = {"status": "정상", "issues": [],
+                                             "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"}
             pb = pullback(close, pick.get("change"), track, h)
             pick["pullbackEntry"] = pb
             stats["pullback"] += 1
@@ -751,8 +1001,8 @@ def attach(data, base_date=None, verbose=True, today=None):
                 secondZoneLow=int(round(basis * 0.96)), secondZoneHigh=int(round(basis * 0.97)),
                 forbidIf="종가가 손절선(-{:.0f}%) 아래로 이탈하면 2차 진입 금지".format(stop),
                 rule="2회 분할 매수 50%+50% · 2차 진입 조건 -3~4% 눌림 지지 · 손절선 이탈 시 금지")
-            if track == "B":
-                pick["trackBSignal"] = signal_tags(h) if h else None
+            if track == "B" and h is not None:
+                pick["trackBSignal"] = signal_tags(h)
 
             # 3) 최근 1년 승률 (1차 +5% 절반 익절 + 잔여 본절 종가 · 왕복비용 COST 차감)
             if h:
@@ -772,10 +1022,15 @@ def attach(data, base_date=None, verbose=True, today=None):
 
     _save_fin_cache(cache)
 
-    # 4) 제외 분류(eligibility) — 분류 미수신이면 통과 금지(확인 불가)
+    # 4) 제외 분류(eligibility) — 분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · 제외는 후보에서 제거
     try:
         import eligibility
-        stats["eligibility"] = eligibility.attach_eligibility(data, verbose=verbose)
+        stats["eligibility"] = eligibility.attach_eligibility(data, verbose=verbose, today=today)
+        if stats["eligibility"].get("removed"):
+            stats["warnings"].append(f"제외 분류로 후보 {stats['eligibility']['removed']}종목 제거 — TOP 5에서 제외(선별 단계 필터)")
+        if stats["eligibility"].get("entryBlocked"):
+            stats["warnings"].append(f"제외 분류 확인 불가 {stats['eligibility']['entryBlocked']}종목 — "
+                                      "entryBlocked(진입 차단·후보 통과 금지)")
     except Exception as e:
         stats["errors"].append({"error": f"제외 분류 판정 실패: {type(e).__name__}: {e}"})
         if verbose:
@@ -792,10 +1047,12 @@ def attach(data, base_date=None, verbose=True, today=None):
     except Exception as e:
         if verbose:
             print(f"  ! 시장 폭 계산 실패: {type(e).__name__}: {e}")
-    # 5) Track B 구조 — C + KOSPI 20일선 상회 필터 (모의 관찰) · 시장 국면 게이트
+    # 5) Track B 구조 — C + KOSPI 20일선 상회 필터 (관찰 트랙 · EXP-001 기각 · 매수 금지) · 시장 국면 게이트
     try:
         regime = apply_track_b_profile(data)
         stats["kospiRegime"] = regime
+        if _gate_blocked(regime):
+            stats["warnings"].append(f"시장 국면 게이트 {regime.get('status')} — Track B 신규 진입 TOP 5 비노출(모의 관찰 기록은 보관)")
         if verbose:
             print(f"  · KOSPI 국면 {regime.get('label')} — {regime.get('status')} "
                   f"(종가 {regime.get('close')} / 20SMA {regime.get('sma20')} · {regime.get('asOf')})")

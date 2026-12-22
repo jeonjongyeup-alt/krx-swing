@@ -12,11 +12,11 @@ window.KRX_DATA = {
   "schemaVersion": 1,
   "meta": {
     "title": "KRX 스윙 퀀트 대시보드",
-    "subtitle": "Track A 원안 vs Track B 2년 검증 개선안",
+    "subtitle": "Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)",
     "baseDate": "2026-12-21",
     "baseDateLabel": "12/21(월) 종가 기준",
-    "updatedAt": "2026-12-22T11:26:19+09:00",
-    "updatedLabel": "2026-12-22 11:26 갱신",
+    "updatedAt": "2026-12-22T14:11:35+09:00",
+    "updatedLabel": "2026-12-22 14:11 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -44,6 +44,11 @@ window.KRX_DATA = {
       },
       "specialOpenNote": "2027-01-04(월) 증시 개장식 — 정규장 10:00~15:30(개장만 1시간 연기 · 장개시전 시간외 종가매매 09:30~09:40 · KRX 2026-12-17 안내)",
       "note": "거래일(staleBusinessDays · 냉각 · 유지)은 주말과 KRX 휴장일을 제외한 매매거래일 기준 · 임시공휴일 등 확정되지 않은 휴장은 manual update 필요"
+    },
+    "verification": {
+      "status": "rejected",
+      "banner": "[매수 금지 · 파이프라인 검증 전용]",
+      "trackBLabel": "관찰 트랙 (EXP-001 기각)"
     }
   },
   "market": {
@@ -105,7 +110,7 @@ window.KRX_DATA = {
     "kospiRegime": {
       "index": "KOSPI",
       "window": 20,
-      "rule": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)",
+      "rule": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 신규 진입 TOP 5 비노출 · 모의 관찰 기록은 유지)",
       "source": "work/quant/data/index_hist.json (KOSPI 일봉)",
       "asOf": "2026-12-21",
       "close": 5290.34,
@@ -810,7 +815,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -818,6 +824,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -825,8 +832,16 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         },
         {
           "rank": 2,
@@ -1514,7 +1529,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -1522,6 +1538,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -1529,8 +1546,16 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         },
         {
           "rank": 3,
@@ -2211,7 +2236,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -2219,6 +2245,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -2226,8 +2253,16 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         },
         {
           "rank": 4,
@@ -2915,7 +2950,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -2923,6 +2959,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -2930,8 +2967,16 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         },
         {
           "rank": 5,
@@ -3619,7 +3664,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -3627,6 +3673,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -3634,13 +3681,21 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         }
       ],
       "role": "비교 관찰군",
       "roleLabel": "비교 관찰군",
-      "roleNote": "원안(4축 합산) 기준을 비교·관찰하기 위한 기록 트랙 — 2년 OOS PF 0.93 · MDD -50.9%. 주력 후보는 Track B입니다."
+      "roleNote": "원안(4축 합산) 기준을 비교·관찰하기 위한 기록 트랙 — 2년 OOS PF 0.93 · MDD -50.9%. 관찰 대상은 Track B(EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)입니다."
     },
     "B": {
       "id": "B",
@@ -3657,12 +3712,13 @@ window.KRX_DATA = {
         "gapBan": 2,
         "gapPartial": null,
         "atrFilter": 5,
+        "verification": "EXP-001 기각 (매수 금지) · 파이프라인 검증 전용 — 새 신호 가설이 기준선 A 95백분위를 통과하기 전까지 매수 추천 아님",
         "valueFilter": "100억↑ (100~500억 우선 · 500억 초과 허용 · 구간 태그 분리)",
         "signal": "매집봉(최근 20거래일 · 거래량 2.0배↑ · 양봉 · 종가 상위 30%) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑",
         "rsi": "가점·참고 태그 (RSI(14)<30 가점 · 30~35 참고 · 필수/제외 조건 아님)",
-        "gate": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 신규 진입 · 하회 시 관망(신규 진입 보류)"
+        "gate": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 신규 진입 · 하회 시 관망(신규 진입 보류 · TOP 5 비노출)"
       },
-      "ruleText": "Track B = C + KOSPI 20일선 상회 필터 (모의 관찰) / 목표 +10%(1차 +5% 절반 익절 → 잔여 본절 종가) / 손절 -7% / 보유 15거래일 / 시초가 +2%↑ 전면 진입 금지 / 필수: 매집봉(최근 20거래일 · 거래량 2.0배↑ · 양봉 · 종가 상위 30%) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑ / RSI(14)<30·30~35는 가점·참고 태그(제외 조건 아님) / KOSPI 종가 > 20SMA일 때만 신규 진입, 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지) / TOP 5는 4축 점수 → 20일 평균 거래대금 → 종목코드 순으로 선별",
+      "ruleText": "Track B = C + KOSPI 20일선 상회 필터 (모의 관찰 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용) / 목표 +10%(1차 +5% 절반 익절 → 잔여 본절 종가) / 손절 -7% / 보유 15거래일 / 시초가 +2%↑ 전면 진입 금지 / 필수: 매집봉(최근 20거래일 · 거래량 2.0배↑ · 양봉 · 종가 상위 30%) + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑ / RSI(14)<30·30~35는 가점·참고 태그(제외 조건 아님) / KOSPI 종가 > 20SMA일 때만 신규 진입, 하회 시 관망(신규 진입 보류 · 신규 진입 TOP 5 비노출 · 모의 관찰 기록은 보관) / TOP 5는 4축 점수 → 20일 평균 거래대금 → 종목코드 순으로 선별",
       "picks": [
         {
           "rank": 1,
@@ -4361,7 +4417,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -4369,6 +4426,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -4376,8 +4434,16 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         },
         {
           "rank": 2,
@@ -5075,7 +5141,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -5083,6 +5150,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -5090,8 +5158,16 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         },
         {
           "rank": 3,
@@ -5804,7 +5880,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -5812,6 +5889,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -5819,8 +5897,16 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         },
         {
           "rank": 4,
@@ -6519,7 +6605,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -6527,6 +6614,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -6534,8 +6622,16 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         },
         {
           "rank": 5,
@@ -7240,7 +7336,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ],
             "checks": {
               "nameRule": "해당 없음",
@@ -7248,6 +7345,7 @@ window.KRX_DATA = {
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-07",
+              "universeFresh": "만료 — 15일 경과 > 7일",
               "managed": null,
               "investmentWarning": null,
               "investmentRisk": null,
@@ -7255,24 +7353,32 @@ window.KRX_DATA = {
             },
             "asOf": "2026-12-07",
             "source": "네이버 금융 시가총액 목록 스냅샷",
-            "rule": "분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
-          }
+            "today": "2026-12-22",
+            "maxAgeDays": {
+              "classification": 7,
+              "universe": 7
+            },
+            "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "entryBlocked": true,
+          "eligibilityBlocked": true,
+          "entryBlockedReason": "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
         }
       ],
       "asOf": "2026-12-21",
       "source": "work/quant/trackb_pool_1221.json · 2026-12-21 종가 가벼운 재계산",
-      "role": "주력 후보",
-      "roleLabel": "주력 후보",
-      "roleNote": "Track B = C(매집봉+CMF>0 · 거래대금 100억↑ · ATR≤5%) + KOSPI 20일선 상회 필터 · 모의 관찰 — 2년 PF 1.170(n=9,618)이지만 2026-07~11 PF 0.342 약세 이력이 있어 상회 국면에서만 진입하는 필터를 붙였습니다. Track A 4축 점수는 보조 참고 기록입니다.",
+      "role": "관찰 트랙 (EXP-001 기각)",
+      "roleLabel": "관찰 트랙 (EXP-001 기각)",
+      "roleNote": "EXP-001 무작위 기준선 A 대조(5개 구간 전부 무작위 이하 · 2년 1.170 vs 1.273)에서 기각된 관찰 트랙입니다. 새 신호 가설이 기준선 A 95백분위를 통과할 때까지 매수 금지 — 데이터 파이프라인·잠정치 격리·모의 기록 규격 검증 전용입니다. Track A 4축 점수는 보조 참고 기록입니다.",
       "mode": "모의 관찰",
       "modeLabel": "모의 관찰",
-      "modeNote": "C(매집봉+CMF>0 · 20일 거래대금 100억↑ · ATR(14)≤5%)에 KOSPI 20일선 상회 필터를 붙인 새 기준을 모의 관찰로 기록합니다 · 2027-01-04(월) 10:00 개장(1시간 연기) · TOP 픽은 기준일 종가 기준 재계산 · 자동 주문 없음",
-      "historyNote": "정직한 이력: C·100억↑·ATR≤5%는 2년(2024-11~2026-11) n=9,618 · 승률 59.1% · 평균 +0.44% · PF 1.170(왕복 0.30% 차감)이지만 2025 PF 1.319 → 2026 0.995 → 2026-07~11 PF 0.342로 약세 구간이 무너졌습니다. 같은 C 조합의 국면 분리: KOSPI 20일선 상회 PF 1.243 vs 하회 0.882 — 상회에서만 진입하는 국면 필터를 붙여 모의 관찰합니다.",
-      "signalName": "C + KOSPI 20일선 상회 필터 (모의 관찰)",
+      "modeNote": "Track B는 관찰 트랙 (EXP-001 기각) — 매수 금지 · 파이프라인 검증 전용입니다. C(매집봉+CMF>0 · 20일 거래대금 100억↑ · ATR(14)≤5%) + KOSPI 20일선 상회 필터를 모의 기록으로만 추적합니다 · 2027-01-04(월) 10:00 개장(1시간 연기) · TOP 픽은 기준일 종가 기준 재계산 · 자동 주문 없음",
+      "historyNote": "정직한 이력: C·100억↑·ATR≤5%는 2년(2024-11~2026-11) n=9,618 · 승률 59.1% · 평균 +0.44% · PF 1.170(왕복 0.30% 차감)이지만 2025 PF 1.319 → 2026 0.995 → 2026-07~11 PF 0.342로 약세 구간이 무너졌습니다. 2026-12-22 무작위 기준선 A 대조에서 5개 구간 전부 무작위 이하로 기각(EXP-001 · 매수 금지) — 파이프라인 검증 전용 관찰 트랙입니다.",
+      "signalName": "C + KOSPI 20일선 상회 필터 (모의 관찰 · EXP-001 기각 · 매수 금지)",
       "gate": {
         "index": "KOSPI",
         "window": 20,
-        "rule": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)",
+        "rule": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 신규 진입 TOP 5 비노출 · 모의 관찰 기록은 유지)",
         "source": "work/quant/data/index_hist.json (KOSPI 일봉)",
         "asOf": "2026-12-21",
         "close": 5290.34,
@@ -7292,6 +7398,14 @@ window.KRX_DATA = {
           "code"
         ],
         "note": "하루 중앙값 18건(최대 81건) 규모의 점수 풀에서 동점·정렬 규칙(4축 점수 → 20일 평균 거래대금 → 종목코드)에 따른 TOP 5 선별 · 500억 초과는 허용하되 구간 태그로 분리 집계"
+      },
+      "baseStatusLabel": "12/21 종가 기준 TOP 5 재계산(C + KOSPI 20SMA 상회 · 모의 관찰)",
+      "entryBlocked": false,
+      "entryStatus": "진입 허용",
+      "picksExposed": true,
+      "verification": {
+        "status": "rejected",
+        "banner": "[매수 금지 · 파이프라인 검증 전용]"
       }
     }
   },
@@ -7855,7 +7969,7 @@ window.KRX_DATA = {
       "rules": {
         "peaks": "고점 2개 분리 — 운영 고점(1단계 -10% 기준, 1단계 재개 시 현재 자산으로 리셋) vs 전역 고점(리셋 없음, 2단계 -18% 최종 차단선)",
         "staging": "20% 정상 비중으로 시작 → 완료(종료) 거래 20건 이상 & 구간 PF < 0.90이면 10%로 축소 / 이후 PF ≥ 1.10이면 20%로 복귀(0.90~1.10 유지) · 모드 전환 뒤 최소 10거래일 유지 · 중단 재개 시 20%·표본 리셋 — 리셋 O · 2×2 실측 +71.47% / MDD -10.55% 본안",
-        "halt": "1단계(운영 고점 -10%): 신규 진입 중단·기존 보유는 규칙대로 청산, 발동일로부터 5거래일 경과 후 재개(운영 고점 리셋) / 2단계(전역 고점 -18%): 보유 전량 그날 종가 청산, 창 종료까지 중단(실전에서는 주간 총평가에서 재개 결정)",
+        "halt": "1단계(운영 고점 -10%): 신규 진입 중단·기존 보유는 규칙대로 청산, 발동일로부터 10거래일 경과 후 재개(운영 고점 리셋) / 2단계(전역 고점 -18%): 보유 전량 그날 종가 청산, 최소 10거래일 냉각 + 원인 분류(시장 급락/신호 실패/체결·결측/기타) + 재검증 통과 + 수동 해제(manualResume) + 신선한 시세가 모두 맞아야 재개합니다(거래일은 KRX 휴장일 제외).",
         "position": "동시 보유 최대 4종목 · 현금 20% 이상 · 종목당 기본 20%(절반 모드 10%, 시초가 갭 2~5%는 1/3) · 동일 섹터 최대 2종목은 sig.npz에 섹터 필드가 없어 미적용",
         "sizingNote": "본안 = 리셋 O · 20% 고정 시작(실전 PF < 0.90 & 20건 이상 시 10% 전환) · 2×2 실측 +71.47% / MDD -10.55%는 리셋 O · 20% 고정 칸(reset_full) 기준이며, 실전 전환 규칙은 그 칸에 포함되지 않은 안전장치다. 전역 고점(-18%)은 네 칸 모두 리셋 없이 적용."
       },
@@ -8422,12 +8536,16 @@ window.KRX_DATA = {
   "principles": {
     "buys": [
       {
+        "title": "매수 금지 · 파이프라인 검증 전용 (2026-12-22 사용자 확정)",
+        "body": "Track B C는 무작위 기준선 A 대조에서 5개 구간 전부 무작위 이하로 기각(EXP-001 · 매수 금지)됐습니다. EXP-001~005 기각 · OBS-001~002 동결 관찰 · EXP-006(OpenDART PEAD) 대기. 새 신호 가설이 기준선 A 95백분위를 통과하기 전까지 이 화면의 수치는 매수 판단이 아니라 데이터 파이프라인·잠정치 격리·모의 기록 검증용입니다."
+      },
+      {
         "title": "분할매수로 진입 (50%+50%)",
         "body": "2회 분할: 1차 진입 뒤 -3~4% 눌림 또는 주요 지지 확인 시 2차 50%. 종가가 손절선을 이탈하면 2차 진입 금지 · 갭상승 추격 물타기·3차 물타기 금지. Track A는 +2~5% 갭이면 1/3만."
       },
       {
         "title": "손절이 먼저 · 1차 +5% 뒤 잔여는 본절",
-        "body": "Track A -5%, Track B -7%(ATR 1.0~1.2배). 장중 이탈 시 종가 확인 없이 청산. 1차 +5% 절반 익절 후 잔여 절반 손절선은 본절 상향(종가 기준 · 버퍼 0% 기본, -1% 설정값) — -7% 유지보다 실측 PF·승률이 높습니다."
+        "body": "Track A -5%, Track B -7%(ATR 1.0~1.2배). 원 손절선(-5%/-7%)은 장중 이탈 시 청산합니다. 단, 1차 +5% 절반 익절 후 잔여 절반의 손절선은 본절 상향(종가 기준 · 버퍼 0% 기본, -1% 설정값)이라 장중 터치가 아니라 종가가 본절 아래로 내려가면 그 종가에 청산합니다 — -7% 유지보다 실측 PF·승률이 높습니다."
       },
       {
         "title": "추격매수 금지",
@@ -8438,8 +8556,8 @@ window.KRX_DATA = {
         "body": "1차 +5% 도달 시 절반 익절, 2차 최종 목표 +10%(15거래일 내). 도달 확률은 3~5할의 비대칭 베팅이지 확정이 아닙니다."
       },
       {
-        "title": "시장 국면 필터 · KOSPI 20일선 (모의 관찰)",
-        "body": "Track B는 KOSPI 종가가 20일 단순이동평균(20SMA) 위일 때만 신규 진입하고, 하회하면 관망(신규 진입 보류)으로 자동 표시합니다(모의 관찰 기록은 유지). RSI(14)는 필수 제외 조건이 아니라 가점·참고 태그입니다(<30 가점 · 30~35 참고)."
+        "title": "시장 국면 필터 · KOSPI 20일선 (관찰 트랙 · EXP-001 기각)",
+        "body": "Track B는 KOSPI 종가가 20일 단순이동평균(20SMA) 위일 때만 신규 진입 후보를 표시하고, 하회하거나 확인할 수 없으면 관망(신규 진입 보류)으로 자동 표시하며 TOP 5를 노출하지 않습니다(모의 관찰 기록은 data.js에 보관). RSI(14)는 필수 제외 조건이 아니라 가점·참고 태그입니다(<30 가점 · 30~35 참고). 단, Track B 자체는 EXP-001 기각으로 매수 금지 — 파이프라인 검증 전용입니다."
       },
       {
         "title": "고변동·박한 유동성 배제 · 비용 0.30%",
@@ -8454,34 +8572,53 @@ window.KRX_DATA = {
       {
         "time": "평일 08:52",
         "name": "아침 시초가 갭 점검",
-        "body": "두 트랙 TOP 5의 예상체결가·갭·진입 가능 여부, 밤사이 공시·미국 증시 변수 점검",
-        "status": "11/30(월) 첫 실행"
+        "body": "[매수 금지 · 파이프라인 검증 전용] 두 트랙 TOP 5의 예상체결가·갭·진입 가능 여부, 밤사이 공시·미국 증시 변수 점검 · 미수신은 확인 불가(대체 금지) · 확정 시초가는 관측 시각(09:02 / 2027-01-04 10:00) 보존해 별도 로그",
+        "status": "실행 중"
       },
       {
-        "time": "평일 09:30 · 14:30",
+        "time": "평일 09:30 · 12:10 · 14:30",
         "name": "장중 현재가 점검",
-        "body": "추천 종목의 장중 현재가·수익률·목표/손절 도달 여부를 확인해 대시보드 갱신(특이 이탈 없으면 알림 없이 조용히)",
-        "status": "11/30(월) 09:30 첫 실행"
+        "body": "추천 종목 장중 현재가·수익률·목표/손절 도달 여부 확인 · 정규장(개장~15:30) 밖 시간외·NXT 가격은 무시하고 확정종가를 덮지 않음",
+        "status": "일시정지 (paused)"
       },
       {
         "time": "평일 17:55",
         "name": "저녁 퀀트 재분석",
-        "body": "당일 종가 기준 Track A·B TOP 5 재추출 + 직전 추천 사후 성적·부진 원인",
-        "status": "11/30(월) 첫 실행"
+        "body": "당일 15:30 KRX 정규장 확정 종가 기준 Track A·B 모의 기록 재추출 + 직전 추천 사후 성적·부진 원인 · 제외 분류는 7일 만료·미수신 시 확인 불가",
+        "status": "실행 중"
       },
       {
-        "time": "12/04(금) 19:00",
+        "time": "주간 (자동 예약 없음)",
         "name": "주간 A/B 총평가",
-        "body": "한 주 실전 성적 비교 후 Track A 유지·B 전환·목표가 미세조정 판단",
-        "status": "예약됨"
+        "body": "주간 성적 비교는 필요할 때 수동 실행합니다 — 현재 자동 예약 작업이 없습니다.",
+        "status": "수동"
       }
     ],
     "checklist": [
+      "매수 판단 전: [매수 금지 · 파이프라인 검증 전용] — Track B는 새 신호 가설이 기준선 A 95백분위를 통과하기 전까지 매수하지 않습니다.",
       "개장 전: 금융위 시장안정 회의 결과(증안펀드) · 신규 공시 · 미국 선물/야간 · 시초가 갭",
       "보유 중: 목표가·손절가 도달 여부만 확인, 뉴스에 따른 임의 연장 금지",
       "청산 후: 같은 종목 재진입은 다음 날 새 시그널부터(검증은 종목당 1회 진입 기준)"
     ],
     "riskRules": [
+      {
+        "id": "verification",
+        "name": "매수 금지 · 파이프라인 검증 전용 (EXP-001 기각)",
+        "short": "[매수 금지 · 파이프라인 검증 전용] EXP-001~005 기각 · OBS-001~002 동결 관찰 · EXP-006 대기",
+        "value": "[매수 금지 · 파이프라인 검증 전용]",
+        "desc": "experiments.md(2026-12-22 확정): EXP-001 Track B C · EXP-002 시장폭 보조 게이트 · EXP-003 단기 반전 · EXP-004 상대강도 · EXP-005 신고가 돌파가 모두 기각됐고, OBS-001·OBS-002는 2027 미사용 구간 동결 관찰, EXP-006(실적공시 후 표류 · PEAD · OpenDART 연결 후)은 대기입니다. 새 신호 가설이 기준선 A(같은 날짜·같은 건수 무작위 · 95백분위)를 통과하기 전까지 이 대시보드는 매수 추천이 아니라 데이터 파이프라인·잠정치 격리·모의 기록 규격 검증 전용입니다.",
+        "status": "매수 금지",
+        "scope": "공통"
+      },
+      {
+        "id": "integrity",
+        "name": "일봉·시세 무결성 · 시간외 가격 차단",
+        "short": "hist 무결성(음수/0·중복·역순·잠정치) · 15:30 확정종가 교차검증 · 시간외·NXT 차단",
+        "value": "정규장(개장~15:30) 밖 가격 무시 · picks.close ↔ hist 15:30 종가 검증",
+        "desc": "일봉 hist 로더가 음수/0 가격·중복 날짜·날짜 역순·잠정치 봉(표시 P · 장중 진행 봉)을 검증·경고·정리하고, 무결성 오류는 확인 불가(신호 계산 중단)로 둡니다. 정규장(개장~15:30 · 2027-01-04은 10:00 개장) 밖의 intraday 가격(시간외 단일가·NXT)은 대표 시세를 덮지 못하며, picks.close 가 hist 15:30 확정종가와 0.5% 넘게 다르면 공개 검증에서 차단합니다.",
+        "status": "적용 중",
+        "scope": "공통"
+      },
       {
         "id": "sector",
         "name": "동일 섹터 최대 2종목",
@@ -8532,7 +8669,7 @@ window.KRX_DATA = {
         "name": "단계적 비중 · 20% 정상 시작",
         "short": "비중 20% 정상 (PF<0.90 & 20건↑ → 10% 축소 / PF≥1.10 → 20% 복귀)",
         "value": "20% 정상 시작 · 종료 20건↑ & PF < 0.90 → 10% 축소 / PF ≥ 1.10 → 20% 복귀",
-        "desc": "20% 정상 비중으로 시작합니다. 현재 구간 완료(종료) 거래 20건 이상에서 PF < 0.90이면 10%로 축소하고, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 20%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다. — 리셋 O · 2×2 실측 +71.47% / MDD -10.55% 본안 · Track B 주력 후보 단독 기준(Track A 모의 기록 분리).",
+        "desc": "20% 정상 비중으로 시작합니다. 현재 구간 완료(종료) 거래 20건 이상에서 PF < 0.90이면 10%로 축소하고, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 20%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다. — 리셋 O · 2×2 실측 +71.47% / MDD -10.55% 본안 · Track B 관찰 트랙 (EXP-001 기각) 단독 기준(Track A 모의 기록 분리).",
         "status": "합의 반영",
         "scope": "Track B"
       },
@@ -8565,11 +8702,11 @@ window.KRX_DATA = {
       },
       {
         "id": "mode",
-        "name": "Track B 운용 모드 · 모의 관찰",
-        "short": "모의 관찰 (2027-01-04 10:00 개장 후 재개)",
-        "value": "모의 관찰 · 자동 주문 없음",
-        "desc": "Track B는 2027-01-04(월) 10:00 개장(증시 개장식 1시간 연기)부터 `C + KOSPI 20일선 상회 필터 (모의 관찰)` 구조로 재개합니다. 실전 자금·자동 주문 없이 신호·가격·판정을 기록만 합니다. 정직한 이력: C·100억↑·ATR≤5%는 2년(2024-11~2026-11) n=9,618·승률 59.1%·평균 +0.44%·PF 1.170(왕복 0.30% 차감)이지만 2025 PF 1.319 → 2026 0.995 → 2026-07~11 PF 0.342로 약세 구간이 무너졌습니다.",
-        "status": "모의 관찰",
+        "name": "Track B 운용 모드 · 관찰 트랙 (EXP-001 기각 · 매수 금지)",
+        "short": "모의 관찰 · 매수 금지 (EXP-001 기각 · 파이프라인 검증 전용)",
+        "value": "모의 관찰 · 매수 금지 · 자동 주문 없음",
+        "desc": "Track B는 관찰 트랙 (EXP-001 기각) — 매수 금지 · 파이프라인 검증 전용입니다. `C + KOSPI 20일선 상회 필터 (모의 관찰)` 구조로 신호·가격·판정을 모의 기록만 하며, 실전 자금·자동 주문은 없습니다. 2027-01-04(월)은 증시 개장식으로 10:00 개장(1시간 연기)입니다. 정직한 이력: C·100억↑·ATR≤5%는 2년 n=9,618·승률 59.1%·평균 +0.44%·PF 1.170(왕복 0.30% 차감)이지만 2025 PF 1.319 → 2026 0.995 → 2026-07~11 PF 0.342 약세 → 무작위 기준선 A 대조에서 5개 구간 전부 무작위 이하로 기각(EXP-001 · 매수 금지)됐습니다.",
+        "status": "매수 금지",
         "scope": "Track B"
       },
       {
@@ -8584,9 +8721,9 @@ window.KRX_DATA = {
       {
         "id": "regimeGate",
         "name": "시장 국면 게이트 · KOSPI 20일선",
-        "short": "KOSPI > 20SMA만 진입 · 하회 시 관망(신규 진입 보류)",
-        "value": "상회: 진입 허용 / 하회: 관망(신규 진입 보류)",
-        "desc": "KOSPI 종합지수 종가가 20일 단순이동평균(20SMA) 위일 때만 Track B 신규 진입을 허용합니다. 하회하면 자동으로 `관망(신규 진입 보류)`으로 표시하며 모의 관찰 기록은 유지합니다. 국면 분리 실측: C·100억↑·ATR≤5%는 KOSPI 20일선 상회 PF 1.243(7,863건) vs 하회 PF 0.882(1,755건) — 상회에서만 돈을 법니다. KOSPI 일봉이 부족하면 `확인 불가(신규 진입 보류)`로 둡니다.",
+        "short": "KOSPI > 20SMA만 진입 · 하회 시 관망(신규 진입 보류 · TOP 5 비노출)",
+        "value": "상회: 진입 허용 / 하회·확인 불가: 관망(신규 진입 보류 · TOP 5 비노출)",
+        "desc": "KOSPI 종합지수 종가가 20일 단순이동평균(20SMA) 위일 때만 Track B 신규 진입 후보를 표시합니다. 하회하면 자동으로 `관망(신규 진입 보류)` 상태로 TOP 5를 노출하지 않으며 모의 관찰 기록은 data.js에 보관합니다. KOSPI 일봉이 부족하면 `확인 불가(신규 진입 보류)`로 두고 역시 TOP 5를 노출하지 않습니다.",
         "status": "모의 관찰",
         "scope": "Track B"
       },
@@ -8611,18 +8748,18 @@ window.KRX_DATA = {
       {
         "id": "eligibility",
         "name": "공통 제외 필터",
-        "short": "ETF·ETN·스팩·리츠·우선주·관리·경고·정지 등 · 분류 미수신 통과 금지",
-        "value": "제외 분류 미수신 시 통과 금지(확인 불가)",
-        "desc": "ETF·ETN·스팩·리츠·우선주, 관리종목·투자경고·투자위험·거래정지·정리매매는 후보에서 제외합니다. 제외 분류를 받지 못한 종목은 통과시키지 않고 ‘확인 불가’로 표시합니다. (관리·경고 분류는 무료 소스에서 수집 불가 — classification.json 확인값이 들어오기 전까지 확인 불가)",
+        "short": "제외 분류(7일 만료·미수신 확인 불가) · 제외는 후보 제거 · 확인 불가는 entryBlocked",
+        "value": "분류 미수신·7일 초과 만료 시 통과 금지 · 제외 판정은 TOP 5에서 제거",
+        "desc": "ETF·ETN·스팩·리츠·우선주, 관리종목·투자경고·투자위험·거래정지·정리매매는 후보에서 제외합니다. 제외 판정 종목은 후보 선별 단계에서 TOP 5에서 실제로 제거(순위 재번호)되고, 제외 분류를 받지 못했거나 classification.json·유니버스 asOf가 7일을 넘겨 만료된 종목은 통과시키지 않고 ‘확인 불가’로 두며 entryBlocked(진입 차단)를 붙입니다.",
         "status": "적용 중",
         "scope": "공통"
       },
       {
         "id": "time",
         "name": "시간 기준 분리",
-        "short": "08:52 예상체결 · 09:02 시초가 · 15:30 정규장 종가",
+        "short": "08:52 예상체결 · 확정 시초가(09:02/특별 개장 10:00) · 15:30 정규장 종가",
         "value": "15:30 KRX 정규장 확정종가 고정",
-        "desc": "08:52는 동시호가 예상체결가 기준 사전 판정(미수신은 unavailable, 09:02 시초가·전일 종가로 대체 금지), 09:02는 시초가 확정 재확인 로그로 분리합니다. 저녁 재분석은 15:30 KRX 정규장 확정 종가로 고정합니다. 2027-01-04(월)은 증시 개장식으로 정규장 10:00 개장(1시간 연기 · 15:30 마감)입니다.",
+        "desc": "08:52는 동시호가 예상체결가 기준 사전 판정(미수신은 unavailable, 시초가·전일 종가로 대체 금지), 확정 시초가는 별도 로그(open902)로 분리하고 실제 관측 시각(09:02 / 2027-01-04 10:00)을 보존합니다. 시각 임계는 KRX_SPECIAL_OPEN(2027-01-04 10:00 개장)을 반영하고, 타임스탬프만으로 확정 시초가로 승격하지 않습니다. 저녁 재분석은 15:30 KRX 정규장 확정 종가로 고정하며 정규장 밖 시간외·NXT 가격은 대표 시세를 덮지 못합니다.",
         "status": "적용 중",
         "scope": "공통"
       },
@@ -8638,148 +8775,12 @@ window.KRX_DATA = {
     ]
   },
   "intraday": {
-    "asOf": "2026-12-10 12:13",
-    "date": "2026-12-10",
-    "label": "12/10(목) 12:13 장중",
-    "status": "open",
-    "note": "장중 현재가는 지연 시세일 수 있습니다. 네이버 금융 실시간 조회 · 코스피 5,361.85(+1.92%) · 코스닥 729.94(+0.73%)",
-    "rows": [
-      {
-        "code": "079160",
-        "name": "CJ CGV",
-        "track": "A",
-        "base": 5600,
-        "price": 5410,
-        "ret": -1.28,
-        "baseRet": -3.39,
-        "dayHigh": 5490,
-        "dayLow": 5380,
-        "goal": 6160,
-        "stop": 5320,
-        "state": "정상 범위",
-        "note": "장 초 5,470원에서 저가 5,380원까지 밀린 뒤 5,410원 — A 손절 5,320원까지 90원(-1.7%)뿐입니다. 거래대금 6.1억으로 얇아 수급 없이 흘러내리는 중"
-      },
-      {
-        "code": "003490",
-        "name": "대한항공",
-        "track": "A",
-        "base": 32050,
-        "price": 31550,
-        "ret": 1.77,
-        "baseRet": -1.56,
-        "dayHigh": 31850,
-        "dayLow": 30950,
-        "goal": 35255,
-        "stop": 30448,
-        "state": "정상 범위",
-        "note": "시초 31,350원·저가 30,950원에서 31,850원까지 반등해 31,550원(+1.77%) — A 5종목 중 오늘 가장 강함. 목표까지 11.7%"
-      },
-      {
-        "code": "013580",
-        "name": "계룡건설",
-        "track": "A",
-        "base": 29000,
-        "price": 29500,
-        "ret": 0.17,
-        "baseRet": 1.72,
-        "dayHigh": 29900,
-        "dayLow": 28950,
-        "goal": 31900,
-        "stop": 27550,
-        "state": "정상 범위",
-        "note": "28,950~29,900원 등락 후 29,500원 — 12/9 960억 낙찰 호재 소화하며 기준가 +1.7%. 거래대금 10.7억으로 얇아 방향성 약함"
-      },
-      {
-        "code": "280360",
-        "name": "롯데웰푸드",
-        "track": "A",
-        "base": 140000,
-        "price": 143900,
-        "ret": -1.91,
-        "baseRet": 2.79,
-        "dayHigh": 147700,
-        "dayLow": 142800,
-        "goal": 154000,
-        "stop": 133000,
-        "state": "정상 범위",
-        "note": "시초 147,700원(1차 익절 147,000원 부근) 찍고 142,800원까지 밀린 뒤 143,900원 — 변동성 크고 거래대금 10.2억으로 얇습니다. 목표까지 7.0%"
-      },
-      {
-        "code": "002790",
-        "name": "아모레퍼시픽홀딩스",
-        "track": "A",
-        "base": 29700,
-        "price": 29400,
-        "ret": 0.0,
-        "baseRet": -1.01,
-        "dayHigh": 29700,
-        "dayLow": 28950,
-        "goal": 32670,
-        "stop": 28215,
-        "state": "정상 범위",
-        "note": "28,950~29,700원 보합 — 기준가 -1.0%, 손절 28,215원까지 -4.0%. 저변동 유지"
-      },
-      {
-        "code": "024110",
-        "name": "기업은행",
-        "track": "B",
-        "base": 18990,
-        "price": 19470,
-        "ret": -0.51,
-        "baseRet": 2.53,
-        "dayHigh": 19700,
-        "dayLow": 19330,
-        "goal": 20889,
-        "stop": 17661,
-        "state": "정상 범위",
-        "note": "19,700원 시초 고가 뒤 19,330원 저점, 지금 19,470원 — 기준가 +2.5%, 목표까지 7.3%"
-      },
-      {
-        "code": "003690",
-        "name": "코리안리",
-        "track": "B",
-        "base": 12200,
-        "price": 12940,
-        "ret": 0.31,
-        "baseRet": 6.07,
-        "dayHigh": 13130,
-        "dayLow": 12610,
-        "goal": 13420,
-        "stop": 11346,
-        "state": "정상 범위",
-        "note": "저가 12,610원에서 13,130원까지 오른 뒤 12,940원 — 기준가 +6.1%, 목표 13,420원까지 3.7%만 남았습니다"
-      },
-      {
-        "code": "005440",
-        "name": "현대지에프홀딩스",
-        "track": "B",
-        "base": 11390,
-        "price": 12740,
-        "ret": -0.47,
-        "baseRet": 11.85,
-        "dayHigh": 13150,
-        "dayLow": 12530,
-        "goal": 12529,
-        "stop": 10593,
-        "state": "목표 도달(+10%)",
-        "note": "12,530~13,150원 — 12/7 기준가 대비 +11.9%로 목표 12,529원 초과(12/8부터 지속, 오늘 새 이탈 아님)"
-      },
-      {
-        "code": "079160",
-        "name": "CJ CGV",
-        "track": "B",
-        "base": 5600,
-        "price": 5410,
-        "ret": -1.28,
-        "baseRet": -3.39,
-        "dayHigh": 5490,
-        "dayLow": 5380,
-        "goal": 6160,
-        "stop": 5208,
-        "state": "정상 범위",
-        "note": "A와 중복 — B 손절 5,208원(-7%)까지 -3.7%"
-      }
-    ]
+    "asOf": null,
+    "date": null,
+    "label": "",
+    "status": "paused",
+    "note": "장중 점검은 현재 일시정지 상태입니다. 2026-12-10 이전 추천 기준 장중 데이터 0행은 현재 기준일(2026-12-21)과 달라 정리했습니다. 장중 점검이 다시 실행되면 갱신됩니다.",
+    "rows": []
   },
   "history": [
     {
@@ -10877,16 +10878,16 @@ window.KRX_DATA = {
   },
   "manifest": {
     "schemaVersion": 4,
-    "run_id": 9,
-    "snapshot_id": "20261222T112619-r9-09464f",
-    "generatedAt": "2026-12-22T11:26:19+09:00",
+    "run_id": 12,
+    "snapshot_id": "20261222T141135-r12-145304",
+    "generatedAt": "2026-12-22T14:11:35+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-21",
     "baseDateLabel": "12/21(월) 종가 기준",
     "session": "close",
     "sessionLabel": "종가 확정",
     "sessionAsOf": "2026-12-21T15:30:00+09:00",
-    "updatedAt": "2026-12-22T11:26:19+09:00",
+    "updatedAt": "2026-12-22T14:11:35+09:00",
     "status": "partial",
     "partial": true,
     "stale": false,
@@ -10910,6 +10911,12 @@ window.KRX_DATA = {
       "specialOpenNote": "2027-01-04(월) 증시 개장식 — 정규장 10:00~15:30(개장만 1시간 연기 · 장개시전 시간외 종가매매 09:30~09:40 · KRX 2026-12-17 안내)",
       "note": "거래일(staleBusinessDays · 냉각 · 유지)은 주말과 KRX 휴장일을 제외한 매매거래일 기준 · 임시공휴일 등 확정되지 않은 휴장은 manual update 필요"
     },
+    "verification": {
+      "status": "rejected",
+      "banner": "[매수 금지 · 파이프라인 검증 전용]",
+      "trackBLabel": "관찰 트랙 (EXP-001 기각)",
+      "asOf": "2026-12-22"
+    },
     "latestObservationAt": "2026-12-21T15:30:00+09:00",
     "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
     "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
@@ -10920,7 +10927,7 @@ window.KRX_DATA = {
       "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
     ],
     "warnings": [
-      "제외 분류 미수신 10종목 — 후보 통과 금지(확인 불가)"
+      "제외 분류 미수신·만료 10종목 — 후보 통과 금지(확인 불가·진입 차단)"
     ],
     "coverage": {
       "total": 10,
@@ -10964,7 +10971,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -10977,7 +10985,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -10990,7 +10999,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -11003,7 +11013,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -11016,7 +11027,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -11029,7 +11041,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -11042,7 +11055,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -11055,7 +11069,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -11068,7 +11083,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           },
           {
@@ -11081,7 +11097,8 @@ window.KRX_DATA = {
               "delisting",
               "investmentRisk",
               "investmentWarning",
-              "managed"
+              "managed",
+              "universeExpired"
             ]
           }
         ]
@@ -11094,25 +11111,23 @@ window.KRX_DATA = {
         "checks": 0,
         "unavailable": 0,
         "open902": 0,
-        "moved": 0
+        "moved": 0,
+        "sessionDate": "2026-12-22",
+        "openTime": "09:00"
       },
       "charts": {
-        "skipped": false,
-        "changed": 10,
+        "skipped": true,
+        "changed": 0,
         "failed": 0
       },
       "v4": {
-        "skipped": false,
-        "ok": true,
-        "eligibility": {
-          "passed": 0,
-          "excluded": 0,
-          "unverified": 10
-        }
+        "skipped": true,
+        "ok": null
       },
       "quotes": {
         "changed": 0,
         "staleIgnored": 0,
+        "outsideSessionIgnored": 0,
         "codes": 37
       },
       "snapshot": {
@@ -11134,7 +11149,7 @@ window.KRX_DATA = {
         "resume_blocked": false,
         "resume_block_reason": null,
         "transitions": 0,
-        "snapshot_id": "20261222T112619-r9-09464f"
+        "snapshot_id": "20261222T141135-r12-145304"
       }
     },
     "validation": {
@@ -11152,15 +11167,15 @@ window.KRX_DATA = {
       "halt_reason": null,
       "resumeCooldownDays": 10,
       "transitions": 0,
-      "snapshot_id": "20261222T112619-r9-09464f"
+      "snapshot_id": "20261222T141135-r12-145304"
     }
   },
-  "snapshot_id": "20261222T112619-r9-09464f",
-  "run_id": 9,
+  "snapshot_id": "20261222T141135-r12-145304",
+  "run_id": 12,
   "riskState": {
     "schemaVersion": 2,
     "model": "split-peak-hysteresis-v3",
-    "appliesTo": "Track B 주력 후보 단독 기준 (Track A 모의 기록 분리 · 페이퍼 규칙 상태 · 자동 주문 없음)",
+    "appliesTo": "Track B 관찰 트랙 (EXP-001 기각) 단독 기준 (Track A 모의 기록 분리 · 페이퍼 규칙 상태 · 자동 주문 없음)",
     "rules": {
       "operationalPeakResetOnStage1Resume": true,
       "globalPeakReset": false,
@@ -11179,7 +11194,7 @@ window.KRX_DATA = {
       "shrinkPf": 0.9,
       "minTrades": 20,
       "dwellDays": 10,
-      "appliesTo": "Track B 주력 후보 단독 기준 (Track A 모의 기록 분리 · 자동 주문 없음)",
+      "appliesTo": "Track B 관찰 트랙 (EXP-001 기각) 단독 기준 (Track A 모의 기록 분리 · 자동 주문 없음)",
       "costPct": 0.3,
       "costSensitivityPct": [
         0.23,
@@ -11215,9 +11230,9 @@ window.KRX_DATA = {
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261222T112619-r9-09464f",
+    "snapshot_id": "20261222T141135-r12-145304",
     "initialized_at": "2026-12-22T10:10:39+09:00",
-    "last_evaluated_at": "2026-12-22T11:26:19+09:00",
+    "last_evaluated_at": "2026-12-22T14:11:35+09:00",
     "last_evaluation_date": "2026-12-21",
     "evaluated_trades": 0,
     "resume_guard": {
@@ -11226,8 +11241,89 @@ window.KRX_DATA = {
       "required_date": null,
       "latest_observation_at": "2026-12-21T15:30:00+09:00",
       "latest_observation_date": "2026-12-21",
-      "checked_at": "2026-12-22T11:26:19+09:00"
+      "checked_at": "2026-12-22T14:11:35+09:00"
     },
     "transitions": []
+  },
+  "verification": {
+    "status": "rejected",
+    "banner": "[매수 금지 · 파이프라인 검증 전용]",
+    "trackBLabel": "관찰 트랙 (EXP-001 기각)",
+    "asOf": "2026-12-22",
+    "decidedBy": "2026-12-22 사용자 확정",
+    "summary": "Track B C(매집봉 20일 + CMF(20)>0 + ATR≤5% + 100억↑)는 무작위 기준선 A 대조에서 5개 구간 전부 무작위 이하로 기각(EXP-001 · 매수 금지)되었습니다. 새 신호 가설이 기준선 A를 통과하기 전까지 이 대시보드는 매수 추천이 아니라 데이터 파이프라인·잠정치 격리·모의 기록 규격 검증 전용입니다.",
+    "rejected": [
+      {
+        "id": "EXP-001",
+        "hypothesis": "Track B C (매집봉 20일 + CMF(20)>0 + ATR≤5% + 100억↑)",
+        "source": "기존 개선안",
+        "result": "V2 출구 5개 구간 전부 무작위 이하 (2년 1.170 vs 1.273 · 0.0백분위 · 2025 1.5백분위 · 2026 0.0백분위)",
+        "verdict": "기각 (매수 금지)",
+        "report": "baseline-random-check-2026-12-22.md"
+      },
+      {
+        "id": "EXP-002",
+        "hypothesis": "일별 시장폭(t-1) ≥50% 보조 게이트 · 5일 기울기 · 지수-시장폭 괴리",
+        "source": "2026 전체 리뷰(수정)",
+        "result": "미래정보 제거 시 PF 1.531/0.320 증발 (2026 0.933 vs 1.078 역전 · 2년 +0.025 비유의 · 괴리 상관 +0.002)",
+        "verdict": "기각 (참고 지표만)",
+        "report": "breadth-pit-check-2026-12-22.md"
+      },
+      {
+        "id": "EXP-003",
+        "hypothesis": "단기 고유수익률 반전 (20일 초과수익률 Q1)",
+        "source": "@뮤즈 #93",
+        "result": "고정 10일 2년 평균 4.5% · PF 74.5%, Q4 최고로 비단조, 2026 1~11 0.0%",
+        "verdict": "기각",
+        "report": "new-hypotheses-check-2026-12-22.md"
+      },
+      {
+        "id": "EXP-004",
+        "hypothesis": "시장 대비 상대강도 (20일 초과수익률 Q5)",
+        "source": "@인스팅트 #91",
+        "result": "2년 PF 1.0%, 2026 전 구간 0.0% (05~11 −4.76% vs 무작위 −3.06%)",
+        "verdict": "기각",
+        "report": "new-hypotheses-check-2026-12-22.md"
+      },
+      {
+        "id": "EXP-005",
+        "hypothesis": "20일 신고가 돌파 + 거래대금 확장",
+        "source": "@인스팅트 #91",
+        "result": "2년 평균 50.0% · PF 1.0%, 2026 1~11 0.0%, 약한 확장 S1 최고(비단조)",
+        "verdict": "기각",
+        "report": "new-hypotheses-check-2026-12-22.md"
+      }
+    ],
+    "frozen": [
+      {
+        "id": "OBS-001",
+        "definition": "20일 시장조정 초과수익률 Q4 (고정 10일)",
+        "status": "동결 관찰",
+        "rule": "2027 미사용 구간에서만 기록, 중간 임계값 변경 시 즉시 자격 소멸"
+      },
+      {
+        "id": "OBS-002",
+        "definition": "20일 시장조정 초과수익률 Q1 + V2 출구",
+        "status": "동결 관찰",
+        "rule": "사후 출구 선택 위험이 있어 승격 근거 아님, 2027 미사용 구간에서만 기록"
+      }
+    ],
+    "pending": [
+      {
+        "id": "EXP-006",
+        "name": "실적공시 후 표류 (PEAD · OpenDART 연결 후)",
+        "status": "대기",
+        "note": "OpenDART 인증키 승인 및 point-in-time 데이터 품질·커버리지 확인 완료 후 실행 · SUE 상위 20% · rcept_no 최초 접수시각 기준 · 공시 다음 거래일 진입 · 1차 10거래일(보조 20/60) · 기준선 A 95백분위 미달 또는 0.50% 비용에서 부호 반전 시 즉시 기각"
+      },
+      {
+        "id": "EXP-007",
+        "name": "수급 / 공매도 단일 팩터 (KIS 연결 후)",
+        "status": "보류",
+        "note": "한투 비대면 계좌 개설·KIS API 발급 이후 별도 사전 등록, EXP-006과 합치지 않음"
+      }
+    ],
+    "ohlcvConclusion": "OHLCV 결론: 단일 가격·거래량 지표 기반 변형 탐색은 다중검정 방지 차원에서 2026-12-22 공식 종료.",
+    "source": "documents/krx-swing/experiments.md",
+    "rule": "새 신호 가설이 기준선 A(같은 날짜·같은 건수 무작위 · 95백분위)를 통과하기 전까지 매수 금지 · 파이프라인 검증 전용"
   }
 };

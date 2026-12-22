@@ -1,6 +1,6 @@
 # data.js 갱신 규약 (자동 분석 → 대시보드)
 
-대시보드 화면은 **`data.js` 하나만** 읽습니다. 자동 분석(아침 08:52 / 장중 09:30·14:30 / 저녁 17:55 / 주간 총평)이
+대시보드 화면은 **`data.js` 하나만** 읽습니다. 자동 분석(아침 08:52 / 장중 09:30·12:10·14:30 — 현재 일시정지 / 저녁 17:55 / 주간 총평 — 수동)이
 아래 `payload.json` 을 만들어 한 줄로 반영하면 GitHub Pages에 바로 반영됩니다.
 
 ```bash
@@ -517,7 +517,7 @@ python3 tmp/stock-deploy/tests/test_ui.py              # Playwright 66개 (모�
 
 ## 12) 규칙 상태 기계 · 전이 감사 — `riskState` (2026-12-22 개선판 · model `split-peak-hysteresis-v3`, schema 2)
 
-`tools/update_data.py`의 `evaluate_risk_state()`가 스냅샷을 만들 때마다 `data.riskState`를 갱신합니다(페이퍼 규칙 상태 · 자동 주문 없음). **Track B 주력 후보 단독 기준(Track A 모의 기록 분리)**을 `appliesTo`에 명시합니다.
+`tools/update_data.py`의 `evaluate_risk_state()`가 스냅샷을 만들 때마다 `data.riskState`를 갱신합니다(페이퍼 규칙 상태 · 자동 주문 없음). **Track B 관찰 트랙 (EXP-001 기각) 단독 기준(Track A 모의 기록 분리)**을 `appliesTo`에 명시합니다. 낙폭 비교는 퍼센트 계산 + `1e-9`%p 엡실론이라 `100→90.0`(-10.0%)·`1000→820.0`(-18.0%) 경계에서도 정확히 발동합니다. 2단계에서는 `manualResume` 없이도 `resume_guard.blocked=true` + 사유(`cooldown`/`halt_reason_missing`/`manual_resume_required`)를 기록합니다.
 
 | 필드 | 뜻 |
 |---|---|
@@ -531,7 +531,7 @@ python3 tmp/stock-deploy/tests/test_ui.py              # Playwright 66개 (모�
 | `resume_guard` | `{blocked, reason, required_date, latest_observation_at}` — 최신 관측이 기준일보다 낡았으면 재개·운영 고점 리셋을 차단하고 `resume_blocked` 전이를 남깁니다(`stale_quotes`). 2단계 재개는 `cooldown` · `halt_reason_missing` · `revalidation_required` · `stale_quotes` 중 미충족 사유를 기록합니다. |
 | `transitions[]` | 상태 전이 감사 로그(최근 40건): `state_init` · `stage1_trigger` · `stage1_resume` · `stage2_trigger` · `stage2_manual_resume` · `resume_blocked` · `frac_expand` · `frac_shrink`. |
 
-`payload.riskState`로 평가 입력을 넘길 수 있습니다(선택): `{asOf:"YYYY-MM-DD", equity:지수(시작 100), closedTrades:[{retPct}], manualResume:true, reasonCategory:"시장 급락", revalidation:{passed:true, note:"..."}}`. 2단계 수동 재개는 **냉각 10거래일 경과 + `halt_reason` 분류 + `revalidation.passed===true` + 신선한 시세 + `manualResume`**을 모두 만족해야 반영됩니다. 현재는 2027-01-04 재개 전이라 고점은 `null`(미개시), `halt_state:"normal"`, `frac_mode:"full"` · `frac_pct:20`, `resumeCooldownDays:10`인 초기 상태입니다.
+`payload.riskState`로 평가 입력을 넘길 수 있습니다(선택): `{asOf:"YYYY-MM-DD", equity:지수(시작 100), closedTrades:[{retPct}], manualResume:true, reasonCategory:"시장 급락", revalidation:{passed:true, note:"..."}}`. 2단계 수동 재개는 **냉각 10거래일 경과 + `halt_reason` 분류 + `revalidation.passed===true` + 신선한 시세 + `manualResume`**을 모두 만족해야 반영됩니다. 초기 상태는 고점 `null`(미개시), `halt_state:"normal"`, `frac_mode:"full"` · `frac_pct:20`, `resumeCooldownDays:10`입니다. Track B는 **관찰 트랙 (EXP-001 기각) · 매수 금지 · 파이프라인 검증 전용**입니다.
 
 ### `backtest.portfolioSim` — 2×2 · 민감도 · 동점 통계 (2026-12-20)
 
@@ -606,6 +606,23 @@ mini-app update <id> --file mini-apps/krx-swing/index.html --seen <marker>
 - 관리종목·투자경고·투자위험·정리매매 분류는 무료 소스에서 수집 불가(HTTP 403) → `eligibility`는 계속 `확인 불가`(KRX KIND·data.krx.co.kr 연동 또는 `classification.json` 확인값 필요).
 - 15:30 이후 NXT(대체거래소) 가격 혼입 차단은 데이터 수집단 전제이며 이 저장소 코드만으로 강제되지 않습니다(종가 고정 원칙만 표시).
 - 임시공휴일·선거일·2027-12-31 연말 휴장은 KRX 달력에 미반영 — 지정·공고 시 `KRX_HOLIDAYS` 갱신(manual update) 필요.
+
+## 15) 2026-12-22 3차 — 전면 감사 P0·P1 TOP 5 반영 (매수 금지 · 파이프라인 검증 전용)
+
+- `data.verification` = `{status:"rejected", banner:"[매수 금지 · 파이프라인 검증 전용]", trackBLabel:"관찰 트랙 (EXP-001 기각)", asOf:"2026-12-22", summary, rejected:[EXP-001~005], frozen:[OBS-001, OBS-002], pending:[EXP-006 PEAD 대기, EXP-007 KIS 보류], ohlcvConclusion, source:"documents/krx-swing/experiments.md", rule}` — `v4_metrics.apply_verification(data)`가 모든 실행에서 강제로 세팅하고 `tracks.B.role/roleLabel = "관찰 트랙 (EXP-001 기각)"`도 함께 맞춥니다.
+- `validate_snapshot` 신규 거부 항목: `verification.banner` 누락·불일치, `tracks.B.roleLabel`이 구버전 `주력 후보`, `tracks.B.entryBlocked`↔국면 게이트 불일치, `meta.closeObservedAt`≠기준일 15:30, `picks.close`↔hist 15:30 확정종가 불일치(>0.5% · ≥15%는 `비정상 급등(시간외·NXT 가격 혼입 의심)`), `intraday` 기준일 < `baseDate` 또는 `intraday.asOf`가 정규장 밖인데 rows 존재, `quotes.source=="intraday"`가 정규장 밖 관측을 대표, `morning.open902.openObservedAt` HH:MM 누락 또는 개장 시각보다 이름.
+- `v4_metrics.hist` 반환에 `valid · issues · repaired · provisional · invalid · suspectLast · suspectReason` 추가: 음수/0 가격 → 봉 제외 + `valid=false`(신호 `확인 불가` · 승률 `None`), 중복 날짜 → 마지막 봉만 유지, 날짜 역순 → 오름차순 정렬, 7열 `P`/장중 진행 봉 → 잠정치 격리, 마지막 봉 거래량 ≥ 3.0×직전 20봉 평균 & (고가−종가)/종가 ≥ 2.0% → `suspectLast` 경고(`trackBSignal.status="주의"`). `series_for` 불일치 시 `closeMismatch` + `valid=false` → `pick.dataIntegrity={status:"확인 불가", issues}` · B `trackBSignal.status="확인 불가"`.
+- `eligibility.classify_pick(pick, universe=None, extra=None, today=None)`: `CLASS_MAX_AGE_DAYS = UNIVERSE_MAX_AGE_DAYS = 7`(달력일, `asOf` 미기재·미래·형식 오류·7일 초과 → `확인 불가` + `missing`에 `classificationExpired`/`classificationAsOf`/`universeExpired`/`universeAsOf`). `enforce_eligibility(data)`: `제외` 픽은 `tracks.*.picks`에서 제거(순위 재번호 · `excludedByEligibility` · `data.eligibilityFilter.removed`에 누적), `확인 불가` 픽은 `entryBlocked=true · eligibilityBlocked=true · entryBlockedReason` — `attach_eligibility(..., today=None)` 반환에 `removed · entryBlocked` 추가.
+- `apply_track_b_profile`: 국면 게이트 하회·확인 불가 시 `tracks.B.entryBlocked=true · picksExposed=false · status="관망(신규 진입 보류)" · statusLabel="관망(신규 진입 보류) · 신규 진입 TOP 5 비노출(모의 관찰 기록은 보관)"`, 픽에 `marketGateBlocked` 표시(픽 목록 자체는 보관 · 상회 복귀 시 플래그 해제). UI `renderTrackB`는 `gateBlocked(gate)`면 `.picks-tbl`·`.pick` 카드를 그리지 않고 `#trackBGateLock` 관망 안내만 표시.
+- `update_data.normalize_morning`: 확정 시초가로 판별된 항목은 `checks`에서 빼고 `morning.open902`로만 이동(이중 카운트 없음 · `openObservedAt`/`source` 실제값 보존 · `openTime` 기록 · `comp.moved`). `KRX_SPECIAL_OPEN`(2027-01-04 `10:00`) 반영으로 동시호가 임계와 `open902` 카드 제목(`10:00 시초가 확정 재확인`)을 동적화.
+- 정적 마이그레이션: `python3 tmp/stock-deploy/tools/migrate_1222_audit.py` → `python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload_empty_1222.json --no-v4 --no-charts --no-push --no-recover` (스냅샷·manifest·미니앱 미러 갱신) → `python3 tmp/stock-deploy/tools/sync_miniapp.py`.
+- 테스트: `tests/test_pipeline.py` **94개** · `tests/test_ui.py` **112개** (Playwright 390px/1280px).
+
+### 남은 한계 (3차 기준)
+- `classification.json`·`universe_raw.json`(asOf 2026-12-07)가 7일을 넘겨 만료 → 현재 전 종목 `확인 불가` + `entryBlocked`(진입 차단) 상태. 신선한 분류·유니버스 원문이 들어와야 `통과`로 풀립니다.
+- 2단계 수동 재개 직후 전역 고점을 리셋하지 않으므로, 전역 고점이 리셋되지 않은 상태에서 같은 자산이면 즉시 2단계 판정이 다시 나올 수 있습니다(정책 미변경).
+- `hist` 잠정치 '의심' 플래그는 경고만 남기고 마지막 봉을 계산에 사용합니다(확정 전 수치면 다음 실행에서 자동 교정).
+- 장중 현재가 점검(09:30·12:10·14:30)은 일시정지 상태이며 `intraday`는 비어 있습니다.
 
 ## 되돌리기
 

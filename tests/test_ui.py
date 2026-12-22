@@ -105,6 +105,11 @@ def main():
         ms_txt = page.inner_text("#modeStrip")
         check("mobile: 상단 모의 관찰 배지", "모의 관찰" in ms_txt, ms_txt[:200])
         check("mobile: 상단 국면 게이트 표시", "국면 게이트" in ms_txt and "진입 허용" in ms_txt, ms_txt[:200])
+        # 2026-12-22 3차(감사): [매수 금지 · 파이프라인 검증 전용] 배너 강제 노출
+        check("mobile: 상단 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in ms_txt, ms_txt[:300])
+        check("mobile: 상단 배너 DOM 실측", page.locator('#modeStrip .verify-chip').count() == 1 and
+              page.locator('#modeStrip .verify-chip').inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
+        check("mobile: 상단 관찰 트랙 (EXP-001 기각) 배지", "관찰 트랙 (EXP-001 기각)" in ms_txt, ms_txt[:300])
 
         # Track B 전환 → 카드 배지·신호태그·본절 규칙
         page.click('#trackBar [data-track-btn="B"]')
@@ -114,6 +119,15 @@ def main():
         check("mobile: Track B 카드 '모의 관찰' 배지", "모의 관찰" in tb, tb[:200])
         check("mobile: Track B 카드 국면 게이트", "Track B 신규 진입 게이트" in tb and "KOSPI 20일선" in tb, tb[:300])
         check("mobile: Track B 카드 진입 허용", "진입 허용" in tb, tb[:300])
+        # 2026-12-22 3차(감사): Track B 카드 배너·역할 라벨·진입 차단 잠금
+        check("mobile: Track B 카드 배너", page.locator('#trackBBox .verify-banner .vb-main').first.inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
+        check("mobile: Track B 카드 관찰 트랙 라벨", "관찰 트랙 (EXP-001 기각)" in tb, tb[:300])
+        check("mobile: Track B 카드 구버전 주력 후보 없음", "주력 후보" not in tb)
+        check("mobile: Track B 카드 진입 차단 잠금", "진입 차단" in tb and "확인 불가" in tb and
+              page.locator('#trackBBox .pb[data-lock="1"]').count() >= 1, tb[:400])
+        check("mobile: Track B 카드 잠금 안내", page.locator('#trackBBox [data-locknote="1"]').count() == 1)
+        check("mobile: Track B 탭 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
         # 카드 펼치기
         page.click("#trackBBox .pick .pick-head")
         page.wait_for_timeout(200)
@@ -137,6 +151,8 @@ def main():
         page.click("#tabbtn-history")
         page.wait_for_timeout(250)
         hist = page.inner_text("#historyBox")
+        check("history: 상단 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in hist, hist[:300])
+        check("history: 성적표도 관찰 트랙 (EXP-001 기각) 라벨", "관찰 트랙 (EXP-001 기각)" in hist and "주력 후보" not in hist, hist[:300])
         check("history: 실전 누적 왕복 0.30% 차감 후 행", "왕복 0.30% 차감 후" in hist)
         check("history: 실전 누적 PF 행", "PF (왕복 0.30% 차감 후)" in hist)
         check("history: 0.35% 민감도 행", "0.35% 민감도" in hist)
@@ -148,6 +164,16 @@ def main():
         page.wait_for_timeout(250)
         rules = page.inner_text("#rulesBox")
         manu = page.inner_text("#manifestBox")
+        # 2026-12-22 3차(감사): 원칙·검증 탭 배너 · 실험 대장 · 구버전 문구 정리
+        check("rules: 배너 [매수 금지 · 파이프라인 검증 전용]", page.locator('#rulesBox .verify-banner .vb-main').first.inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
+        check("rules: 실험 대장 카드", page.locator('#experimentsCard').count() == 1)
+        for tok in ("EXP-001", "EXP-002", "EXP-003", "EXP-004", "EXP-005", "기각", "OBS-001", "OBS-002", "동결 관찰", "EXP-006", "PEAD", "대기"):
+            check(f"rules: 실험 대장 '{tok}'", tok in rules, rules[:300])
+        check("rules: 구버전 문구 없음(주력 후보·2027-01-04 재개 후)", "주력 후보" not in rules and "2027-01-04 재개 후" not in rules)
+        check("rules: 매수 금지 원칙 카드", "매수 금지 · 파이프라인 검증 전용 (2026-12-22 사용자 확정)" in rules, rules[:300])
+        check("rules: 잔여 본절 종가 기준 정리", "종가가 본절 아래로 내려가면 그 종가에 청산" in rules or "종가 기준" in rules, rules[:300])
+        check("rules: 탭 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
         check("rules: 1차 +5% 절반 익절 후 잔여 본절 상향", "잔여 본절 상향" in rules)
         check("rules: 2회 분할 매수 50%+50%", "2회 분할 매수 50%+50%" in rules)
         check("rules: 공통 제외 필터", "공통 제외 필터" in rules)
@@ -309,7 +335,71 @@ def main():
             check("morning: 09:02 로그 값 표시", "5,510" in o902 and "0.55%" in o902, o902[:200])
             pg2.screenshot(path=os.path.join(shots, "mobile_morning.png"), full_page=False)
             ctx2.close()
-            httpd2.shutdown()
+
+            # ---------- 3b) 2027-01-04 10:00 특별 개장 — open902 카드 제목·관측 시각 동적화 ----------
+            d["morning"]["statusLabel"] = "2027-01-04(월) 08:52 점검 완료"
+            d["morning"]["open902"][0]["openObservedAt"] = "10:00"
+            d["morning"]["open902"][0]["openTime"] = "10:00"
+            d["morning"]["open902"][0]["source"] = "확정 시초가(10:00)"
+            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
+            ctx2b = browser.new_context(viewport={"width": 390, "height": 844})
+            pg2b = ctx2b.new_page()
+            attach_listeners(pg2b, "special_open")
+            open_app(pg2b, f"http://127.0.0.1:{PORT + 1}/index.html")
+            pg2b.click("#sessbtn-gap")
+            pg2b.wait_for_timeout(300)
+            mtxt2 = pg2b.inner_text("#morningBox")
+            o902b = pg2b.inner_text("#open902Card")
+            check("morning(10:00): 카드 제목 동적화", "10:00 시초가 확정 재확인" in mtxt2 and "09:02 시초가 확정 재확인" not in mtxt2, o902b[:200])
+            check("morning(10:00): 관측 시각 10:00 보존", "10:00 관측" in o902b, o902b[:300])
+            check("morning(10:00): 개장 연기 안내", "개장 연기" in o902b and "10:00~15:30" in o902b, o902b[:300])
+            pg2b.screenshot(path=os.path.join(shots, "mobile_morning_1000.png"), full_page=False)
+            ctx2b.close()
+        finally:
+            shutil.rmtree(td, ignore_errors=True)
+
+        # ---------- 3c) KOSPI 20일선 하회 — 관망(신규 진입 보류) · TOP 5 비노출 ----------
+        td = tempfile.mkdtemp()
+        try:
+            for fn in ("index.html", "style.css", "app.js", "data.js", "manifest.json", "icon.svg"):
+                shutil.copyfile(os.path.join(REPO, fn), os.path.join(td, fn))
+            src = open(os.path.join(td, "data.js"), encoding="utf-8").read()
+            i, j = src.index("{"), src.rindex("}")
+            d = json.loads(src[i:j + 1])
+            g = {"index": "KOSPI", "asOf": "2026-12-21", "close": 4800.0, "sma20": 5000.0, "above20Sma": False,
+                 "diffPct": -4.0, "label": "KOSPI < 20SMA", "status": "관망(신규 진입 보류)",
+                 "rule": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)",
+                 "note": "관망(신규 진입 보류) · 모의 관찰 기록은 유지"}
+            B = d["tracks"]["B"]
+            B["gate"] = g; d["market"]["kospiRegime"] = g
+            B["entryBlocked"] = True; B["picksExposed"] = False; B["status"] = "관망(신규 진입 보류)"
+            B["entryStatus"] = "관망(신규 진입 보류)"
+            for pk in B["picks"]:
+                pk["marketGateBlocked"] = True; pk["marketGateReason"] = "관망(신규 진입 보류)"
+            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
+            httpd3 = ThreadingHTTPServer(("127.0.0.1", PORT + 2), functools.partial(
+                type("H", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=td))
+            threading.Thread(target=httpd3.serve_forever, daemon=True).start()
+            ctx3b = browser.new_context(viewport={"width": 390, "height": 844})
+            pg3b = ctx3b.new_page()
+            attach_listeners(pg3b, "gate_block")
+            open_app(pg3b, f"http://127.0.0.1:{PORT + 2}/index.html")
+            ms3 = pg3b.inner_text("#modeStrip")
+            check("gate(하회): 상단 배너 유지", "[매수 금지 · 파이프라인 검증 전용]" in ms3, ms3[:200])
+            check("gate(하회): 상단 관망 상태", "관망(신규 진입 보류)" in ms3, ms3[:200])
+            check("gate(하회): Track B 탭 관망(비노출)", "관망(비노출)" in pg3b.inner_text("#trackBar"))
+            pg3b.click('#trackBar [data-track-btn="B"]')
+            pg3b.wait_for_timeout(250)
+            tb3 = pg3b.inner_text("#trackBBox")
+            check("gate(하회): 관망 잠금 안내", pg3b.locator('#trackBGateLock').count() == 1 and "관망(신규 진입 보류)" in tb3 and "TOP 5 비노출" in tb3, tb3[:300])
+            check("gate(하회): TOP 5 픽 카드 비노출", pg3b.locator('#trackBBox .pick').count() == 0)
+            check("gate(하회): TOP 5 표 비노출", pg3b.locator('#trackBBox .picks-tbl').count() == 0)
+            check("gate(하회): Track B 카드 배너", pg3b.locator('#trackBBox .verify-banner .vb-main').first.inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
+            check("gate(하회): 가로 넘침 없음", pg3b.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+                  pg3b.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+            pg3b.screenshot(path=os.path.join(shots, "mobile_gate_blocked.png"), full_page=False)
+            ctx3b.close()
+            httpd3.shutdown()
         finally:
             shutil.rmtree(td, ignore_errors=True)
 
@@ -321,11 +411,20 @@ def main():
         check("pc: 앱 표시·스냅샷 경고 없음",
               pg3.evaluate("() => { const b = document.getElementById('snapWarn'); return !b || b.hidden; }"))
         check("pc: Track A 표(wide) 표시", pg3.is_visible("#picksBox .picks-tbl"))
+        check("pc: 상단 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in pg3.inner_text("#modeStrip"))
+        check("pc: 가로 넘침 없음", pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
         pg3.click('#trackBar [data-track-btn="B"]')
         pg3.wait_for_timeout(200)
         check("pc: Track B 표(wide) 표시", pg3.is_visible("#trackBBox .picks-tbl"))
+        pctb = pg3.inner_text("#trackBBox")
+        check("pc: Track B 카드 배너·관찰 트랙 라벨", "[매수 금지 · 파이프라인 검증 전용]" in pctb and "관찰 트랙 (EXP-001 기각)" in pctb and "주력 후보" not in pctb, pctb[:300])
+        check("pc: Track B 표 잠금 배지", pg3.locator('#trackBBox .picks-tbl .pb[data-lock="1"]').count() >= 1)
         pg3.click("#tabbtn-rules")
         pg3.wait_for_timeout(200)
+        check("pc: 원칙 탭 배너·실험 대장", "[매수 금지 · 파이프라인 검증 전용]" in pg3.inner_text("#rulesBox") and pg3.locator('#experimentsCard').count() == 1)
+        check("pc: 원칙 탭 가로 넘침 없음", pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
         pg3.screenshot(path=os.path.join(shots, "pc_rules.png"), full_page=False)
         ctx3.close()
         browser.close()

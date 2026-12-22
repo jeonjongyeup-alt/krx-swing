@@ -1201,3 +1201,44 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
 .gate-box.ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
 .gate-box.warn { border-color: color-mix(in srgb, var(--warn) 50%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
 .gate-box b.gt { color: var(--txt); }
+
+/* ============================================================================
+   2026-12-22 3차 감사 반영 — [매수 금지 · 파이프라인 검증 전용] 강제 배너 ·
+   관찰 트랙 (EXP-001 기각) 배지 · 관망(신규 진입 보류) TOP 5 비노출 잠금
+   ========================================================================== */
+.verify-chip {
+  display: inline-flex; align-items: center; flex-wrap: wrap;
+  font-size: 10.5px; font-weight: 900; line-height: 1.4;
+  color: #fff; background: #b3261e; border: 1px solid #ff8a80;
+  border-radius: 7px; padding: 2px 7px; word-break: keep-all;
+}
+.verify-banner {
+  display: flex; flex-direction: column; gap: 3px;
+  margin: 0 0 8px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--up) 55%, transparent);
+  background: color-mix(in srgb, var(--up) 12%, var(--panel-2));
+  font-size: 11px; line-height: 1.5; color: var(--txt-2); word-break: keep-all;
+}
+.verify-banner.compact { padding: 6px 8px; font-size: 10.5px; }
+.verify-banner .vb-main { color: var(--up); font-size: 12px; font-weight: 900; letter-spacing: .01em; }
+.verify-banner.compact .vb-main { font-size: 11px; }
+.verify-banner .vb-sub { color: var(--txt-2); }
+.warn-t { color: var(--up); font-weight: 800; }
+.role-badge.rejected { color: var(--up); border-color: color-mix(in srgb, var(--up) 55%, transparent); background: color-mix(in srgb, var(--up) 13%, transparent); }
+.role-note.rejected { border-left: 3px solid var(--up); }
+.role-box.rejected { border-color: color-mix(in srgb, var(--up) 46%, var(--line)); }
+.gate-lock {
+  margin: 0 0 8px; padding: 9px 10px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  background: color-mix(in srgb, var(--warn) 12%, var(--panel-2));
+  font-size: 11px; line-height: 1.5; color: var(--txt); word-break: keep-all;
+}
+.gate-lock.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.gate-lock b { color: var(--warn); }
+.gate-lock .tiny { margin-top: 2px; }
+.exp-tbl td { vertical-align: top; line-height: 1.45; }
+@media (max-width: 480px) {
+  .verify-banner { font-size: 10.5px; padding: 7px 8px; }
+  .verify-chip { font-size: 10px; }
+  .role-badge.rejected { white-space: normal; text-align: left; line-height: 1.3; }
+}

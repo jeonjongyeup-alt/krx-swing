@@ -25,6 +25,11 @@ WS = os.path.dirname(os.path.dirname(REPO))
 UNIVERSE_PATH = os.path.join(WS, "work", "quant", "data", "universe_raw.json")
 CLASS_PATH = os.path.join(WS, "work", "quant", "data", "classification.json")
 
+# ---- 신선도 만료 기준(2026-12-22 감사 반영) — 낡은 분류는 통과 금지(확인 불가로 강등) ----
+CLASS_MAX_AGE_DAYS = 7       # classification.json asOf 경과 달력일 한도(초과·미기재 → 확인 불가)
+UNIVERSE_MAX_AGE_DAYS = 7    # universe_raw.json(시가총액·endType·tradable) asOf 경과 달력일 한도
+FRESHNESS_RULE = (f"분류·유니버스 asOf 경과 {CLASS_MAX_AGE_DAYS}일(달력일) 초과 또는 미기재 시 만료 → 확인 불가(통과 금지)")
+
 REQUIRED_EXTRA = ("managed", "investmentWarning", "investmentRisk", "delisting")
 EXTRA_LABELS = {
     "managed": "관리종목", "investmentWarning": "투자경고", "investmentRisk": "투자위험",
@@ -118,8 +123,23 @@ def name_exclusions(name):
     return out
 
 
-def classify_pick(pick, universe=None, extra=None):
-    """pick(dict: name, code) → eligibility dict."""
+def _age_days(as_of, today):
+    """as_of(YYYY-MM-DD) → today 경과 달력일. 해석 실패 시 None."""
+    try:
+        d0 = datetime.strptime(str(as_of)[:10], "%Y-%m-%d").date()
+        d1 = datetime.strptime(str(today)[:10], "%Y-%m-%d").date()
+        return (d1 - d0).days
+    except Exception:
+        return None
+
+
+def classify_pick(pick, universe=None, extra=None, today=None):
+    """pick(dict: name, code) → eligibility dict.
+
+    · 분류 미수신·만료는 확인 불가(통과 금지) · 제외 사유가 하나라도 있으면 제외.
+    · today(YYYY-MM-DD)는 신선도 경과 일수 계산 기준일(기본 오늘 KST).
+    """
+    today = today or datetime.now(KST).strftime("%Y-%m-%d")
     code = str((pick or {}).get("code") or "").strip()
     name = str((pick or {}).get("name") or "").strip()
     universe = universe if universe is not None else {}
@@ -135,7 +155,7 @@ def classify_pick(pick, universe=None, extra=None):
     checks["nameRule"] = "제외: " + "; ".join(nres) if nres else "해당 없음"
     reasons.extend(nres)
 
-    # 2) 스냅샷 분류(endType·tradable·marketStatus)
+    # 2) 스냅샷 분류(endType·tradable·marketStatus) + 신선도
     if u is None:
         missing.extend(["endType", "tradable", "marketStatus"])
         checks["universe"] = "미수신(유니버스 스냅샷에 코드 없음)"
@@ -167,8 +187,22 @@ def classify_pick(pick, universe=None, extra=None):
             elif stu not in ("OPEN", "CLOSE"):
                 missing.append("marketStatus")
         checks["universeAsOf"] = u.get("asOf")
+        uas = u.get("asOf")
+        if not uas:
+            missing.append("universeAsOf")
+            checks["universeFresh"] = "미기재"
+        else:
+            age = _age_days(uas, today)
+            if age is None or age < -1:
+                missing.append("universeAsOf")
+                checks["universeFresh"] = f"형식 오류({uas})"
+            elif age > UNIVERSE_MAX_AGE_DAYS:
+                missing.append("universeExpired")
+                checks["universeFresh"] = f"만료 — {age}일 경과 > {UNIVERSE_MAX_AGE_DAYS}일"
+            else:
+                checks["universeFresh"] = f"신선 — {age}일 경과"
 
-    # 3) 관리·투자경고·투자위험·정리매매(확인값이 있어야만 판정)
+    # 3) 관리·투자경고·투자위험·정리매매(확인값이 있어야만 판정) + 신선도
     for key in REQUIRED_EXTRA:
         v = x.get(key)
         if isinstance(v, bool):
@@ -178,6 +212,21 @@ def classify_pick(pick, universe=None, extra=None):
         else:
             checks[key] = None
             missing.append(key)
+    if x:
+        cas = x.get("asOf")
+        if not cas:
+            missing.append("classificationAsOf")
+            checks["classificationFresh"] = "미기재"
+        else:
+            age = _age_days(cas, today)
+            if age is None or age < -1:
+                missing.append("classificationAsOf")
+                checks["classificationFresh"] = f"형식 오류({cas})"
+            elif age > CLASS_MAX_AGE_DAYS:
+                missing.append("classificationExpired")
+                checks["classificationFresh"] = f"만료 — {age}일 경과 > {CLASS_MAX_AGE_DAYS}일"
+            else:
+                checks["classificationFresh"] = f"신선 — {age}일 경과"
 
     if reasons:
         status = "제외"
@@ -189,21 +238,75 @@ def classify_pick(pick, universe=None, extra=None):
     as_of = x.get("asOf") or (u or {}).get("asOf") or None
     source = x.get("source") or ("네이버 금융 시가총액 목록 스냅샷" if u else None)
     return dict(status=status, excluded=(status == "제외"), reasons=reasons, missing=sorted(set(missing)),
-                checks=checks, asOf=as_of, source=source,
-                rule="분류 미수신이면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외")
+                checks=checks, asOf=as_of, source=source, today=today,
+                maxAgeDays={"classification": CLASS_MAX_AGE_DAYS, "universe": UNIVERSE_MAX_AGE_DAYS},
+                rule=("분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · "
+                      "ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"))
 
 
-def attach_eligibility(data, universe=None, extra=None, verbose=False):
-    """data.tracks.A/B.picks[].eligibility 를 계산해 기록. 요약 dict 반환."""
+def enforce_eligibility(data, verbose=False):
+    """제외/확인 불가 판정을 후보 선별·진입 차단 단계에 실제 반영한다(2026-12-22 감사 G-03).
+
+    · 제외 판정 종목 → tracks[tk].picks 에서 제거(TOP 5 1순위로 남지 않음) · 제거 기록은 tracks[tk].excludedByEligibility / data.eligibilityFilter
+    · 확인 불가 종목 → picks 에 남기되 entryBlocked=true(진입 차단 · 후보 통과 금지)
+    · 통과 종목 → 이전 eligibilityBlocked/entryBlocked 표시 제거
+    """
+    removed = []
+    for tk in ("A", "B"):
+        tr = (data.get("tracks") or {}).get(tk) or {}
+        picks = tr.get("picks")
+        if not isinstance(picks, list):
+            continue
+        kept = []
+        for p in picks:
+            if not isinstance(p, dict):
+                continue
+            el = p.get("eligibility") if isinstance(p.get("eligibility"), dict) else {}
+            st = el.get("status")
+            if st == "제외":
+                removed.append({"track": tk, "rank": p.get("rank"), "code": p.get("code"),
+                                "name": p.get("name"), "reasons": el.get("reasons") or []})
+                tr.setdefault("excludedByEligibility", []).append({
+                    "rank": p.get("rank"), "code": p.get("code"), "name": p.get("name"),
+                    "reasons": el.get("reasons") or [], "rule": "제외 분류 — 후보 선별 단계에서 제거"})
+                if verbose:
+                    print(f"  · {tk} {p.get('name') or p.get('code')} 제외 분류 → 후보에서 제거")
+                continue
+            if st == "확인 불가":
+                p["entryBlocked"] = True
+                p["eligibilityBlocked"] = True
+                p["entryBlockedReason"] = "제외 분류 확인 불가(또는 만료) — 후보 통과 금지(진입 차단)"
+            else:
+                if p.get("eligibilityBlocked"):
+                    p.pop("entryBlocked", None)
+                    p.pop("entryBlockedReason", None)
+                    p.pop("eligibilityBlocked", None)
+            kept.append(p)
+        if len(kept) != len(picks):
+            for i, p in enumerate(kept, 1):
+                p["rank"] = i
+            tr["picks"] = kept
+    if removed:
+        ef = data.get("eligibilityFilter") if isinstance(data.get("eligibilityFilter"), dict) else {}
+        prev = ef.get("removed") if isinstance(ef.get("removed"), list) else []
+        ef.update(asOf=datetime.now(KST).strftime("%Y-%m-%d"), removed=prev + removed,
+                  rule=("제외 판정 종목은 후보 TOP 5에서 제거(순위 재번호) · 확인 불가 종목은 entryBlocked=true로 진입 차단 · "
+                        + FRESHNESS_RULE))
+        data["eligibilityFilter"] = ef
+    return removed
+
+
+def attach_eligibility(data, universe=None, extra=None, verbose=False, today=None):
+    """data.tracks.A/B.picks[].eligibility 를 계산해 기록 → enforce_eligibility 로 제외/진입 차단 반영. 요약 dict 반환."""
     universe = universe if universe is not None else load_universe()
     items = extra if extra is not None else load_classification()[0]
-    summary = {"passed": 0, "excluded": 0, "unverified": 0, "items": []}
+    summary = {"passed": 0, "excluded": 0, "unverified": 0, "removed": 0, "entryBlocked": 0, "items": []}
     for tk in ("A", "B"):
         tr = (data.get("tracks") or {}).get(tk) or {}
         for p in tr.get("picks") or []:
             if not isinstance(p, dict):
                 continue
-            e = classify_pick(p, universe, items)
+            e = classify_pick(p, universe, items, today=today)
             p["eligibility"] = e
             if e["status"] == "통과":
                 summary["passed"] += 1
@@ -217,4 +320,10 @@ def attach_eligibility(data, universe=None, extra=None, verbose=False):
                 print(f"  · {tk} {p.get('name') or p.get('code')} 분류 {e['status']}"
                       + (f" ({'; '.join(e['reasons'])})" if e["reasons"] else "")
                       + (f" · 미수신 {','.join(e['missing'])}" if e["missing"] else ""))
+    removed = enforce_eligibility(data, verbose=verbose)
+    summary["removed"] = len(removed)
+    summary["entryBlocked"] = sum(1 for tk in ("A", "B")
+                                  for p in ((data.get("tracks") or {}).get(tk) or {}).get("picks") or []
+                                  if isinstance(p, dict) and p.get("entryBlocked") is True
+                                  and p.get("eligibilityBlocked") is True)
     return summary

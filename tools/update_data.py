@@ -62,6 +62,15 @@ ACTIVE_NAME = "ACTIVE.json"
 SNAP_FILES = ("data.json", "manifest.json", "data.js")   # 교체 순서: data.js 가 마지막 커밋 지점
 CLOSE_RULE = "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)"
 MISSING_POLICY = "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)"
+# ---- 정규장 시간창(2026-12-22 감사 반영) — 시간외 단일가·NXT 가격이 확정종가를 덮지 않는다 ----
+KRX_REGULAR_OPEN = "09:00"
+KRX_REGULAR_CLOSE = "15:30"
+# ---- 매수 금지 · 파이프라인 검증 전용 (2026-12-22 사용자 확정 · EXP-001 기각) ----
+VERIFY_BANNER = "[매수 금지 · 파이프라인 검증 전용]"
+VERIFY_STATUS = "rejected"
+TRACK_B_ROLE = "관찰 트랙 (EXP-001 기각)"
+RISK_APPLIES_TO = "Track B 관찰 트랙 (EXP-001 기각) 단독 기준 (Track A 모의 기록 분리 · 페이퍼 규칙 상태 · 자동 주문 없음)"
+DD_EPS_PCT = 1e-9   # 낙폭(%) 경계 비교 엡실론 — 100→90.0 = 정확히 -10.0% 발동
 DATA_SOURCES = [
     "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz → 없으면 네이버 금융 일별 API",
     "재무 배지: 네이버 금융 분기/연간 확정치(isConsensus=N)만 · 조회 실패 시 확인 불가",
@@ -124,7 +133,7 @@ RISK_RULES = {
     "fracLowPct": 10.0, "fracHighPct": 20.0,
     "fracStartMode": "full", "fracStartPct": 20.0,   # 본안: 20% 정상 비중으로 시작(실전 PF<0.90 시 10% 전환)
     "expandPf": 1.10, "shrinkPf": 0.90, "minTrades": 20, "dwellDays": 10,
-    "appliesTo": "Track B 주력 후보 단독 기준 (Track A 모의 기록 분리 · 자동 주문 없음)",
+    "appliesTo": "Track B 관찰 트랙 (EXP-001 기각) 단독 기준 (Track A 모의 기록 분리 · 자동 주문 없음)",
     "costPct": 0.30, "costSensitivityPct": [0.23, 0.35],
     "breakevenAfterTp1": {"enabled": True, "tp1Pct": 5.0, "exitBasis": "close", "bufferPct": 0.0,
                          "options": [0.0, -1.0]},
@@ -266,16 +275,50 @@ def _norm_quote(q):
     return e
 
 
+def _session_bounds(date_str):
+    """그 날의 KRX 정규장 시작·종료(HH:MM) — KRX_SPECIAL_OPEN(지연 개장) 반영 · 종료는 항상 15:30."""
+    d = str(date_str or "")[:10]
+    return KRX_SPECIAL_OPEN.get(d, KRX_REGULAR_OPEN), KRX_REGULAR_CLOSE
+
+
+def _in_regular_session(dt):
+    """dt(KST aware)가 해당 날짜 KRX 정규장(개장~15:30) 안인가 — 시간외 단일가·NXT 차단."""
+    if dt is None:
+        return False
+    o, c = _session_bounds(dt.date().isoformat())
+    m = dt.hour * 60 + dt.minute
+    return _hhmm_minutes(o) <= m <= _hhmm_minutes(c)
+
+
+def _close_obs_from_meta(meta):
+    """확정 종가 관측 시각 — 기준일의 15:30 KRX 정규장 마감으로 고정(meta.closeObservedAt 의 임의 시각 무시)."""
+    base = str((meta or {}).get("baseDate") or "")[:10]
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", base):
+        return None
+    return parse_kst(base, KRX_REGULAR_CLOSE)
+
+
+def _anchor_close_obs(dt):
+    """close_observed_at 을 그 날짜의 15:30 으로 고정(18:00 같은 임의 시각 차단)."""
+    if dt is None:
+        return None
+    return dt.replace(hour=15, minute=30, second=0, microsecond=0)
+
+
 def _recompute_quote_rep(e):
-    """intraday_* 와 close_* 중 관측 시각이 더 늦은 후보를 대표 최신가(price)로 고른다."""
+    """intraday_* 와 close_* 중 관측 시각이 더 늦은 후보를 대표 최신가(price)로 고른다.
+
+    · 정규장(개장~15:30 · KRX_SPECIAL_OPEN 반영) 밖의 intraday 관측(시간외 단일가·NXT)은 후보에서 제외한다.
+    · 확정 종가 관측 시각은 항상 그 날짜 15:30 으로 고정한다.
+    """
     cands = []
     ip = _price_num(e.get("intraday_price"))
     io = parse_kst(e.get("intraday_observed_at"))
-    if ip is not None and io:
+    if ip is not None and io and _in_regular_session(io):
         cands.append((io, 0, "intraday", ip, str(e.get("intraday_date") or e.get("date") or "")[:10],
                       e.get("intraday_label") or e.get("label") or ""))
     cp = _price_num(e.get("close_price"))
-    co = parse_kst(e.get("close_observed_at"))
+    co = _anchor_close_obs(parse_kst(e.get("close_observed_at")))
     if cp is not None and co:
         cands.append((co, 1, "picks", cp, str(e.get("close_date") or e.get("date") or "")[:10],
                       e.get("close_label") or e.get("label") or ""))
@@ -438,6 +481,25 @@ def validate(payload):
                     _valid_issues(pick[field], f"tracks.{track}.picks[{i}].{field}")
 
 
+def _hist_close_ref(code, base_date):
+    """검증용 hist 확정 종가 — base_date 봉이 있으면 (date, close), 없으면 None(검증 생략)."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(base_date or "")):
+        return None
+    try:
+        import v4_metrics
+        h = v4_metrics.hist_until(str(code), str(base_date))
+    except Exception:
+        return None
+    if not h or not h.get("dates") or h.get("valid") is False:
+        return None
+    if h["dates"][-1] != str(base_date):
+        return None
+    try:
+        return h["dates"][-1], float(h["c"][-1])
+    except Exception:
+        return None
+
+
 def validate_snapshot(data, now=None):
     """공개 전 스냅샷 검증 — 오류 메시지 목록(빈 목록이면 통과)."""
     errs = []
@@ -446,6 +508,7 @@ def validate_snapshot(data, now=None):
         return ["data 가 객체가 아닙니다"]
 
     meta = data.get("meta")
+    base_bd = str((meta or {}).get("baseDate") or "")[:10] if isinstance(meta, dict) else ""
     if not isinstance(meta, dict):
         errs.append("meta 없음")
     else:
@@ -461,6 +524,19 @@ def validate_snapshot(data, now=None):
                 errs.append(f"meta.updatedAt 시각 형식 오류: {meta.get('updatedAt')!r}")
             elif ud > now + timedelta(minutes=5):
                 errs.append("meta.updatedAt 가 미래 시각입니다")
+        if meta.get("closeObservedAt"):
+            co_m = parse_kst(meta.get("closeObservedAt"))
+            if co_m is None:
+                errs.append(f"meta.closeObservedAt 시각 형식 오류: {meta.get('closeObservedAt')!r}")
+            elif bdd is not None and (co_m.date().isoformat() != bdd.date().isoformat()
+                                     or co_m.hour != 15 or co_m.minute != 30):
+                errs.append(f"meta.closeObservedAt 는 기준일 {bd} 15:30 KRX 정규장 마감으로 고정이어야 합니다: "
+                            f"{meta.get('closeObservedAt')!r}")
+
+    # 매수 금지 · 파이프라인 검증 전용 배너 강제(EXP-001 기각)
+    ver = data.get("verification")
+    if not isinstance(ver, dict) or str(ver.get("banner") or "").strip() != VERIFY_BANNER:
+        errs.append(f"verification.banner 누락/불일치 — {VERIFY_BANNER} 강제 노출 필수")
 
     tracks = data.get("tracks")
     total_picks = 0
@@ -472,6 +548,17 @@ def validate_snapshot(data, now=None):
             if not isinstance(tr, dict):
                 errs.append(f"tracks.{tk} 없음")
                 continue
+            if tk == "B":
+                for rk in ("role", "roleLabel"):
+                    rv = str(tr.get(rk) or "")
+                    if "주력 후보" in rv or rv != TRACK_B_ROLE:
+                        errs.append(f"tracks.B.{rk} 구버전/누락 — '{TRACK_B_ROLE}' 이어야 합니다")
+                g = tr.get("gate")
+                if isinstance(g, dict) and tr.get("entryBlocked") is not None:
+                    gb = ((g.get("above20Sma") is not True) or ("관망" in str(g.get("status") or ""))
+                          or ("보류" in str(g.get("status") or "")))
+                    if bool(tr.get("entryBlocked")) != gb:
+                        errs.append("tracks.B.entryBlocked 와 시장 국면 게이트 상태 불일치")
             picks = tr.get("picks")
             if not isinstance(picks, list):
                 errs.append(f"tracks.{tk}.picks 배열 아님")
@@ -505,6 +592,20 @@ def validate_snapshot(data, now=None):
                 if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (cl, tg, st)):
                     if not (st < cl < tg):
                         errs.append(f"tracks.{tk}.picks[{i}]({p.get('name')}) 가격 순서 오류(stop<close<target)")
+                # picks.close ↔ hist 15:30 확정종가 교차검증 — 시간외·NXT·비정상 급등 차단
+                if isinstance(cl, (int, float)) and not isinstance(cl, bool) and cl > 0 and base_bd:
+                    ref = _hist_close_ref(code, base_bd)
+                    if ref is not None:
+                        hdate, hclose = ref
+                        if hclose > 0:
+                            diff_pct = (float(cl) / hclose - 1.0) * 100.0
+                            if abs(diff_pct) > 0.5:
+                                if abs(diff_pct) >= 15.0:
+                                    errs.append(f"tracks.{tk}.picks[{i}]({p.get('name')}) close {cl:,} ↔ hist {hdate} 15:30 확정종가 "
+                                                f"{hclose:,.0f} 불일치({diff_pct:+.2f}%) — 비정상 급등(시간외·NXT 가격 혼입 의심) 차단")
+                                else:
+                                    errs.append(f"tracks.{tk}.picks[{i}]({p.get('name')}) close {cl:,} ↔ hist {hdate} 15:30 확정종가 "
+                                                f"{hclose:,.0f} 불일치({diff_pct:+.2f}%) — 확정종가 교차검증 실패")
     if total_picks == 0:
         errs.append("전체 추천 종목이 0개입니다")
     # 제외 분류(eligibility) — 있으면 형식 검사
@@ -551,6 +652,13 @@ def validate_snapshot(data, now=None):
                         errs.append(f"morning.open902[{i}] kind 는 open_0902 여야 합니다")
                     elif _price_num(c.get("open")) is None:
                         errs.append(f"morning.open902[{i}] open 오류")
+                    elif c.get("openObservedAt") and not re.fullmatch(r"\d{2}:\d{2}", str(c.get("openObservedAt"))):
+                        errs.append(f"morning.open902[{i}] openObservedAt 형식 오류: {c.get('openObservedAt')!r}")
+                    elif c.get("openTime") and not re.fullmatch(r"\d{2}:\d{2}", str(c.get("openTime"))):
+                        errs.append(f"morning.open902[{i}] openTime 형식 오류: {c.get('openTime')!r}")
+                    elif (c.get("openObservedAt") and c.get("openTime")
+                          and _hhmm_minutes(c.get("openObservedAt")) < _hhmm_minutes(c.get("openTime"))):
+                        errs.append(f"morning.open902[{i}] openObservedAt 이 개장 시각 전 — 확정 시초가 아님")
 
     intr = data.get("intraday")
     if isinstance(intr, dict):
@@ -577,6 +685,14 @@ def validate_snapshot(data, now=None):
             errs.append(f"intraday.asOf 시각 형식 오류: {intr.get('asOf')!r}")
         if asof and asof > now + timedelta(minutes=5):
             errs.append("intraday.asOf 가 미래 시각입니다")
+        idate = str(intr.get("date") or (intr.get("asOf") or ""))[:10]
+        if isinstance(rows, list) and rows:
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", idate) and base_bd and idate < base_bd:
+                errs.append(f"intraday 가 이전 기준일({idate}) 데이터 — 현재 기준일 {base_bd}와 불일치(정리 필요)")
+            if asof and not _in_regular_session(asof):
+                so, sc = _session_bounds(asof.date().isoformat())
+                errs.append(f"intraday.asOf {asof.strftime('%H:%M')} 가 정규장({so}~{sc}) 밖 — "
+                            "시간외·NXT 가격은 확정종가를 대체할 수 없습니다")
 
     quotes = data.get("quotes")
     if not isinstance(quotes, dict) or not quotes:
@@ -604,8 +720,16 @@ def validate_snapshot(data, now=None):
                 errs.append(f"quotes[{code}] source 오류: {src!r}")
             io = parse_kst(q.get("intraday_observed_at"))
             co = parse_kst(q.get("close_observed_at"))
-            if io and co and src in ("intraday", "picks"):
-                win = "picks" if co >= io else "intraday"
+            io_ok = bool(io and _in_regular_session(io))
+            if co and (co.hour != 15 or co.minute != 30):
+                errs.append(f"quotes[{code}] close_observed_at 은 15:30 고정이어야 합니다: {q.get('close_observed_at')!r}")
+            if src == "intraday":
+                if io is None:
+                    errs.append(f"quotes[{code}] source=intraday 인데 intraday_observed_at 없음")
+                elif not io_ok:
+                    errs.append(f"quotes[{code}] 정규장 밖 관측({io.strftime('%H:%M')} · 시간외·NXT)이 대표 시세를 덮음 — 차단")
+            if io_ok and co and src in ("intraday", "picks"):
+                win = "picks" if _anchor_close_obs(co) >= io else "intraday"
                 if src != win:
                     errs.append(f"quotes[{code}] 대표 시세 불일치(관측 시각 기준 {win} 우선, source={src})")
 
@@ -787,11 +911,10 @@ def rebuild_quotes_detail(data):
 
     meta = data.get("meta") or {}
     base = str(meta.get("baseDate") or "")[:10]
-    close_obs = parse_kst(meta.get("closeObservedAt"))
-    if close_obs is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", base):
-        close_obs = parse_kst(base, "15:30")
+    # 확정 종가 관측 시각은 기준일 15:30 KRX 정규장 마감으로 고정(meta.closeObservedAt 의 18:00 같은 시각 무시)
+    close_obs = _close_obs_from_meta(meta)
 
-    # 1) 장중 현재가 — 관측 시각이 기존 intraday_observed_at 보다 늦을 때만 반영
+    # 1) 장중 현재가 — 관측 시각이 기존 intraday_observed_at 보다 늦고 **정규장(개장~15:30) 안**일 때만 반영
     intr = data.get("intraday") if isinstance(data.get("intraday"), dict) else {}
     idate = str(intr.get("date") or "")[:10]
     iobs = parse_kst(intr.get("asOf")) or parse_kst(intr.get("observedAt"))
@@ -802,25 +925,37 @@ def rebuild_quotes_detail(data):
     ilabel = str(intr.get("label") or f"{idate} 장중")
     iiso = iso_kst(iobs)
     stale_ignored = 0
-    for row in intr.get("rows") or []:
-        if not isinstance(row, dict):
-            continue
-        code = str(row.get("code") or "").strip()
-        price = _price_num(row.get("price"))
-        if not re.fullmatch(r"\d{6}", code) or price is None or iobs is None:
-            continue
-        e = quotes.get(code) or {}
-        ex = parse_kst(e.get("intraday_observed_at"))
-        if ex is not None and iobs <= ex:
-            if iobs < ex:
-                stale_ignored += 1        # 역순으로 늦게 도착한 오래된 응답 — 덮어쓰지 않음
-            continue
-        e["intraday_price"] = price
-        e["intraday_observed_at"] = iiso
-        e["intraday_date"] = idate
-        e["intraday_label"] = ilabel
-        _recompute_quote_rep(e)
-        quotes[code] = e
+    outside_ignored = 0
+    if iobs is not None and not _in_regular_session(iobs):
+        # 시간외 단일가·NXT 등 정규장 밖 관측 — 어떤 종목도 덮지 않는다(경고용 카운트)
+        n_rows = len([r for r in (intr.get("rows") or []) if isinstance(r, dict)])
+        outside_ignored += n_rows if n_rows else 1
+    else:
+        for row in intr.get("rows") or []:
+            if not isinstance(row, dict):
+                continue
+            code = str(row.get("code") or "").strip()
+            price = _price_num(row.get("price"))
+            if not re.fullmatch(r"\d{6}", code) or price is None or iobs is None:
+                continue
+            e = quotes.get(code) or {}
+            ex = parse_kst(e.get("intraday_observed_at"))
+            if ex is not None and iobs <= ex:
+                if iobs < ex:
+                    stale_ignored += 1        # 역순으로 늦게 도착한 오래된 응답 — 덮어쓰지 않음
+                continue
+            e["intraday_price"] = price
+            e["intraday_observed_at"] = iiso
+            e["intraday_date"] = idate
+            e["intraday_label"] = ilabel
+            _recompute_quote_rep(e)
+            quotes[code] = e
+
+    # 기존 quotes 에 이미 들어가 있던 정규장 밖 intraday 관측도 대표가 되지 못하게 재계산
+    for e in quotes.values():
+        io = parse_kst(e.get("intraday_observed_at"))
+        if io is not None and not _in_regular_session(io):
+            outside_ignored += 1
 
     # 2) 확정 종가 — 기준일(baseDate) 종가. 관측 시각은 장 마감(15:30 KST)
     if close_obs is not None:
@@ -847,13 +982,17 @@ def rebuild_quotes_detail(data):
                 quotes[code] = e
 
     for e in quotes.values():
+        io = parse_kst(e.get("intraday_observed_at"))
+        if io is not None and not _in_regular_session(io) and e.get("intraday_price") is not None:
+            # 정규장 밖 intraday 값은 원본 필드로만 보관하고 대표 시세에서는 제외
+            e["intraday_blocked"] = True
         _recompute_quote_rep(e)
 
     after = {c: json.dumps(q, ensure_ascii=False, sort_keys=True) for c, q in quotes.items()}
     changed_codes = sorted(c for c in quotes if before.get(c) != after.get(c))
     data["quotes"] = quotes
     return {"changed": len(changed_codes), "changed_codes": changed_codes,
-            "stale_ignored": stale_ignored, "codes": len(quotes)}
+            "stale_ignored": stale_ignored, "outside_ignored": outside_ignored, "codes": len(quotes)}
 
 
 def rebuild_quotes(data):
@@ -861,51 +1000,111 @@ def rebuild_quotes(data):
     return rebuild_quotes_detail(data)["changed"]
 
 
-# ------------------------------------------------------------------ 08:52 동시호가 vs 09:02 시초가 분리
+# ------------------------------------------------------------------ 08:52 동시호가 vs 확정 시초가(09:02 / 특별 개장 10:00) 분리
 def _hhmm_minutes(s):
     m = re.search(r"(\d{1,2}):(\d{2})", str(s or ""))
     return int(m.group(1)) * 60 + int(m.group(2)) if m else None
 
 
-def _preopen_check(c):
-    """08:52 동시호가 예상체결가로 쓸 수 있는 항목인가 — (ok, reason, is_open902).
+def _extract_hhmm(*vals):
+    """문자열들에서 첫 HH:MM 을 찾아 두 자리로 정규화(없으면 None)."""
+    for v in vals:
+        m = re.search(r"(\d{1,2}):(\d{2})", str(v or ""))
+        if m:
+            hh, mm = int(m.group(1)), int(m.group(2))
+            if 0 <= hh < 24 and 0 <= mm < 60:
+                return f"{hh:02d}:{mm:02d}"
+    return None
 
-    09:02 확정 시초가·전일 종가 같은 대체값은 08:52 예상체결가로 쓰지 않는다.
+
+def _open_time_for(date_str):
+    """그 날의 KRX 정규장 개장 시각(HH:MM) — KRX_SPECIAL_OPEN(2027-01-04 10:00) 반영."""
+    return KRX_SPECIAL_OPEN.get(str(date_str or "")[:10], KRX_REGULAR_OPEN)
+
+
+def _default_open_obs(date_str):
+    """확정 시초가 관측 기본 시각 — 정상 거래일 09:02 · 특별 개장일은 개장 시각(10:00)."""
+    ot = _open_time_for(date_str)
+    return ot if ot != KRX_REGULAR_OPEN else "09:02"
+
+
+def _morning_date(mo, data=None):
+    """아침 점검 기준 거래일(YYYY-MM-DD) — lastRun/date/asOf, 없으면 기준일 다음 거래일."""
+    for key in ("lastRun", "date", "asOf"):
+        v = (mo or {}).get(key) if isinstance(mo, dict) else None
+        m = re.match(r"(\d{4}-\d{2}-\d{2})", str(v or ""))
+        if m:
+            return m.group(1)
+    base = str(((data or {}).get("meta") or {}).get("baseDate") or "")[:10]
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", base):
+        try:
+            d = datetime.strptime(base, "%Y-%m-%d").date() + timedelta(days=1)
+            while not _is_trading_day(d):
+                d += timedelta(days=1)
+            return d.isoformat()
+        except Exception:
+            return None
+    return None
+
+
+def _preopen_check(c, date=None):
+    """08:52 동시호가 예상체결가로 쓸 수 있는 항목인가 — (ok, reason, is_open_confirmed).
+
+    · 시각 임계는 그 날의 개장 시각(KRX_SPECIAL_OPEN 반영 · 2027-01-04 은 10:00) 기준.
+      2027-01-04 은 개장 전(09:30~09:40 시간외 종가매매·10:00 전 동시호가) 관측을 예상체결가로 허용.
+    · 타임스탬프만으로(09:02/10:00) preOpen 을 확정 시초가로 승격하지 않는다 —
+      kind(open_*) · open/openPrice 필드 · '확정 시초가' 출처가 명시된 항목만 확정 시초가 로그다.
+    · 확정 시초가 로그는 실제 관측 시각(09:02 / 10:00)을 보존한다.
     """
     if not isinstance(c, dict):
         return False, "형식 오류", False
+    open_hhmm = _open_time_for(date)
+    open_min = _hhmm_minutes(open_hhmm)
     kind = str(c.get("kind") or "").strip()
     src = str(c.get("source") or c.get("preOpenSource") or "").strip()
     at = str(c.get("preOpenObservedAt") or c.get("obsAt") or "").strip()
-    if kind in ("open_0902", "open_0902_confirm", "open", "시초가확정"):
-        return False, "09:02 확정 시초가 로그 — 08:52 예상체결가 아님", True
-    if "09:02" in at or re.search(r"확정\s*시초가|정규장\s*시초가|시초가", src):
-        return False, "09:02 확정 시초가 로그 — 08:52 예상체결가 아님", True
-    mins = _hhmm_minutes(at)
-    if mins is not None and mins >= 9 * 60:
-        return False, "관측 시각이 09시 이후 — 08:52 동시호가가 아님", False
+    open_at = _extract_hhmm(c.get("openObservedAt"), at, src, c.get("openTime"))
+    open_val = c.get("open") if c.get("open") not in (None, "") else c.get("openPrice")
+    has_open_val = _price_num(open_val) is not None
+    is_open_kind = kind in ("open_0902", "open_0902_confirm", "open", "시초가확정", "open_confirmed")
+    explicit_open_source = bool(re.search(r"확정\s*시초가|정규장\s*시초가", src)) or is_open_kind
+    if explicit_open_source:
+        m = _hhmm_minutes(open_at)
+        if m is not None and open_min is not None and m < open_min:
+            return False, f"관측 시각 {open_at} 이 개장 시각({open_hhmm}) 전 — 확정 시초가 아님", False
+        return False, f"확정 시초가 로그({open_at or open_hhmm}) — 08:52 예상체결가 아님", True
+    m = _hhmm_minutes(at)
+    if m is not None and open_min is not None and m >= open_min:
+        if has_open_val:
+            return False, f"관측 시각 {at} · open 필드 있음 — 확정 시초가 로그", True
+        return False, (f"관측 시각 {at} 은 개장 시각({open_hhmm}) 이후 — "
+                       "타임스탬프만으로 확정 시초가 승격 금지(08:52 예상체결가도 아님)"), False
     if c.get("preOpenFallback") or c.get("fallbackFrom") or c.get("fallback") or c.get("replacedWith"):
-        return False, "대체값(전일 종가·09:02 시초가) 사용 금지", False
+        return False, "대체값(전일 종가·확정 시초가) 사용 금지", False
     if _price_num(c.get("preOpen")) is None:
         return False, "예상체결가 미수신", False
     return True, None, False
 
 
 def normalize_morning(data, now=None):
-    """morning.checks 를 08:52 예상체결가 로그로 정규화한다.
+    """morning.checks 를 08:52 동시호가 예상체결가 로그로 정규화한다.
 
-    · 예상체결가가 없거나 09시 이후 시초가로 보이면 preOpenStatus='unavailable' · preOpen=None · gapPct=None ·
-      판정 '확인 불가'로 남기고, 09:02 시초가·전일 종가로 대체하지 않는다.
-    · 09:02 확정 시초가 항목은 morning.open902 로 분리(합치지 않음).
+    · 예상체결가가 없거나 개장 시각(KRX_SPECIAL_OPEN 반영) 이후 시초가로 보이면 preOpenStatus='unavailable' ·
+      preOpen=None · gapPct=None · 판정 '확인 불가'로 남기고, 시초가·전일 종가로 대체하지 않는다.
+    · 확정 시초가 항목은 morning.open902 로 분리(합치지 않음)하고 **실제 관측 시각(09:02 / 10:00)을 보존**한다.
+    · 이동된 항목은 checks(unavailable)에 남기지 않는다 — 이중 카운트 제거.
     """
     mo = data.get("morning")
     if not isinstance(mo, dict):
         return {"checks": 0, "unavailable": 0, "open902": 0, "moved": 0}
+    sdate = _morning_date(mo, data)
+    open_hhmm = _open_time_for(sdate)
+    default_obs = _default_open_obs(sdate)
     checks = [c for c in (mo.get("checks") or []) if isinstance(c, dict)] if isinstance(mo.get("checks"), list) else []
     open902 = [c for c in (mo.get("open902") or []) if isinstance(c, dict)] if isinstance(mo.get("open902"), list) else []
     out, moved, unavail = [], 0, 0
     for c in checks:
-        ok, why, is_0902 = _preopen_check(c)
+        ok, why, is_open = _preopen_check(c, sdate)
         if ok:
             nc = dict(c)
             nc["preOpenStatus"] = "ok"
@@ -915,14 +1114,21 @@ def normalize_morning(data, now=None):
             nc["preOpen"] = _price_num(c.get("preOpen"))
             out.append(nc)
             continue
-        if is_0902:
+        if is_open:
             moved += 1
             prev = _price_num(c.get("prevClose"))
-            op = _price_num(c.get("open") or c.get("openPrice") or c.get("preOpen"))
+            op = _price_num(c.get("open") if c.get("open") not in (None, "") else (c.get("openPrice") or c.get("preOpen")))
+            obs_t = _extract_hhmm(c.get("openObservedAt"), c.get("preOpenObservedAt"), c.get("obsAt"),
+                                  c.get("source"), c.get("openTime")) or default_obs
+            src0 = str(c.get("source") or "").strip()
+            src_out = src0 if re.search(r"시초가", src0) else f"확정 시초가({obs_t})"
             o = {k: c.get(k) for k in ("name", "code", "verdictA", "verdictB", "note") if c.get(k) is not None}
-            o.update(kind="open_0902", source="확정 시초가(09:02)", openObservedAt="09:02",
+            o.update(kind="open_0902", source=src_out, openObservedAt=obs_t, openTime=open_hhmm,
                      prevClose=prev, open=op, gapPct=(round((op / prev - 1) * 100, 2) if (op and prev) else None))
+            if not o.get("note"):
+                o["note"] = f"확정 시초가({obs_t} 관측 · 개장 {open_hhmm})"
             open902.append(o)
+            continue          # 이동된 항목은 checks(unavailable)에 남기지 않는다 — 이중 카운트 제거
         nc = dict(c)
         nc["preOpenStatus"] = "unavailable"
         nc["preOpen"] = None
@@ -931,32 +1137,38 @@ def normalize_morning(data, now=None):
         nc["verdictB"] = "확인 불가"
         base_note = str(c.get("note") or "").strip()
         nc["note"] = ((base_note + " · ") if base_note else "") + \
-            f"08:52 예상체결가 미수신({why}) — 09:02 시초가·전일 종가로 대체하지 않음"
+            f"08:52 예상체결가 미수신({why}) — 시초가·전일 종가로 대체하지 않음"
         out.append(nc)
         unavail += 1
     mo["checks"] = out
     if open902:
         for o in open902:
             o.setdefault("kind", "open_0902")
-            o.setdefault("source", "확정 시초가(09:02)")
-            o.setdefault("openObservedAt", "09:02")
+            ot = _extract_hhmm(o.get("openObservedAt"), o.get("source")) or default_obs
+            o["openObservedAt"] = ot
+            if not str(o.get("source") or "").strip():
+                o["source"] = f"확정 시초가({ot})"
+            if not o.get("openTime"):
+                o["openTime"] = open_hhmm
             if isinstance(o.get("open"), str):
                 o["open"] = _price_num(o.get("open"))
         mo["open902"] = open902
     elif "open902" in mo:
         mo.pop("open902", None)
-    return {"checks": len(out), "unavailable": unavail, "open902": len(open902), "moved": moved}
+    return {"checks": len(out), "unavailable": unavail, "open902": len(open902), "moved": moved,
+            "sessionDate": sdate, "openTime": open_hhmm}
 
 
 # ------------------------------------------------------------------ manifest · 원자적 공개
 def _manifest_session(data):
-    """실제 데이터 관측 시각 기준 세션(close/gap/intraday)을 고른다."""
+    """실제 데이터 관측 시각 기준 세션(close/gap/intraday)을 고른다.
+
+    · 확정 종가는 기준일 15:30 고정 · 정규장 밖 intraday(시간외·NXT)는 세션 후보에서 제외.
+    """
     meta = data.get("meta") or {}
     cands = []
     base = str(meta.get("baseDate") or "")
-    close_obs = parse_kst(meta.get("closeObservedAt"))
-    if close_obs is None and re.fullmatch(r"\d{4}-\d{2}-\d{2}", base):
-        close_obs = parse_kst(base, "15:30")
+    close_obs = _close_obs_from_meta(meta)
     if close_obs:
         cands.append((close_obs, 2, "close", "종가 확정"))
     mo = data.get("morning") or {}
@@ -967,7 +1179,7 @@ def _manifest_session(data):
         cands.append((g, 1, "gap", "아침 갭"))
     it = data.get("intraday") or {}
     i = parse_kst(it.get("asOf")) or parse_kst(it.get("observedAt"))
-    if i:
+    if i and _in_regular_session(i):
         cands.append((i, 0, "intraday", "장중 점검"))
     if not cands:
         return "close", None, "종가 확정"
@@ -1061,12 +1273,27 @@ def krx_calendar_info():
                  "임시공휴일 등 확정되지 않은 휴장은 manual update 필요"),
     }
 
+def _dd_pct(eq, peak):
+    """고점 대비 낙폭(%) — 부동소수 경계 오차 보정(100→90.0 = 정확히 -10.0)."""
+    if not peak or float(peak) <= 0:
+        return 0.0
+    return (float(eq) / float(peak) - 1.0) * 100.0
+
+
+def _dd_le(eq, peak, threshold_pct):
+    """낙폭(%)이 임계값(음수)에 '닿으면' 발동 — 엡실론(1e-9 퍼센트포인트) 포함.
+
+    90/100-1 = -0.09999999999999998 같은 부동소수 오차로 정확히 -10.0%인 날 미발동하던 문제 수정.
+    """
+    return _dd_pct(eq, peak) <= float(threshold_pct) + DD_EPS_PCT
+
+
 def default_risk_state(now=None, snapshot_id=None):
     now = now or datetime.now(KST)
     return {
         "schemaVersion": RISK_STATE_SCHEMA,
         "model": RISK_MODEL,
-        "appliesTo": "Track B 주력 후보 단독 기준 (Track A 모의 기록 분리 · 페이퍼 규칙 상태 · 자동 주문 없음)",
+        "appliesTo": RISK_APPLIES_TO,
         "rules": dict(RISK_RULES),
         "peak_equity": None,      # 운영 고점 — 1단계(-10%) 기준 · 1단계 재개 시 현재 자산으로 리셋
         "global_peak": None,      # 전역 고점 — 2단계(-18%) 최종 차단선 · 리셋 없음
@@ -1154,6 +1381,7 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
         rs["frac_mode"] = RISK_RULES["fracStartMode"]
         rs["frac_pct"] = float(RISK_RULES["fracStartPct"])
     rs["rules"] = dict(RISK_RULES)
+    rs["appliesTo"] = RISK_APPLIES_TO
     rs["snapshot_id"] = snapshot_id or rs.get("snapshot_id")
     rs["transitions"] = list(rs.get("transitions") or [])[-MAX_RISK_TRANSITIONS:]
     inc = incoming if isinstance(incoming, dict) else {}
@@ -1239,8 +1467,8 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
         else:
             rs["peak_equity"] = round(max(float(rs["peak_equity"]), eq), 4)
             rs["global_peak"] = round(max(float(rs.get("global_peak") or rs["peak_equity"]), eq), 4)
-        dd_op = eq / float(rs["peak_equity"]) - 1.0
-        dd_g = eq / float(rs["global_peak"]) - 1.0
+        dd_op = _dd_pct(eq, rs["peak_equity"])
+        dd_g = _dd_pct(eq, rs["global_peak"])
         state = rs.get("halt_state") or "normal"
 
         def _to_stage1():
@@ -1249,7 +1477,7 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
             rs["halt_since"] = as_of
             rs["halt_equity"] = round(eq, 4)
             rs["resume_eligible_after"] = due
-            emit("stage1_trigger", ddOperationalPct=round(dd_op * 100, 2), ddGlobalPct=round(dd_g * 100, 2),
+            emit("stage1_trigger", ddOperationalPct=round(dd_op, 2), ddGlobalPct=round(dd_g, 2),
                  equity=round(eq, 4), peak_equity=rs["peak_equity"], global_peak=rs["global_peak"],
                  resume_eligible_after=due,
                  note="운영 고점 대비 -10% — 신규 진입 중단, 기존 보유는 규칙대로 청산")
@@ -1264,18 +1492,18 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
             rs["halt_reason"] = rc
             rs["revalidation"] = None
             rs["resume_eligible_after"] = due
-            emit("stage2_trigger", ddOperationalPct=round(dd_op * 100, 2), ddGlobalPct=round(dd_g * 100, 2),
+            emit("stage2_trigger", ddOperationalPct=round(dd_op, 2), ddGlobalPct=round(dd_g, 2),
                  equity=round(eq, 4), peak_equity=rs["peak_equity"], global_peak=rs["global_peak"],
                  resume_eligible_after=due, halt_reason=rc,
                  note="전역 고점 대비 -18% — 전량 청산·중단, 최소 10영업일 냉각 + 원인 분류·재검증 후 수동 재개")
 
         if state == "normal":
-            if dd_g <= -0.18:
+            if _dd_le(eq, rs["global_peak"], RISK_RULES["ddStage2Pct"]):
                 _to_stage2()
-            elif dd_op <= -0.10:
+            elif _dd_le(eq, rs["peak_equity"], RISK_RULES["ddStage1Pct"]):
                 _to_stage1()
         elif state == "stage1":
-            if dd_g <= -0.18:
+            if _dd_le(eq, rs["global_peak"], RISK_RULES["ddStage2Pct"]):
                 _to_stage2()
             elif as_of and rs.get("resume_eligible_after") and as_of >= str(rs["resume_eligible_after"]):
                 fr = risk_state_freshness(data, as_of)
@@ -1354,6 +1582,27 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
                          required_after=due,
                          latest_observation_at=obs_iso,
                          note="2단계 재개 조건 미충족(냉각 10영업일·원인 분류·재검증·신선한 시세·수동 해제)")
+            else:
+                # manualResume:false/미제출 — 2단계는 자동 재개되지 않는다. UI 에 '차단 없음'이 뜨지 않도록 사유를 기록
+                due = rs.get("resume_eligible_after")
+                if due and as_of and as_of < str(due):
+                    guard_reason = "cooldown"
+                elif not rs.get("halt_reason"):
+                    guard_reason = "halt_reason_missing"
+                else:
+                    guard_reason = "manual_resume_required"
+                guard_blocked, guard_required = True, as_of
+
+    # 2단계가 이번 평가에서 막 발동된 경우도(자동 재개 불가) 가드에 사유를 남긴다
+    if rs.get("halt_state") == "stage2" and not guard_blocked:
+        due = rs.get("resume_eligible_after")
+        if due and as_of and as_of < str(due):
+            guard_reason = "cooldown"
+        elif not rs.get("halt_reason"):
+            guard_reason = "halt_reason_missing"
+        else:
+            guard_reason = "manual_resume_required"
+        guard_blocked, guard_required = True, as_of
 
     rs["transitions"] = rs["transitions"][-MAX_RISK_TRANSITIONS:]
     rs["resume_guard"] = {
@@ -1463,6 +1712,9 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
         "krxSpecialOpen": dict(KRX_SPECIAL_OPEN),
         "krxSpecialOpenNote": KRX_SPECIAL_OPEN_NOTE,
         "krxCalendar": krx_calendar_info(),
+        "verification": {"status": VERIFY_STATUS, "banner": VERIFY_BANNER, "trackBLabel": TRACK_B_ROLE,
+                         "asOf": str((data.get("verification") or {}).get("asOf") or "2026-12-22")
+                         if isinstance(data.get("verification"), dict) else "2026-12-22"},
         "latestObservationAt": iso_kst(obs) if obs else None,
         "closeRule": CLOSE_RULE,
         "missingPolicy": MISSING_POLICY,
@@ -1916,13 +2168,26 @@ def main():
     components = {}
     symbol_errors = []
 
-    # 3b) 08:52 동시호가 예상체결가 로그 정규화 — 미수신은 unavailable(대체값 금지), 09:02 시초가는 open902 로 분리
+    # 3a) 이전 기준일 장중 데이터 정리 — 기준일이 지난 intraday rows 가 확정종가·화면을 오염시키지 않게 비운다
+    intr_cur = data.get("intraday")
+    if isinstance(intr_cur, dict) and isinstance(intr_cur.get("rows"), list) and intr_cur.get("rows"):
+        idate_old = str(intr_cur.get("date") or (intr_cur.get("asOf") or ""))[:10]
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", idate_old) and new_base and idate_old < str(new_base)[:10]:
+            n_old = len(intr_cur["rows"])
+            intr_cur["rows"] = []
+            intr_cur["status"] = "stale_cleared"
+            intr_cur["note"] = (f"이전 기준일({idate_old}) 장중 데이터 {n_old}건은 현재 기준일({new_base})과 달라 정리했습니다. "
+                                "장중 점검이 다시 실행되면 갱신됩니다.")
+            warnings.append(f"이전 기준일({idate_old}) 장중 데이터 {n_old}건 정리 — 기준일 {new_base}와 불일치")
+            print(f"  · 이전 기준일({idate_old}) 장중 데이터 {n_old}건 정리")
+
+    # 3b) 08:52 동시호가 예상체결가 로그 정규화 — 미수신은 unavailable(대체값 금지), 확정 시초가는 open902 로 분리
     morn_comp = normalize_morning(data, now=now)
     components["morning"] = morn_comp
     if morn_comp.get("unavailable"):
-        warnings.append(f"08:52 예상체결가 미수신 {morn_comp['unavailable']}종목 — 확인 불가(09:02 시초가·전일 종가로 대체하지 않음)")
+        warnings.append(f"08:52 예상체결가 미수신 {morn_comp['unavailable']}종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)")
     if morn_comp.get("moved"):
-        warnings.append(f"09:02 확정 시초가로 보이는 항목 {morn_comp['moved']}건을 morning.open902 로 분리(08:52 로그와 섞지 않음)")
+        warnings.append(f"확정 시초가 항목 {morn_comp['moved']}건을 morning.open902 로 분리(실제 관측 시각 보존 · 08:52 로그와 섞지 않음)")
 
     # 4) 일봉 차트
     charts_comp = {"skipped": bool(no_charts), "changed": 0, "failed": 0}
@@ -1959,13 +2224,18 @@ def main():
                 symbol_errors.append(ve)
             if stats.get("errors"):
                 warnings.append(f"v4 일부 종목 미계산 {len(stats['errors'])}건 — 확인 불가 또는 직전 값 유지")
+            for vw in stats.get("warnings") or []:
+                if vw and vw not in warnings:
+                    warnings.append(vw)
             elig = stats.get("eligibility") or {}
             if elig:
-                v4_comp["eligibility"] = {k: elig.get(k) for k in ("passed", "excluded", "unverified")}
+                v4_comp["eligibility"] = {k: elig.get(k) for k in ("passed", "excluded", "unverified", "removed", "entryBlocked")}
+                if elig.get("removed"):
+                    warnings.append(f"제외 분류로 후보 {elig['removed']}종목 제거 — TOP 5에서 제외(선별 단계 필터)")
                 if elig.get("excluded"):
                     warnings.append(f"제외 분류 해당 {elig['excluded']}종목 — 후보 통과 금지(제외 대상)")
                 if elig.get("unverified"):
-                    warnings.append(f"제외 분류 미수신 {elig['unverified']}종목 — 후보 통과 금지(확인 불가)")
+                    warnings.append(f"제외 분류 미수신·만료 {elig['unverified']}종목 — 후보 통과 금지(확인 불가·진입 차단)")
             b = stats.get("breadth") or {}
             if b:
                 print(f"  · v4 재계산 — 재무 {stats.get('fin')} · 승률 {stats.get('win')} · "
@@ -1981,11 +2251,17 @@ def main():
     # 6) quotes
     qd = rebuild_quotes_detail(data)
     components["quotes"] = {"changed": qd["changed"], "staleIgnored": qd["stale_ignored"],
-                            "codes": qd["codes"]}
+                            "outsideSessionIgnored": qd.get("outside_ignored", 0), "codes": qd["codes"]}
     if qd["changed"]:
         print(f"  · quotes 갱신 {qd['changed']}건")
     if qd["stale_ignored"]:
         print(f"  · 오래된 관측 시각 응답 {qd['stale_ignored']}건 무시(최신값 보호)")
+    if qd.get("outside_ignored"):
+        warnings.append(f"정규장(개장~15:30) 밖 장중 관측 {qd['outside_ignored']}건 무시 — "
+                        "시간외·NXT 가격이 확정종가를 덮지 않음(closeRule)")
+        print(f"  · 정규장 밖 장중 관측 {qd['outside_ignored']}건 차단")
+    if qd.get("stale_ignored"):
+        warnings.append(f"오래된 관측 시각 응답 {qd['stale_ignored']}건 무시 — 최신 시세 보호")
 
     components["snapshot"] = {
         "picksA": len(((data.get("tracks") or {}).get("A") or {}).get("picks") or []),
@@ -2000,6 +2276,13 @@ def main():
         symbol_errors.append(mq)
     if coverage.get("missingQuotes"):
         warnings.append(f"시세 누락 {len(coverage['missingQuotes'])}종목 — 종목 유지·직전 값 보존(0원 처리 안 함)")
+    if no_v4:
+        # 정적 재공개(--no-v4)에서도 제외 분류 경고는 manifest 에 남긴다(커버리지 기반)
+        el_cov = coverage.get("eligibility") or {}
+        if el_cov.get("excluded"):
+            warnings.append(f"제외 분류 해당 {el_cov['excluded']}종목 — 후보 통과 금지(제외 대상)")
+        if el_cov.get("unverified"):
+            warnings.append(f"제외 분류 미수신·만료 {el_cov['unverified']}종목 — 후보 통과 금지(확인 불가·진입 차단)")
     components["coverage"] = {"overall": coverage.get("overall"), "total": coverage.get("total")}
 
     # 6c) 규칙 상태 기계 · 전이 감사 — 고점 2개 분리 · 단계 비중 · 낡은 시세 재개 차단

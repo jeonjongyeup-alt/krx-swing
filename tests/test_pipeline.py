@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/tools"
 REPO = os.path.dirname(TOOLS)
@@ -1044,44 +1045,48 @@ class InstinctGuardTest(unittest.TestCase):
 class ExclusionClassificationTest(unittest.TestCase):
     """② 누락된 제외 분류 — 미수신이면 통과 금지(확인 불가), 제외 분류는 제외."""
 
-    UNI = {"005930": {"endType": "stock", "tradable": "tradable", "status": "OPEN", "asOf": "2026-12-07"},
-           "069500": {"endType": "etf", "tradable": "tradable", "status": "CLOSE", "asOf": "2026-12-07"}}
+    TODAY = "2026-12-22"
+    UNI = {"005930": {"endType": "stock", "tradable": "tradable", "status": "OPEN", "asOf": "2026-12-20"},
+           "069500": {"endType": "etf", "tradable": "tradable", "status": "CLOSE", "asOf": "2026-12-20"}}
     OK = {"managed": False, "investmentWarning": False, "investmentRisk": False, "delisting": False,
           "asOf": "2026-12-22", "source": "KRX/DART 확인"}
 
     def test_missing_classification_never_passes(self):
-        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI, {})
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI, {}, today=self.TODAY)
         self.assertEqual(r["status"], "확인 불가")
         self.assertFalse(r["excluded"])
         self.assertEqual(sorted(r["missing"]), sorted(list(ELIG.REQUIRED_EXTRA)))
         # 분류가 일부만 있어도 통과 금지
         r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI,
-                               {"005930": {"managed": False, "investmentWarning": False}})
+                               {"005930": {"managed": False, "investmentWarning": False}}, today=self.TODAY)
         self.assertEqual(r["status"], "확인 불가")
         self.assertIn("investmentRisk", r["missing"])
         # 유니버스에 코드가 없어도 확인 불가
-        r = ELIG.classify_pick({"name": "신규주", "code": "999999"}, self.UNI, {"999999": dict(self.OK)})
+        r = ELIG.classify_pick({"name": "신규주", "code": "999999"}, self.UNI, {"999999": dict(self.OK)}, today=self.TODAY)
         self.assertEqual(r["status"], "확인 불가")
         self.assertIn("endType", r["missing"])
 
     def test_full_clean_classification_passes(self):
-        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI, {"005930": dict(self.OK)})
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI, {"005930": dict(self.OK)},
+                               today=self.TODAY)
         self.assertEqual(r["status"], "통과")
         self.assertEqual(r["reasons"], [])
 
     def test_excluded_classifications(self):
         r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI,
-                               {"005930": dict(self.OK, managed=True)})
+                               {"005930": dict(self.OK, managed=True)}, today=self.TODAY)
         self.assertEqual(r["status"], "제외")
         self.assertIn("관리종목", " ".join(r["reasons"]))
-        r = ELIG.classify_pick({"name": "KODEX 200", "code": "069500"}, self.UNI, {"069500": dict(self.OK)})
+        r = ELIG.classify_pick({"name": "KODEX 200", "code": "069500"}, self.UNI, {"069500": dict(self.OK)},
+                               today=self.TODAY)
         self.assertEqual(r["status"], "제외")
         self.assertTrue(any("ETF" in x for x in r["reasons"]))
         for nm in ("미래에셋스팩1호", "제이알글로벌리츠", "삼성화재우", "현대차2우B"):
-            r = ELIG.classify_pick({"name": nm, "code": "005930"}, self.UNI, {"005930": dict(self.OK)})
+            r = ELIG.classify_pick({"name": nm, "code": "005930"}, self.UNI, {"005930": dict(self.OK)},
+                                   today=self.TODAY)
             self.assertEqual(r["status"], "제외", nm)
-        u2 = {"001570": {"endType": "stock", "tradable": "halt", "status": "OPEN", "asOf": "2026-12-07"}}
-        r = ELIG.classify_pick({"name": "금양", "code": "001570"}, u2, {"001570": dict(self.OK)})
+        u2 = {"001570": {"endType": "stock", "tradable": "halt", "status": "OPEN", "asOf": "2026-12-20"}}
+        r = ELIG.classify_pick({"name": "금양", "code": "001570"}, u2, {"001570": dict(self.OK)}, today=self.TODAY)
         self.assertEqual(r["status"], "제외")
         self.assertTrue(any("거래정지" in x for x in r["reasons"]))
 
@@ -1089,16 +1094,19 @@ class ExclusionClassificationTest(unittest.TestCase):
         _, d = load_fixture()
         pick = d["tracks"]["A"]["picks"][0]
         code = str(pick["code"])
-        uni = {code: {"endType": "stock", "tradable": "tradable", "status": "OPEN", "asOf": "2026-12-07"}}
-        # 분류 미수신 → 확인 불가
-        s = ELIG.attach_eligibility(d, universe=uni, extra={})
+        uni = {code: {"endType": "stock", "tradable": "tradable", "status": "OPEN", "asOf": "2026-12-20"}}
+        # 분류 미수신 → 확인 불가 + entryBlocked
+        s = ELIG.attach_eligibility(d, universe=uni, extra={}, today=self.TODAY)
         self.assertEqual(pick["eligibility"]["status"], "확인 불가")
+        self.assertTrue(pick.get("entryBlocked"))
+        self.assertTrue(pick.get("eligibilityBlocked"))
         cov = u.build_coverage(d)
         self.assertEqual(cov["eligibility"]["passed"], 0)
         self.assertGreaterEqual(cov["eligibility"]["unverified"], 1)
         # 한 종목만 확인값이 있으면 그 종목(트랙 중복 포함)만 통과
-        s2 = ELIG.attach_eligibility(d, universe=uni, extra={code: dict(self.OK)})
+        s2 = ELIG.attach_eligibility(d, universe=uni, extra={code: dict(self.OK)}, today=self.TODAY)
         self.assertEqual(pick["eligibility"]["status"], "통과")
+        self.assertNotIn("entryBlocked", pick)
         cov2 = u.build_coverage(d)
         expect_pass = sum(1 for tk in ("A", "B")
                           for p in (d["tracks"].get(tk) or {}).get("picks", []) if str(p.get("code")) == code)
@@ -1108,7 +1116,7 @@ class ExclusionClassificationTest(unittest.TestCase):
                   if str(p.get("code")) != code]
         self.assertTrue(all(p["eligibility"]["status"] == "확인 불가" for p in others))
         # manifest 에 제외/확인 불가 경고가 남는다(원문자료)
-        now = u.parse_kst("2026-12-22T12:00:00+09:00")
+        now = datetime.now(u.KST) + timedelta(minutes=1)
         man = u.build_manifest(d, now=now, warnings=[f"제외 분류 미수신 {cov2['eligibility']['unverified']}종목 — 후보 통과 금지(확인 불가)"])
         self.assertTrue(man["partial"])
         self.assertEqual(man["coverage"]["eligibility"]["passed"], expect_pass)
@@ -1156,32 +1164,35 @@ class MorningAuctionSeparationTest(unittest.TestCase):
         self.assertEqual(ch[0]["verdictA"], "확인 불가")
         self.assertEqual(ch[0]["verdictB"], "확인 불가")
         self.assertIn("대체하지 않음", ch[0]["note"])
-        # 09:02 확정 시초가로 보이는 항목은 checks 에서 unavailable 로 내리고 open902 로 분리
-        self.assertEqual(ch[1]["preOpenStatus"], "unavailable")
-        self.assertIsNone(ch[1]["preOpen"])
+        # 09:02 확정 시초가로 보이는 항목은 checks 에서 빠지고(이중 카운트 금지) open902 로 분리된다
+        self.assertEqual([c["name"] for c in ch], ["A종목", "C종목", "D종목"])
+        self.assertNotIn("B종목", [c["name"] for c in ch])
         o902 = d["morning"].get("open902") or []
         self.assertEqual(len(o902), 1)
         self.assertEqual(o902[0]["kind"], "open_0902")
         self.assertEqual(o902[0]["name"], "B종목")
         self.assertEqual(o902[0]["open"], 20200)
         self.assertEqual(o902[0]["openObservedAt"], "09:02")
+        self.assertEqual(o902[0]["source"], "확정 시초가 09:02")   # 실제 출처 보존
         self.assertEqual(comp["open902"], 1)
         self.assertEqual(comp["moved"], 1)
+        self.assertEqual(comp["checks"], 3)
         # 08:52 정상 항목은 유지
-        self.assertEqual(ch[2]["preOpenStatus"], "ok")
-        self.assertEqual(ch[2]["preOpen"], 30200)
+        self.assertEqual(ch[1]["preOpenStatus"], "ok")
+        self.assertEqual(ch[1]["preOpen"], 30200)
         # 09:00 관측값도 08:52 로 쓰지 않는다
-        self.assertEqual(ch[3]["preOpenStatus"], "unavailable")
-        self.assertIsNone(ch[3]["preOpen"])
-        self.assertEqual(comp["unavailable"], 3)
-        now = u.parse_kst("2026-12-22T12:00:00+09:00")
+        self.assertEqual(ch[2]["preOpenStatus"], "unavailable")
+        self.assertIsNone(ch[2]["preOpen"])
+        # 이동된 항목은 unavailable 로 이중 카운트하지 않는다 (실제 미수신 2 + 이동 1)
+        self.assertEqual(comp["unavailable"], 2)
+        now = datetime.now(u.KST) + timedelta(minutes=1)
         self.assertEqual(u.validate_snapshot(d, now=now), [])
 
     def test_validate_rejects_unavailable_with_fallback_value(self):
         d = self._data_with_checks()
         u.normalize_morning(d)
         d["morning"]["checks"][0]["preOpen"] = 10000   # 전일 종가로 몰래 대체
-        now = u.parse_kst("2026-12-22T12:00:00+09:00")
+        now = datetime.now(u.KST) + timedelta(minutes=1)
         errs = u.validate_snapshot(d, now=now)
         self.assertTrue(any("대체값 금지" in e for e in errs), errs)
 
@@ -1229,7 +1240,7 @@ class ForcedKillRecoveryTest(unittest.TestCase):
         _, d = load_fixture()
         d["market"]["oneLiner"] = one_liner
         u.rebuild_quotes_detail(d)
-        now = u.parse_kst("2026-12-22T12:00:00+09:00")
+        now = datetime.now(u.KST) + timedelta(minutes=1)
         man = u.build_manifest(d, now=now, run_id=run_id, snapshot_id=snapshot_id)
         return d, man, now
 
@@ -1511,6 +1522,591 @@ class TrackBRegimeGateTest(unittest.TestCase):
                          {"매집봉 경과일 1~20", "CMF(20)>0", "ATR(14)≤5%", "거래대금 100억↑"})
         self.assertIn(t["rsiRole"], ("가점", "참고", "없음"))
         self.assertIn("가점", t["rule"])
+
+
+# ------------------------------------------------------------------
+# 2026-12-22 감사 P0·P1 TOP 5 — 신규 경계 테스트
+#   ① riskState 부동소수 경계 · ② 분류 만료/선별 필터 · ③ KOSPI 관망 TOP 5 비노출
+#   ④ 09:02/10:00 오라벨·이중 카운트 · ⑤ hist 무결성 · 시간외/NXT 차단 · 검증 배너
+# ------------------------------------------------------------------
+class AuditRiskBoundaryTest(unittest.TestCase):
+    """P0 B-01/G-05: 정확히 -10.0% / -18.0% 경계에서 발동 · stage2 resume_guard."""
+
+    def _fixture(self):
+        _, d = load_fixture()
+        d.pop("riskState", None)
+        d["meta"]["baseDate"] = "2026-12-07"
+        return d
+
+    def _fresh(self, d, date_str):
+        d["intraday"] = {"asOf": f"{date_str} 12:10", "date": date_str, "label": "장중", "status": "open",
+                         "note": "테스트", "rows": []}
+        for q in d.get("quotes", {}).values():
+            if isinstance(q, dict):
+                q["observed_at"] = f"{date_str}T12:10:00+09:00"
+
+    def _init(self, d, equity):
+        now = u.parse_kst("2027-01-13T12:30:00+09:00")
+        u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": equity}, now=now, snapshot_id="s0")
+        return now
+
+    def test_exact_minus_10_percent_triggers_stage1(self):
+        d = self._fixture(); now = self._init(d, 100.0)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "equity": 90.0}, now=now, snapshot_id="s1")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage1")
+        ev = [t for t in rs["transitions"] if t["type"] == "stage1_trigger"][-1]
+        self.assertEqual(ev["ddOperationalPct"], -10.0)
+
+    def test_just_above_minus_10_does_not_trigger(self):
+        d = self._fixture(); now = self._init(d, 100.0)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "equity": 90.01}, now=now, snapshot_id="s1")
+        self.assertEqual(d["riskState"]["halt_state"], "normal")
+
+    def test_89_99_triggers_stage1(self):
+        d = self._fixture(); now = self._init(d, 100.0)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "equity": 89.99}, now=now, snapshot_id="s1")
+        self.assertEqual(d["riskState"]["halt_state"], "stage1")
+
+    def test_exact_minus_18_1000_to_820_triggers_stage2(self):
+        d = self._fixture(); now = self._init(d, 1000.0)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "equity": 820.0}, now=now, snapshot_id="s1")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage2")
+        ev = [t for t in rs["transitions"] if t["type"] == "stage2_trigger"][-1]
+        self.assertEqual(ev["ddGlobalPct"], -18.0)
+        # 발동 직후 가드도 차단 상태(자동 재개 없음)
+        self.assertTrue(rs["resume_guard"]["blocked"])
+        self.assertIn(rs["resume_guard"]["reason"], ("cooldown", "halt_reason_missing", "manual_resume_required"))
+
+    def test_exact_minus_10_and_minus_18_300_to_270_and_246(self):
+        d = self._fixture(); now = self._init(d, 300.0)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "equity": 270.0}, now=now, snapshot_id="s1")
+        self.assertEqual(d["riskState"]["halt_state"], "stage1")
+        d2 = self._fixture(); now2 = self._init(d2, 300.0)
+        u.evaluate_risk_state(d2, {"asOf": "2026-12-11", "equity": 246.0}, now=now2, snapshot_id="s1")
+        self.assertEqual(d2["riskState"]["halt_state"], "stage2")
+
+    def test_stage1_to_stage2_exact_minus_18_boundary(self):
+        d = self._fixture(); now = self._init(d, 1000.0)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "equity": 900.0}, now=now, snapshot_id="s1")
+        self.assertEqual(d["riskState"]["halt_state"], "stage1")
+        u.evaluate_risk_state(d, {"asOf": "2026-12-12", "equity": 820.0}, now=now, snapshot_id="s2")
+        self.assertEqual(d["riskState"]["halt_state"], "stage2")
+
+    def test_stage2_without_manual_resume_is_blocked_with_reason(self):
+        d = self._fixture(); now = self._init(d, 1000.0)
+        u.evaluate_risk_state(d, {"asOf": "2026-12-11", "equity": 820.0, "reasonCategory": "시장 급락"},
+                              now=now, snapshot_id="s1")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage2")
+        self.assertTrue(rs["resume_guard"]["blocked"])
+        # 냉각 10거래일 경과(2027-01-12) + 신선한 시세지만 manualResume:false → 수동 재개 필요로 차단
+        self._fresh(d, "2027-01-12")
+        u.evaluate_risk_state(d, {"asOf": "2027-01-12", "equity": 820.0, "manualResume": False},
+                              now=now, snapshot_id="s2")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage2")
+        self.assertTrue(rs["resume_guard"]["blocked"])
+        self.assertEqual(rs["resume_guard"]["reason"], "manual_resume_required")
+        # manualResume 없음(키 미제시)도 동일하게 차단 기록
+        u.evaluate_risk_state(d, {"asOf": "2027-01-12", "equity": 820.0}, now=now, snapshot_id="s3")
+        self.assertTrue(d["riskState"]["resume_guard"]["blocked"])
+        self.assertEqual(d["riskState"]["resume_guard"]["reason"], "manual_resume_required")
+
+
+class EligibilityFreshnessFilterTest(unittest.TestCase):
+    """P1 B-02/G-03: 분류 만료(7일) → 확인 불가 · 제외 종목 TOP 5 제거 · 확인 불가 entryBlocked."""
+
+    TODAY = "2026-12-22"
+
+    def _uni(self, code, as_of="2026-12-20"):
+        return {code: {"endType": "stock", "tradable": "tradable", "status": "OPEN", "asOf": as_of}}
+
+    def _ok(self, as_of="2026-12-22", **kw):
+        d = {"managed": False, "investmentWarning": False, "investmentRisk": False, "delisting": False,
+             "asOf": as_of, "source": "테스트"}
+        d.update(kw)
+        return d
+
+    def test_stale_classification_asof_downgraded_to_unconfirmed(self):
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self._uni("005930"),
+                               {"005930": self._ok("2025-01-01")}, today=self.TODAY)
+        self.assertEqual(r["status"], "확인 불가")
+        self.assertIn("classificationExpired", r["missing"])
+        self.assertIn("만료", r["checks"]["classificationFresh"])
+
+    def test_missing_classification_asof_downgraded(self):
+        ok = self._ok(); ok.pop("asOf")
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self._uni("005930"),
+                               {"005930": ok}, today=self.TODAY)
+        self.assertEqual(r["status"], "확인 불가")
+        self.assertIn("classificationAsOf", r["missing"])
+
+    def test_stale_universe_asof_downgraded(self):
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self._uni("005930", "2026-12-01"),
+                               {"005930": self._ok()}, today=self.TODAY)
+        self.assertEqual(r["status"], "확인 불가")
+        self.assertIn("universeExpired", r["missing"])
+
+    def test_freshness_boundary_7_days_ok_8_days_expired(self):
+        r7 = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self._uni("005930", "2026-12-20"),
+                                {"005930": self._ok("2026-12-15")}, today=self.TODAY)
+        self.assertEqual(r7["status"], "통과")   # 12-15 → 12-22 = 7일(경계 허용)
+        r8 = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self._uni("005930", "2026-12-20"),
+                                {"005930": self._ok("2026-12-14")}, today=self.TODAY)
+        self.assertEqual(r8["status"], "확인 불가")  # 8일 → 만료
+        self.assertIn("classificationExpired", r8["missing"])
+
+    def test_excluded_pick_removed_from_top5_and_ranks_renumbered(self):
+        _, d = load_fixture()
+        all_picks = [(tk, p) for tk in ("A", "B") for p in d["tracks"][tk]["picks"]]
+        uni = {str(p["code"]): {"endType": "stock", "tradable": "tradable", "status": "OPEN",
+                                 "asOf": "2026-12-20"} for _, p in all_picks}
+        extra = {str(p["code"]): self._ok() for _, p in all_picks}
+        b0 = d["tracks"]["B"]["picks"][0]
+        code0, name0 = str(b0["code"]), b0["name"]
+        extra[code0] = self._ok(investmentWarning=True)
+        s = ELIG.attach_eligibility(d, universe=uni, extra=extra, today=self.TODAY)
+        self.assertEqual(s["excluded"], 1)
+        self.assertEqual(s["removed"], 1)
+        codes_b = [str(p["code"]) for p in d["tracks"]["B"]["picks"]]
+        self.assertNotIn(code0, codes_b)
+        self.assertEqual([p["rank"] for p in d["tracks"]["B"]["picks"]], [1, 2, 3, 4])
+        self.assertEqual(d["tracks"]["B"]["excludedByEligibility"][-1]["code"], code0)
+        self.assertEqual(d["eligibilityFilter"]["removed"][-1]["code"], code0)
+        self.assertTrue(all(p["eligibility"]["status"] == "통과" and "entryBlocked" not in p
+                            for p in d["tracks"]["B"]["picks"]))
+        self.assertEqual(len(d["tracks"]["A"]["picks"]), 5)
+
+    def test_unverified_pick_marked_entry_blocked(self):
+        _, d = load_fixture()
+        codes = {str(p["code"]) for tk in ("A", "B") for p in d["tracks"][tk]["picks"]}
+        uni = {c: {"endType": "stock", "tradable": "tradable", "status": "OPEN", "asOf": "2026-12-20"} for c in codes}
+        ELIG.attach_eligibility(d, universe=uni, extra={}, today=self.TODAY)
+        for tk in ("A", "B"):
+            for p in d["tracks"][tk]["picks"]:
+                self.assertTrue(p.get("entryBlocked"))
+                self.assertTrue(p.get("eligibilityBlocked"))
+                self.assertIn("확인 불가", p.get("entryBlockedReason") or "")
+
+
+class KospiGateHidesTop5Test(unittest.TestCase):
+    """P1 G-04: KOSPI < 20SMA → 관망(신규 진입 보류) · TOP 5 비노출(기록은 보관)."""
+
+    def _rows(self, closes):
+        from datetime import date as _date
+        out, d = [], _date(2026, 11, 1)
+        for c in closes:
+            out.append([d.strftime("%Y%m%d"), str(c), str(c), str(c), str(c), "100"])
+            d += timedelta(days=1)
+        return out
+
+    def test_below_20sma_blocks_and_hides_top5_then_restores(self):
+        _, d = load_fixture()
+        below = V.kospi_regime("2026-12-20", rows=self._rows([100.0] * 19 + [90.0]))
+        V.apply_track_b_profile(d, below)
+        B = d["tracks"]["B"]
+        self.assertTrue(B["entryBlocked"])
+        self.assertFalse(B["picksExposed"])
+        self.assertEqual(B["status"], "관망(신규 진입 보류)")
+        self.assertIn("관망", B["entryStatus"])
+        self.assertTrue(all(p.get("marketGateBlocked") for p in B["picks"]))
+        self.assertEqual(len(B["picks"]), 5)   # 모의 관찰 기록은 보관
+        above = V.kospi_regime("2026-12-20", rows=self._rows([100.0] * 19 + [110.0]))
+        V.apply_track_b_profile(d, above)
+        self.assertFalse(B["entryBlocked"])
+        self.assertTrue(B["picksExposed"])
+        self.assertEqual(B["status"], "active")
+        self.assertTrue(all("marketGateBlocked" not in p for p in B["picks"]))
+
+    def test_insufficient_index_data_is_blocked(self):
+        _, d = load_fixture()
+        g = V.kospi_regime("2026-12-20", rows=self._rows([100.0] * 5))
+        V.apply_track_b_profile(d, g)
+        self.assertTrue(d["tracks"]["B"]["entryBlocked"])
+        self.assertFalse(d["tracks"]["B"]["picksExposed"])
+
+
+class MorningSpecialOpenTest(unittest.TestCase):
+    """P1 B-03/G-08: 타임스탬프만 승격 금지 · 10:00 개장 동적 임계/라벨 보존 · 이중 카운트 제거."""
+
+    def test_timestamp_only_0902_is_not_promoted_to_confirmed_open(self):
+        _, d = load_fixture()
+        d["morning"] = {"status": "done", "lastRun": "2026-12-22 08:52", "checks": [
+            {"name": "에코프로", "code": "086520", "prevClose": 170000, "preOpen": 170000, "gapPct": 0.0,
+             "preOpenObservedAt": "09:02", "verdictA": "진입 가능", "verdictB": "진입 가능"}]}
+        comp = u.normalize_morning(d)
+        self.assertEqual(comp["open902"], 0)
+        self.assertEqual(comp["moved"], 0)
+        self.assertEqual(comp["unavailable"], 1)
+        c = d["morning"]["checks"][0]
+        self.assertEqual(c["preOpenStatus"], "unavailable")
+        self.assertIsNone(c["preOpen"])
+        self.assertIsNone(c["gapPct"])
+        self.assertEqual(c["verdictA"], "확인 불가")
+        self.assertIn("타임스탬프만으로", c["note"])
+        self.assertNotIn("open902", d["morning"])
+
+    def test_special_open_1000_preserves_observation_and_dynamic_threshold(self):
+        _, d = load_fixture()
+        d["morning"] = {"status": "done", "statusLabel": "2027-01-04 08:52 점검", "lastRun": "2027-01-04 08:52", "checks": [
+            {"name": "특별종목", "code": "005930", "prevClose": 29500, "preOpen": 30000,
+             "preOpenObservedAt": "10:00", "source": "확정 시초가(10:00)", "verdictA": "확인 불가", "verdictB": "진입 가능"},
+            {"name": "동시호가종목", "code": "000660", "prevClose": 20000, "preOpen": 19800,
+             "preOpenObservedAt": "09:35", "source": "동시호가 예상체결", "verdictA": "진입 가능", "verdictB": "진입 가능"},
+            {"name": "개장뒤종목", "code": "035420", "prevClose": 30000, "preOpen": 30000,
+             "preOpenObservedAt": "10:05", "source": "동시호가 예상체결", "verdictA": "진입 가능", "verdictB": "진입 가능"}]}
+        comp = u.normalize_morning(d)
+        self.assertEqual(comp["open902"], 1)
+        self.assertEqual(comp["moved"], 1)
+        self.assertEqual(comp["unavailable"], 1)   # 10:05 만 미수신
+        self.assertEqual(comp["openTime"], "10:00")
+        o = d["morning"]["open902"][0]
+        self.assertEqual(o["openObservedAt"], "10:00")           # 09:02로 덮어쓰지 않음
+        self.assertEqual(o["source"], "확정 시초가(10:00)")          # 출처 보존
+        self.assertEqual(o["openTime"], "10:00")
+        self.assertEqual(o["open"], 30000)
+        self.assertEqual(o["gapPct"], round((30000 / 29500 - 1) * 100, 2))
+        ch = d["morning"]["checks"]
+        self.assertEqual([c["name"] for c in ch], ["동시호가종목", "개장뒤종목"])
+        self.assertEqual(ch[0]["preOpenStatus"], "ok")
+        self.assertEqual(ch[0]["preOpen"], 19800)
+        self.assertEqual(ch[1]["preOpenStatus"], "unavailable")
+        self.assertIn("10:00", ch[1]["note"])
+        now = datetime.now(u.KST) + timedelta(minutes=1)
+        self.assertEqual(u.validate_snapshot(d, now=now), [])
+
+    def test_preopen_threshold_uses_special_open_date(self):
+        c = {"preOpenObservedAt": "09:35", "preOpen": 100, "source": "동시호가 예상체결"}
+        ok, _, is_open = u._preopen_check(c, "2027-01-04")
+        self.assertTrue(ok)
+        self.assertFalse(is_open)
+        ok2, _, is_open2 = u._preopen_check(c, "2026-12-22")
+        self.assertFalse(ok2)
+        self.assertFalse(is_open2)
+        c2 = {"preOpenObservedAt": "10:05", "preOpen": 100, "source": "동시호가 예상체결"}
+        self.assertFalse(u._preopen_check(c2, "2027-01-04")[0])
+
+    def test_regular_session_bounds_special_open(self):
+        self.assertEqual(u._session_bounds("2027-01-04"), ("10:00", "15:30"))
+        self.assertEqual(u._session_bounds("2026-12-22"), ("09:00", "15:30"))
+        self.assertFalse(u._in_regular_session(u.parse_kst("2027-01-04 09:35")))
+        self.assertTrue(u._in_regular_session(u.parse_kst("2027-01-04 10:05")))
+        self.assertTrue(u._in_regular_session(u.parse_kst("2026-12-22 15:30")))
+        self.assertFalse(u._in_regular_session(u.parse_kst("2026-12-22 15:45")))
+        self.assertFalse(u._in_regular_session(u.parse_kst("2026-12-22 08:59")))
+
+
+class HistIntegrityTest(unittest.TestCase):
+    """P1 B-04: hist 무결성 — 음수/0 가격 · 중복 날짜 · 역순 · 잠정치 봉 검증/경고/정렬."""
+
+    CODE = "018880"
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self.orig = V.HIST_DIR
+        V.HIST_DIR = self.td
+        V._hist_memo.clear()
+
+    def tearDown(self):
+        V.HIST_DIR = self.orig
+        V._hist_memo.clear()
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    def _rows(self, n=40, base=10000.0):
+        rows = []
+        d0 = datetime(2026, 1, 2)
+        for i in range(n):
+            d = (d0 + timedelta(days=i)).strftime("%Y%m%d")
+            cl = base + i
+            o, h, l, v = cl - 50, cl + 80, cl - 90, 100000
+            rows.append([d, o, h, l, cl, v])
+        return rows
+
+    def _write(self, rows, name=None):
+        import gzip
+        p = os.path.join(self.td, f"{name or self.CODE}.csv.gz")
+        with gzip.open(p, "wt", encoding="utf-8") as f:
+            for r in rows:
+                f.write("|".join(str(x) for x in r) + "\n")
+
+    def test_nonpositive_price_marks_invalid_and_stops_signal(self):
+        rows = self._rows()
+        rows[-1][4] = -1000   # 종가 음수
+        self._write(rows)
+        h = V.hist(self.CODE)
+        self.assertIs(h["valid"], False)
+        self.assertTrue(any("비정상 가격" in x for x in h["issues"]))
+        t = V.signal_tags(h)
+        self.assertEqual(t["status"], "확인 불가")
+        self.assertEqual(t["passed"], [])
+        self.assertIsNone(V.winrate(h, 7, 15))
+        # 0 가격도 동일
+        V._hist_memo.clear()
+        rows0 = self._rows(); rows0[-1][4] = 0
+        self._write(rows0)
+        h0 = V.hist(self.CODE)
+        self.assertFalse(h0["valid"])
+        self.assertTrue(any("비정상 가격" in x for x in h0["issues"]))
+
+    def test_middle_negative_bar_also_invalid(self):
+        rows = self._rows()
+        rows[20][4] = -500
+        self._write(rows)
+        h = V.hist(self.CODE)
+        self.assertIs(h["valid"], False)
+        self.assertTrue(any("비정상 가격" in x for x in h["issues"]))
+
+    def test_duplicate_date_removed_keeping_last(self):
+        rows = self._rows()
+        dup = list(rows[-1]); dup[4] = 12345
+        rows.append(dup)
+        self._write(rows)
+        h = V.hist(self.CODE)
+        self.assertTrue(h["valid"])
+        self.assertEqual(len(h["dates"]), len(set(h["dates"])))
+        self.assertEqual(len(h["dates"]), 40)
+        self.assertEqual(h["c"][-1], 12345)
+        self.assertTrue(any("중복 날짜" in x for x in h["issues"]))
+        self.assertTrue(h["repaired"])
+
+    def test_reversed_dates_are_sorted_ascending(self):
+        rows = self._rows()
+        self._write(list(reversed(rows)))
+        h = V.hist(self.CODE)
+        self.assertTrue(h["valid"])
+        self.assertEqual(h["dates"], sorted(h["dates"]))
+        self.assertEqual(h["dates"][-1], rows[-1][0][:4] + "-" + rows[-1][0][4:6] + "-" + rows[-1][0][6:])
+        self.assertEqual(h["c"][-1], rows[-1][4])
+        self.assertTrue(any("날짜 역순" in x for x in h["issues"]))
+
+    def test_provisional_marker_bar_quarantined(self):
+        rows = self._rows()
+        last = list(rows[-1]); last[4] = 99999; last.append("P")
+        rows[-1] = last
+        self._write(rows)
+        h = V.hist(self.CODE)
+        self.assertTrue(h["valid"])
+        self.assertIn(rows[-1][0][:4] + "-" + rows[-1][0][4:6] + "-" + rows[-1][0][6:], h["provisional"])
+        self.assertEqual(len(h["dates"]), 39)     # 잠정치 봉은 계산에서 격리
+        self.assertEqual(h["c"][-1], rows[-2][4])
+        self.assertTrue(any("잠정치 봉 격리" in x for x in h["issues"]))
+
+    def test_suspect_last_bar_warns(self):
+        rows = self._rows()
+        prev = rows[-1][4]
+        rows[-1][5] = 320000                 # 직전 20봉 평균(10만)의 3.2배
+        rows[-1][2] = round(prev * 1.03)     # 고가/종가 +3%
+        self._write(rows)
+        h = V.hist(self.CODE)
+        self.assertTrue(h["valid"])
+        self.assertTrue(h["suspectLast"])
+        self.assertIn("잠정치 의심", h["suspectReason"])
+        t = V.signal_tags(h)
+        self.assertEqual(t["status"], "주의")
+        self.assertTrue(t["integrity"]["suspectLast"])
+
+    def test_attach_stops_signal_on_invalid_hist(self):
+        d = copy.deepcopy(load_fixture()[1])
+        bpick = copy.deepcopy(d["tracks"]["B"]["picks"][0])
+        bpick["code"], bpick["name"] = self.CODE, "테스트종목"
+        d["tracks"]["B"]["picks"] = [bpick]
+        d["tracks"]["A"]["picks"] = []
+        rows = self._rows(40, base=float(bpick["close"]))
+        rows[-1][4] = -1
+        self._write(rows)
+        import add_charts
+        orig = (V._fetch_fin, V.FIN_CACHE, V.breadth, add_charts.naver_chart)
+        with tempfile.TemporaryDirectory() as td:
+            try:
+                V.FIN_CACHE = os.path.join(td, "fin.json")
+                V._fetch_fin = lambda code: (_ for _ in ()).throw(ConnectionError("no net"))
+                V.breadth = lambda *a, **k: None
+                add_charts.naver_chart = lambda *a, **k: None
+                stats = V.attach(d, base_date="2026-12-21", verbose=False, today="2026-12-22")
+            finally:
+                V._fetch_fin, V.FIN_CACHE, V.breadth, add_charts.naver_chart = orig
+        self.assertTrue(any("일봉 무결성" in e.get("error", "") for e in stats["errors"]))
+        p0 = d["tracks"]["B"]["picks"][0]
+        self.assertEqual(p0["dataIntegrity"]["status"], "확인 불가")
+        self.assertEqual(p0["trackBSignal"]["status"], "확인 불가")
+        self.assertIn("pullbackEntry", p0)
+
+
+class SessionPriceLeakTest(unittest.TestCase):
+    """P1 B-05: 정규장 밖 intraday(시간외·NXT) 차단 · closeObservedAt 15:30 고정 · picks.close↔hist 교차검증."""
+
+    def _now(self):
+        return datetime.now(u.KST) + timedelta(minutes=1)
+
+    def test_afterhours_intraday_blocked_from_quotes_and_validation(self):
+        _, d = load_fixture()
+        d["meta"]["baseDate"] = "2026-12-21"
+        b = d["tracks"]["B"]["picks"][0]
+        code, close = str(b["code"]), b["close"]
+        d["quotes"] = {}
+        d["intraday"] = {"asOf": "2026-12-21 15:45", "date": "2026-12-21", "label": "12/21 15:45 시간외",
+                         "status": "open", "note": "테스트",
+                         "rows": [{"code": code, "name": b["name"], "track": "B", "price": round(close * 1.3)}]}
+        detail = u.rebuild_quotes_detail(d)
+        q = d["quotes"][code]
+        self.assertEqual(q["price"], close)       # 확정 종가 유지(시간외 가격이 덮지 않음)
+        self.assertEqual(q["source"], "picks")
+        self.assertNotIn("intraday_price", q)
+        self.assertGreaterEqual(detail["outside_ignored"], 1)
+        errs = u.validate_snapshot(d, now=self._now())
+        self.assertTrue(any("정규장" in e and "15:45" in e for e in errs), errs)
+
+    def test_existing_afterhours_intraday_quote_cannot_represent(self):
+        _, d = load_fixture()
+        d["meta"]["baseDate"] = "2026-12-21"
+        b = d["tracks"]["B"]["picks"][0]
+        code, close = str(b["code"]), b["close"]
+        bogus = round(close * 1.3)
+        d["quotes"] = {code: {
+            "price": bogus, "date": "2026-12-21", "label": "15:45 시간외", "source": "intraday",
+            "observed_at": "2026-12-21T15:45:00+09:00",
+            "intraday_price": bogus, "intraday_observed_at": "2026-12-21T15:45:00+09:00",
+            "intraday_date": "2026-12-21", "intraday_label": "15:45 시간외",
+            "close_price": close, "close_observed_at": "2026-12-21T15:30:00+09:00",
+            "close_date": "2026-12-21", "close_label": "장 마감"}}
+        detail = u.rebuild_quotes_detail(d)
+        q = d["quotes"][code]
+        self.assertEqual(q["price"], close)
+        self.assertEqual(q["source"], "picks")
+        self.assertTrue(q.get("intraday_blocked"))
+        self.assertGreaterEqual(detail["outside_ignored"], 1)
+        self.assertEqual(u.validate_snapshot(d, now=self._now()), [])
+        # 정규장 밖 관측을 대표로 주장하는 quote 는 거부
+        q["source"] = "intraday"
+        errs = u.validate_snapshot(d, now=self._now())
+        self.assertTrue(any("정규장 밖 관측" in e for e in errs), errs)
+
+    def test_close_observed_at_must_be_1530(self):
+        _, d = load_fixture()
+        d["meta"]["closeObservedAt"] = "2026-12-21T18:00:00+09:00"
+        errs = u.validate_snapshot(d, now=self._now())
+        self.assertTrue(any("closeObservedAt" in e and "15:30" in e for e in errs), errs)
+        key, asof, _ = u._manifest_session(d)
+        self.assertEqual(key, "close")
+        self.assertEqual(asof, "2026-12-21T15:30:00+09:00")
+
+    def test_picks_close_vs_hist_mismatch_blocked(self):
+        _, d = load_fixture()
+        b = d["tracks"]["B"]["picks"][0]     # 018880 · 3,775
+        old = b["close"]
+        bogus = round(old * 1.3)
+        b["close"] = bogus
+        b["target"] = round(bogus * 1.10)
+        b["stop"] = round(bogus * 0.93)
+        b["stop7"] = round(bogus * 0.93)
+        b["stop10"] = round(bogus * 0.90)
+        b["gapBanA"] = round(bogus * 1.05)
+        b["gapBanB"] = round(bogus * 1.02)
+        errs = u.validate_snapshot(d, now=self._now())
+        self.assertTrue(any("불일치" in e and "15:30 확정종가" in e and "비정상 급등" in e for e in errs), errs)
+        # 작은 불일치(+3%)도 확정종가 교차검증 실패로 차단
+        b["close"] = round(old * 1.03)
+        b["target"] = round(b["close"] * 1.10)
+        b["stop"] = round(b["close"] * 0.93)
+        b["stop7"] = b["stop"]
+        errs2 = u.validate_snapshot(d, now=self._now())
+        self.assertTrue(any("확정종가 교차검증 실패" in e for e in errs2), errs2)
+
+    def test_series_for_mismatch_is_flagged_not_silent(self):
+        import add_charts
+        orig = add_charts.naver_chart
+        try:
+            add_charts.naver_chart = lambda *a, **k: None
+            h = V.series_for("018880", "2026-12-21", 4907)
+        finally:
+            add_charts.naver_chart = orig
+        self.assertIsNotNone(h)
+        self.assertEqual(h.get("valid"), False)
+        self.assertIn("closeMismatch", h)
+        self.assertEqual(h["closeMismatch"]["histClose"], 3775.0)
+        self.assertTrue(any("확정종가 교차검증 실패" in x for x in h["issues"]))
+
+    def test_old_intraday_rows_cleared_on_publish(self):
+        with tempfile.TemporaryDirectory() as td:
+            data_path = os.path.join(td, "data.js")
+            header, d = load_fixture()
+            d["intraday"] = {"asOf": "2026-12-10 12:13", "date": "2026-12-10", "label": "12/10 장중",
+                             "status": "open", "note": "이전 추천",
+                             "rows": [{"code": "079160", "name": "CJ CGV", "track": "A", "price": 5410}]}
+            with open(data_path, "w", encoding="utf-8") as f:
+                f.write(header + json.dumps(d, ensure_ascii=False, indent=2) + ";\n")
+            payload = os.path.join(td, "payload.json")
+            with open(payload, "w", encoding="utf-8") as f:
+                f.write("{}")
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, "update_data.py"), payload,
+                                "--no-push", "--no-charts", "--no-v4", "--data", data_path],
+                               text=True, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            dj = read_json(os.path.join(td, "data.json"))
+            man = read_json(os.path.join(td, "manifest.json"))
+            self.assertEqual(dj["intraday"]["rows"], [])
+            self.assertTrue(any("이전 기준일(2026-12-10) 장중 데이터" in w for w in man["warnings"]), man["warnings"])
+
+
+class VerificationBannerTest(unittest.TestCase):
+    """P0 G-01/G-02/G-06: [매수 금지 · 파이프라인 검증 전용] · 관찰 트랙 (EXP-001 기각) · 구버전 문구 정리."""
+
+    def test_data_js_has_forced_verification_state(self):
+        _, d = load_fixture()
+        v = d["verification"]
+        self.assertEqual(v["banner"], "[매수 금지 · 파이프라인 검증 전용]")
+        self.assertEqual(v["status"], "rejected")
+        self.assertEqual([x["id"] for x in v["rejected"]], ["EXP-001", "EXP-002", "EXP-003", "EXP-004", "EXP-005"])
+        self.assertEqual([x["id"] for x in v["frozen"]], ["OBS-001", "OBS-002"])
+        self.assertTrue(any(x["id"] == "EXP-006" and x["status"] == "대기" and "PEAD" in x["name"] for x in v["pending"]))
+        self.assertTrue(all(x["verdict"].startswith("기각") for x in v["rejected"]))
+        B = d["tracks"]["B"]
+        self.assertEqual(B["role"], "관찰 트랙 (EXP-001 기각)")
+        self.assertEqual(B["roleLabel"], "관찰 트랙 (EXP-001 기각)")
+        self.assertNotIn("주력 후보", json.dumps(d["principles"], ensure_ascii=False))
+        self.assertTrue(any(r["id"] == "verification" and r["value"] == "[매수 금지 · 파이프라인 검증 전용]"
+                            for r in d["principles"]["riskRules"]))
+        # 구버전 문구 정리
+        halt = d["backtest"]["portfolioSim"]["rules"]["halt"]
+        self.assertIn("10거래일", halt)
+        self.assertNotIn("5거래일 경과", halt)
+        self.assertNotIn("창 종료까지", halt)
+        sched = json.dumps(d["principles"]["schedule"], ensure_ascii=False)
+        self.assertNotIn("11/30", sched)
+        self.assertNotIn("12/04", sched)
+        self.assertIn("12:10", sched)
+        self.assertIn("일시정지", sched)
+        self.assertEqual(d["intraday"]["rows"], [])          # 12/10 옛 장중 데이터 정리
+        self.assertEqual(d["intraday"].get("date"), None)
+        for b in d["principles"]["buys"]:
+            self.assertNotIn("장중 이탈 시 종가 확인 없이", b.get("body", ""))
+
+    def test_validate_rejects_missing_banner_and_old_role(self):
+        _, d = load_fixture()
+        u.rebuild_quotes_detail(d)
+        now = datetime.now(u.KST) + timedelta(minutes=1)
+        self.assertEqual(u.validate_snapshot(d, now=now), [])
+        d2 = copy.deepcopy(d); d2.pop("verification")
+        errs = u.validate_snapshot(d2, now=now)
+        self.assertTrue(any("verification.banner" in e for e in errs), errs)
+        d3 = copy.deepcopy(d); d3["tracks"]["B"]["roleLabel"] = "주력 후보"
+        errs3 = u.validate_snapshot(d3, now=now)
+        self.assertTrue(any("주력 후보" in e or "구버전" in e for e in errs3), errs3)
+        d4 = copy.deepcopy(d); d4["tracks"]["B"]["entryBlocked"] = True   # gate 는 상회(False)인데 불일치
+        errs4 = u.validate_snapshot(d4, now=now)
+        self.assertTrue(any("entryBlocked" in e and "불일치" in e for e in errs4), errs4)
+
+    def test_apply_verification_forces_label_and_banner(self):
+        _, d = load_fixture()
+        d.pop("verification", None)
+        d["tracks"]["B"]["role"] = d["tracks"]["B"]["roleLabel"] = "주력 후보"
+        V.apply_verification(d)
+        self.assertEqual(d["verification"]["banner"], "[매수 금지 · 파이프라인 검증 전용]")
+        self.assertEqual(d["tracks"]["B"]["roleLabel"], "관찰 트랙 (EXP-001 기각)")
+        self.assertEqual(d["tracks"]["B"]["role"], "관찰 트랙 (EXP-001 기각)")
+        self.assertEqual(d["tracks"]["B"]["verification"]["banner"], "[매수 금지 · 파이프라인 검증 전용]")
 
 
 if __name__ == "__main__":
