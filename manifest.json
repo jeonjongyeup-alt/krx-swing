@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 12,
-  "snapshot_id": "20261222T141135-r12-145304",
-  "generatedAt": "2026-12-22T14:11:35+09:00",
+  "run_id": 13,
+  "snapshot_id": "20261223T073220-r13-ba9ca6",
+  "generatedAt": "2026-12-23T07:32:20+09:00",
   "publisher": "tools/update_data.py",
-  "tradeDate": "2026-12-21",
-  "baseDateLabel": "12/21(월) 종가 기준",
+  "tradeDate": "2026-12-22",
+  "baseDateLabel": "12/22(화) 종가 기준",
   "session": "close",
   "sessionLabel": "종가 확정",
-  "sessionAsOf": "2026-12-21T15:30:00+09:00",
-  "updatedAt": "2026-12-22T14:11:35+09:00",
+  "sessionAsOf": "2026-12-22T15:30:00+09:00",
+  "updatedAt": "2026-12-23T07:32:20+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -69,7 +69,7 @@
     "trackBLabel": "관찰 트랙 (EXP-001 기각)",
     "asOf": "2026-12-22"
   },
-  "latestObservationAt": "2026-12-21T15:30:00+09:00",
+  "latestObservationAt": "2026-12-22T15:30:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
@@ -79,7 +79,10 @@
     "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
   ],
   "warnings": [
-    "제외 분류 미수신·만료 10종목 — 후보 통과 금지(확인 불가·진입 차단)"
+    "v4 일부 종목 미계산 1건 — 확인 불가 또는 직전 값 유지",
+    "A 사피엔반도체(452430) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.2배 · (고가−종가)/종가 2.7% · 확정 전 수치일 수 있음",
+    "A 인텔리안테크(189300) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.3배 · (고가−종가)/종가 3.3% · 확정 전 수치일 수 있음",
+    "A DSC인베스트먼트(241520) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 10.2배 · (고가−종가)/종가 7.2% · 확정 전 수치일 수 있음"
   ],
   "coverage": {
     "total": 10,
@@ -104,189 +107,143 @@
       "pct": 100.0
     },
     "winRate": {
-      "ok": 10,
-      "pct": 100.0
+      "ok": 9,
+      "pct": 90.0
     },
     "eligibility": {
-      "passed": 0,
+      "passed": 10,
       "excluded": 0,
-      "unverified": 10,
-      "pct": 0.0,
+      "unverified": 0,
+      "pct": 100.0,
       "items": [
         {
           "track": "A",
-          "code": "005500",
-          "name": "삼진제약",
-          "status": "확인 불가",
+          "code": "211270",
+          "name": "AP위성",
+          "status": "통과",
           "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
+          "missing": []
         },
         {
           "track": "A",
-          "code": "073490",
-          "name": "LIG아큐버",
-          "status": "확인 불가",
+          "code": "452430",
+          "name": "사피엔반도체",
+          "status": "통과",
           "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
+          "missing": []
         },
         {
           "track": "A",
-          "code": "032190",
-          "name": "다우데이타",
-          "status": "확인 불가",
+          "code": "445680",
+          "name": "큐리옥스바이오시스템즈",
+          "status": "통과",
           "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
+          "missing": []
         },
         {
           "track": "A",
-          "code": "032620",
-          "name": "GC메디아이",
-          "status": "확인 불가",
+          "code": "189300",
+          "name": "인텔리안테크",
+          "status": "통과",
           "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
+          "missing": []
         },
         {
           "track": "A",
-          "code": "181710",
-          "name": "NHN",
-          "status": "확인 불가",
+          "code": "241520",
+          "name": "DSC인베스트먼트",
+          "status": "통과",
           "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
+          "missing": []
+        },
+        {
+          "track": "B",
+          "code": "004020",
+          "name": "현대제철",
+          "status": "통과",
+          "reasons": [],
+          "missing": []
+        },
+        {
+          "track": "B",
+          "code": "375500",
+          "name": "DL이앤씨",
+          "status": "통과",
+          "reasons": [],
+          "missing": []
         },
         {
           "track": "B",
           "code": "018880",
           "name": "한온시스템",
-          "status": "확인 불가",
+          "status": "통과",
           "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
-        },
-        {
-          "track": "B",
-          "code": "086280",
-          "name": "현대글로비스",
-          "status": "확인 불가",
-          "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
-        },
-        {
-          "track": "B",
-          "code": "004990",
-          "name": "롯데지주",
-          "status": "확인 불가",
-          "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
+          "missing": []
         },
         {
           "track": "B",
           "code": "001450",
           "name": "현대해상",
-          "status": "확인 불가",
+          "status": "통과",
           "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
+          "missing": []
         },
         {
           "track": "B",
-          "code": "010140",
-          "name": "삼성중공업",
-          "status": "확인 불가",
+          "code": "326030",
+          "name": "SK바이오팜",
+          "status": "통과",
           "reasons": [],
-          "missing": [
-            "delisting",
-            "investmentRisk",
-            "investmentWarning",
-            "managed",
-            "universeExpired"
-          ]
+          "missing": []
         }
       ]
     },
     "missingQuotes": []
   },
-  "symbolErrors": [],
+  "symbolErrors": [
+    {
+      "code": "445680",
+      "name": "큐리옥스바이오시스템즈",
+      "error": "일봉 무결성 오류 — 확인 불가(비정상 가격 2023-09-01 (시 0 · 고 0 · 저 0 · 종 30458) — 봉 제외; 비정상 가격 2023-09-05 (시 0 · 고 0 · 저 0 · 종 31808) — 봉 제외)",
+      "stage": "v4"
+    }
+  ],
   "components": {
     "morning": {
       "checks": 0,
       "unavailable": 0,
       "open902": 0,
       "moved": 0,
-      "sessionDate": "2026-12-22",
+      "sessionDate": "2026-12-23",
       "openTime": "09:00"
     },
     "charts": {
-      "skipped": true,
+      "skipped": false,
       "changed": 0,
       "failed": 0
     },
     "v4": {
-      "skipped": true,
-      "ok": null
+      "skipped": false,
+      "ok": true,
+      "eligibility": {
+        "passed": 10,
+        "excluded": 0,
+        "unverified": 0,
+        "removed": 0,
+        "entryBlocked": 0
+      }
     },
     "quotes": {
-      "changed": 0,
+      "changed": 10,
       "staleIgnored": 0,
       "outsideSessionIgnored": 0,
-      "codes": 37
+      "codes": 45
     },
     "snapshot": {
       "picksA": 5,
       "picksB": 5,
-      "quotes": 37,
-      "history": 8
+      "quotes": 45,
+      "history": 9
     },
     "coverage": {
       "overall": 100.0,
@@ -301,7 +258,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261222T141135-r12-145304"
+      "snapshot_id": "20261223T073220-r13-ba9ca6"
     }
   },
   "validation": {
@@ -319,6 +276,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261222T141135-r12-145304"
+    "snapshot_id": "20261223T073220-r13-ba9ca6"
   }
 }
