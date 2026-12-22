@@ -1029,7 +1029,7 @@ class InstinctGuardTest(unittest.TestCase):
             self.assertEqual(cov["fin"]["ok"], 0)
 
     def test_old_cache_same_day_is_used_only_if_fetched_today(self):
-        today = "2026-12-22"
+        today = datetime.now(u.KST).strftime("%Y-%m-%d")
         cache = {"024110": {"day": today, "status": "흑자", "note": "오늘", "detail": {}}}
         orig = V._fetch_fin
         try:
@@ -1960,17 +1960,17 @@ class SessionPriceLeakTest(unittest.TestCase):
 
     def test_existing_afterhours_intraday_quote_cannot_represent(self):
         _, d = load_fixture()
-        d["meta"]["baseDate"] = "2026-12-21"
+        base = d["meta"]["baseDate"]
         b = d["tracks"]["B"]["picks"][0]
         code, close = str(b["code"]), b["close"]
         bogus = round(close * 1.3)
         d["quotes"] = {code: {
-            "price": bogus, "date": "2026-12-21", "label": "15:45 시간외", "source": "intraday",
-            "observed_at": "2026-12-21T15:45:00+09:00",
-            "intraday_price": bogus, "intraday_observed_at": "2026-12-21T15:45:00+09:00",
-            "intraday_date": "2026-12-21", "intraday_label": "15:45 시간외",
-            "close_price": close, "close_observed_at": "2026-12-21T15:30:00+09:00",
-            "close_date": "2026-12-21", "close_label": "장 마감"}}
+            "price": bogus, "date": base, "label": "15:45 시간외", "source": "intraday",
+            "observed_at": base + "T15:45:00+09:00",
+            "intraday_price": bogus, "intraday_observed_at": base + "T15:45:00+09:00",
+            "intraday_date": base, "intraday_label": "15:45 시간외",
+            "close_price": close, "close_observed_at": base + "T15:30:00+09:00",
+            "close_date": base, "close_label": "장 마감"}}
         detail = u.rebuild_quotes_detail(d)
         q = d["quotes"][code]
         self.assertEqual(q["price"], close)
@@ -1985,12 +1985,13 @@ class SessionPriceLeakTest(unittest.TestCase):
 
     def test_close_observed_at_must_be_1530(self):
         _, d = load_fixture()
-        d["meta"]["closeObservedAt"] = "2026-12-21T18:00:00+09:00"
+        base = d["meta"]["baseDate"]
+        d["meta"]["closeObservedAt"] = base + "T18:00:00+09:00"
         errs = u.validate_snapshot(d, now=self._now())
         self.assertTrue(any("closeObservedAt" in e and "15:30" in e for e in errs), errs)
         key, asof, _ = u._manifest_session(d)
         self.assertEqual(key, "close")
-        self.assertEqual(asof, "2026-12-21T15:30:00+09:00")
+        self.assertEqual(asof, base + "T15:30:00+09:00")
 
     def test_picks_close_vs_hist_mismatch_blocked(self):
         _, d = load_fixture()
