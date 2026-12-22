@@ -21,6 +21,7 @@ os.environ['LD_LIBRARY_PATH'] = ':'.join(filter(None, [
 from playwright.sync_api import sync_playwright
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DOWNLOADS = os.path.join(os.path.dirname(os.path.dirname(REPO)), "downloads")
 PORT = 8797
 ERRORS = []
 RESULTS = []
@@ -56,6 +57,27 @@ def open_app(page, url):
     page.goto(url, wait_until="domcontentloaded")
     page.wait_for_selector("#app.on", timeout=8000)
     page.wait_for_timeout(300)
+
+
+def tap(page, selector, wait=200):
+    """위에 붙은 0층(sticky)에 가리지 않게 요소를 화면 가운데로 올린 뒤 클릭한다."""
+    try:
+        page.eval_on_selector(selector, "el => el.scrollIntoView({block: 'center', inline: 'nearest'})")
+    except Exception:
+        pass
+    page.click(selector)
+    if wait:
+        page.wait_for_timeout(wait)
+
+
+def open_expert(page):
+    """4층 [자세히 보기(전문가)] 토글을 펼친다(기존 상세 화면 검증용)."""
+    opened = page.evaluate("() => { const d = document.getElementById('expertDetails'); return !!(d && d.open); }")
+    if not opened:
+        page.eval_on_selector("#expertSummary", "el => el.scrollIntoView({block: 'center'})")
+        page.click("#expertSummary")
+        page.wait_for_timeout(350)
+    return page.evaluate("() => document.getElementById('expertDetails').open")
 
 
 def fnv1a32(s):
@@ -96,6 +118,156 @@ def main():
         check("mobile: 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
               page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
 
+        # ---------- 1a) 60대 눈높이 간편 화면 (0~3층) — 2026-12-22 ----------
+        os.makedirs(DOWNLOADS, exist_ok=True)
+        check("simple: 4층 전문가 보기는 기본 접힘", page.evaluate("() => !document.getElementById('expertDetails').open"))
+        check("simple: 4층 토글 라벨", "자세히 보기" in page.inner_text("#expertSummary") and
+              "전문가" in page.inner_text("#expertSummary"), page.inner_text("#expertSummary"))
+
+        # 0층 — 항상 고정: 글씨 조절 · 기준 시각 · 데이터 상태 · 경고 배너
+        check("simple: 0층 경고 배너 고정", page.is_visible("#simpleWarn") and
+              page.inner_text("#simpleWarn").strip() == "⛔ 이 화면은 검증용입니다. 사라는 뜻이 아닙니다.",
+              page.inner_text("#simpleWarn"))
+        check("simple: 0층 글씨 버튼 [보통][크게]",
+              page.locator("#simpleTop .st-fbtn").count() == 2 and
+              page.inner_text("#fontNormal").strip() == "보통" and page.inner_text("#fontLarge").strip() == "크게")
+        asof = page.inner_text("#simpleAsOf")
+        check("simple: 0층 기준 시각", "기준 시각" in asof and "12/21" in asof and "갱신" in asof, asof)
+        dst = page.inner_text("#simpleDataState")
+        check("simple: 0층 데이터 상태 확인 완료", "데이터 상태" in dst and "확인 완료" in dst, dst)
+
+        # 1층 — 오늘 결론 한 문장 (색+아이콘+글자)
+        v_txt = page.inner_text("#simpleVerdict")
+        check("simple: 1층 결론 ⛔ 아직 사지 마세요 (검증용 화면)",
+              "⛔" in v_txt and "아직 사지 마세요 (검증용 화면)" in v_txt, v_txt)
+        check("simple: 1층 verdict data 속성", page.get_attribute("#simpleVerdict", "data-verdict") == "stop")
+
+        # 2층 — 딱 3줄 (이유 / 주의 / 다음 확인)
+        check("simple: 2층 딱 3줄", page.locator("#simpleWhy .sw-line").count() == 3,
+              page.locator("#simpleWhy .sw-line").count())
+        why_txt = page.inner_text("#simpleWhy")
+        check("simple: 2층 이유·주의·다음 확인 라벨",
+              all(k in why_txt for k in ("이유", "주의", "다음 확인")), why_txt[:200])
+        check("simple: 경고 3 — 수익 보장 없음·원금 손실",
+              "돈을 번다는 보장은 없고" in why_txt and "원금을 잃을 수" in why_txt, why_txt[:200])
+        check("simple: 경고 2 — 확인 못 하면 판단하지 마세요",
+              "정보를 확인하지 못한 날은 판단하지 마세요" in why_txt, why_txt[:200])
+        check("simple: 경고 4 — 기준 시각 지나면 다시 확인",
+              "이 시각이 지나면 다시 확인" in why_txt and "17:55" in why_txt, why_txt[:200])
+
+        # 3층 — 종목 카드 요약
+        sp_txt = page.inner_text("#simplePicks")
+        check("simple: 3층 종목 카드 5개", page.locator("#simplePicks .sp-card").count() == 5)
+        check("simple: 3층 종목명·상태 한마디·이유·유효 시각",
+              all(k in sp_txt for k in ("한온시스템", "제외", "유효", "종가 기준")), sp_txt[:300])
+        check("simple: 경고 5 — 종목별 제외 사유 쉬운 말",
+              "거래 가능 여부를 확인 못 해 제외" in sp_txt, sp_txt[:300])
+
+        # 0~3층 기본 화면에 전문 용어·영어 약어 0건
+        simple_txt = "\n".join(page.inner_text(s) for s in ("#simpleTop", "#simpleVerdict", "#simpleWhy", "#simplePicks"))
+        for tok in ("PF", "ATR", "CMF", "20SMA", "EXP-", "SUE", "look-ahead", "riskState", "백테스트",
+                    "기준선", "신호", "유니버스", "기각", "OOS", "KOSPI", "EMA", "Track", "MDD", "RSI",
+                    "코호트", "백분위"):
+            check(f"simple: 0~3층 전문 용어 0건 '{tok}'", tok not in simple_txt, simple_txt[:200])
+
+        # ---------- 1b) [보통/크게] 글씨 크기 조절 · 저장 유지 · 390px 무잘림 ----------
+        def style_fs(sel):
+            return page.evaluate("(s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize)", sel)
+
+        fs_n = style_fs("#simpleVerdict .sv-txt")
+        check("font: 기본은 [보통]", page.get_attribute("#fontNormal", "aria-pressed") == "true" and
+              page.get_attribute("#fontLarge", "aria-pressed") == "false" and
+              page.evaluate("() => !document.documentElement.hasAttribute('data-font')"))
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(120)
+        top_rect = page.evaluate("() => { const r = document.getElementById('simpleVerdict').getBoundingClientRect(); return [r.top, r.bottom, window.innerHeight]; }")
+        check("font(보통): 0~1층이 스크롤 없이 첫 화면", top_rect[1] <= top_rect[2], str(top_rect))
+        page.evaluate("() => window.scrollTo(0, 700)")
+        page.wait_for_timeout(120)
+        check("simple: 스크롤해도 0층 고정",
+              abs(page.evaluate("() => document.getElementById('simpleTop').getBoundingClientRect().top")) <= 1,
+              page.evaluate("() => document.getElementById('simpleTop').getBoundingClientRect().top"))
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(120)
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-simple-normal.png"))
+
+        page.click("#fontLarge")
+        page.wait_for_timeout(250)
+        check("font: [크게] 클릭 → html[data-font=large]",
+              page.evaluate("() => document.documentElement.getAttribute('data-font')") == "large")
+        check("font: [크게] localStorage krx-font-size=large",
+              page.evaluate("() => localStorage.getItem('krx-font-size')") == "large")
+        check("font: [크게] 버튼 상태", page.get_attribute("#fontLarge", "aria-pressed") == "true" and
+              page.get_attribute("#fontNormal", "aria-pressed") == "false")
+        fs_l = style_fs("#simpleVerdict .sv-txt")
+        check("font: [크게] 결론 글씨가 커짐", fs_l > fs_n * 1.15, f"{fs_n} -> {fs_l}")
+        check("font: [크게] 2층·3층 위계도 함께 커짐",
+              style_fs("#simpleWhy .sw-txt") > 16 and style_fs("#simplePicks .sp-name") > 20)
+        check("font(크게): 390px 가로 넘침 없음",
+              page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+        clip = page.evaluate("""() => {
+          const out = [];
+          ['simpleTop', 'simpleVerdict', 'simpleWhy', 'simplePicks'].forEach(id => {
+            const root = document.getElementById(id);
+            const rr = root.getBoundingClientRect();
+            if (rr.left < -0.5 || rr.right > window.innerWidth + 0.5) out.push('rect ' + id);
+            root.querySelectorAll('*').forEach(el => {
+              const cs = getComputedStyle(el);
+              if (cs.display === 'none' || cs.visibility === 'hidden') return;
+              if (el.scrollWidth > el.clientWidth + 1) out.push('X ' + (el.className || el.tagName));
+              if (el.scrollHeight > el.clientHeight + 1 && cs.overflowY !== 'visible') out.push('Y ' + (el.className || el.tagName));
+              const r = el.getBoundingClientRect();
+              if (r.width && (r.right > window.innerWidth + 0.5 || r.left < -0.5)) out.push('R ' + (el.className || el.tagName));
+            });
+          });
+          return out;
+        }""")
+        check("font(크게): 0~3층 잘림·가로 넘침 0건", len(clip) == 0, str(clip[:4]))
+        ol = page.evaluate("""() => {
+          const ids = ['simpleTop', 'simpleVerdict', 'simpleWhy', 'simplePicks'];
+          const rs = ids.map(i => document.getElementById(i).getBoundingClientRect());
+          const bad = [];
+          for (let i = 0; i + 1 < rs.length; i++) if (rs[i].bottom > rs[i + 1].top + 0.5) bad.push(ids[i] + '>' + ids[i + 1]);
+          return bad;
+        }""")
+        check("font(크게): 0~3층 겹침 0건", len(ol) == 0, str(ol))
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(120)
+        lg_rect = page.evaluate("() => { const r = document.getElementById('simpleVerdict').getBoundingClientRect(); return [r.top, r.bottom, window.innerHeight]; }")
+        check("font(크게): 0~1층이 스크롤 없이 첫 화면", lg_rect[1] <= lg_rect[2], str(lg_rect))
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-simple-large.png"))
+
+        # 재실행(새로고침) 후에도 [크게] 유지
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_selector("#app.on", timeout=8000)
+        page.wait_for_timeout(300)
+        check("font: 재실행 후에도 [크게] 유지",
+              page.evaluate("() => document.documentElement.getAttribute('data-font')") == "large" and
+              page.evaluate("() => localStorage.getItem('krx-font-size')") == "large")
+        check("font: 재실행 후 [크게] 버튼 눌림", page.get_attribute("#fontLarge", "aria-pressed") == "true")
+
+        # [보통]으로 되돌리기 → 저장 유지
+        page.click("#fontNormal")
+        page.wait_for_timeout(200)
+        check("font: [보통] 클릭 → data-font 제거·저장",
+              page.evaluate("() => !document.documentElement.hasAttribute('data-font')") and
+              page.evaluate("() => localStorage.getItem('krx-font-size')") == "normal")
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_selector("#app.on", timeout=8000)
+        page.wait_for_timeout(300)
+        check("font: 재실행 후 [보통] 유지", page.evaluate("() => !document.documentElement.hasAttribute('data-font')"))
+
+        # ---------- 1c) 4층 [자세히 보기(전문가)] 토글 — 기존 상세 화면 전부 유지 ----------
+        page.click("#expertSummary")
+        page.wait_for_timeout(350)
+        check("expert: [자세히 보기(전문가)] 토글 열림",
+              page.evaluate("() => document.getElementById('expertDetails').open"))
+        exp_tc = page.eval_on_selector("#expertDetails", "el => el.textContent")
+        for tok in ("EXP-001", "EXP-006", "PF", "ATR", "CMF", "20SMA", "riskState", "백테스트", "OBS-001", "OBS-002"):
+            check(f"expert: 기존 상세 '{tok}' 유지", tok in exp_tc, tok)
+        check("expert: 0층 경고 배너는 토글 후에도 그대로", page.is_visible("#simpleWarn"))
+
         # 오늘의 스윙 — 리스크 스트립
         risk_txt = page.inner_text("#riskBox")
         check("mobile: 리스크 스트립 비용 0.30%", "비용 0.30%" in risk_txt or "0.30%" in risk_txt, risk_txt[:200])
@@ -112,8 +284,7 @@ def main():
         check("mobile: 상단 관찰 트랙 (EXP-001 기각) 배지", "관찰 트랙 (EXP-001 기각)" in ms_txt, ms_txt[:300])
 
         # Track B 전환 → 카드 배지·신호태그·본절 규칙
-        page.click('#trackBar [data-track-btn="B"]')
-        page.wait_for_timeout(200)
+        tap(page, '#trackBar [data-track-btn="B"]')
         tb = page.inner_text("#trackBBox")
         check("mobile: Track B 카드 '분류 확인 불가' 배지", "분류 확인 불가" in tb or "❔" in tb)
         check("mobile: Track B 카드 '모의 관찰' 배지", "모의 관찰" in tb, tb[:200])
@@ -129,8 +300,7 @@ def main():
         check("mobile: Track B 탭 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
               page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
         # 카드 펼치기
-        page.click("#trackBBox .pick .pick-head")
-        page.wait_for_timeout(200)
+        tap(page, "#trackBBox .pick .pick-head")
         body = page.inner_text("#trackBBox .pick .pick-body")
         check("mobile: Track B 신호 태그", "Track B 신호 태그" in body, body[:200])
         check("mobile: 반익절 후 잔여 본절 표시", "본절" in body and "종가" in body)
@@ -140,16 +310,13 @@ def main():
         check("mobile: 신호 태그 RSI 가점/참고(제외 아님)", "가점/참고" in body and "제외 아님" in body, body[:400])
 
         # 아침 갭 세션·장중 세션 탭 존재
-        page.click("#sessbtn-gap")
-        page.wait_for_timeout(150)
+        tap(page, "#sessbtn-gap", 150)
         mg = page.inner_text("#morningBox")
         check("mobile: 아침 갭 08:52 동시호가 표기", "08:52 동시호가" in mg)
-        page.click("#sessbtn-intraday")
-        page.wait_for_timeout(150)
+        tap(page, "#sessbtn-intraday", 150)
 
         # 성적표 탭 — 비용 차감 후·PF·민감도
-        page.click("#tabbtn-history")
-        page.wait_for_timeout(250)
+        tap(page, "#tabbtn-history", 250)
         hist = page.inner_text("#historyBox")
         check("history: 상단 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in hist, hist[:300])
         check("history: 성적표도 관찰 트랙 (EXP-001 기각) 라벨", "관찰 트랙 (EXP-001 기각)" in hist and "주력 후보" not in hist, hist[:300])
@@ -160,8 +327,7 @@ def main():
         check("history: 비용 스트레스 0.30·0.35 포함", "0.23 → 0.30 → 0.345 → 0.35 → 0.46%" in hist, hist[:200])
 
         # 원칙·검증 탭
-        page.click("#tabbtn-rules")
-        page.wait_for_timeout(250)
+        tap(page, "#tabbtn-rules", 250)
         rules = page.inner_text("#rulesBox")
         manu = page.inner_text("#manifestBox")
         # 2026-12-22 3차(감사): 원칙·검증 탭 배너 · 실험 대장 · 구버전 문구 정리
@@ -196,8 +362,7 @@ def main():
         check("manifest: 분류 통과/확인 불가 표시", f"확인 불가 {_unv}" in manu, manu[:400])
 
         # ---------- 2) 보유 JSON 백업/복원 ----------
-        page.click("#tabbtn-holdings")
-        page.wait_for_timeout(150)
+        tap(page, "#tabbtn-holdings", 150)
         page.evaluate("""() => {
           localStorage.setItem('krx-holdings-v1', JSON.stringify([
             { id: 'h1', name: '재영솔루텍', code: '049630', track: 'B', buyPrice: 20548, qty: 8372, buyDate: '2026-11-20',
@@ -205,12 +370,12 @@ def main():
         }""")
         page.reload(wait_until="domcontentloaded")
         page.wait_for_selector("#app.on", timeout=8000)
-        page.click("#tabbtn-holdings")
-        page.wait_for_timeout(200)
+        check("holdings: 재실행 후 4층 [자세히 보기] 다시 열기", open_expert(page))
+        tap(page, "#tabbtn-holdings", 200)
         check("holdings: 백업·복원 버튼 존재",
               page.is_visible("#holdBackupBtn") and page.is_visible("#holdRestoreBtn"))
         with page.expect_download(timeout=8000) as dl_info:
-            page.click("#holdBackupBtn")
+            tap(page, "#holdBackupBtn")
         dl = dl_info.value
         bk_path = os.path.join(tempfile.gettempdir(), "krx_holdings_backup_test.json")
         dl.save_as(bk_path)
@@ -272,8 +437,7 @@ def main():
         check("restore(정상): 검증 통과 안내", "검증 통과" in msg4 and "2종목" in msg4, msg4)
         check("restore(정상): 적용 버튼 표시", page.is_visible("#holdRestoreApply"))
         check("restore(정상): 적용 전까지 기존 보유 그대로", page.evaluate("() => localStorage.getItem('krx-holdings-v1')") == before_hold)
-        page.click("#holdRestoreApply")
-        page.wait_for_timeout(400)
+        tap(page, "#holdRestoreApply", 400)
         after = json.loads(page.evaluate("() => localStorage.getItem('krx-holdings-v1')"))
         check("restore(정상): 2종목으로 교체", len(after) == 2 and {h["code"] for h in after} == {"049630", "005930"}, str(after)[:300])
         check("restore(정상): 복원 전 상태 백업 키 보관",
@@ -320,11 +484,11 @@ def main():
             pg2 = ctx2.new_page()
             attach_listeners(pg2, "morning")
             open_app(pg2, f"http://127.0.0.1:{PORT + 1}/index.html")
+            check("fixture(pg2): 4층 [자세히 보기] 열기", open_expert(pg2))
             ptxt = pg2.inner_text("#picksBox")
             check("profitStaleDays: 확인 불가 · 직전 정상 3일 전(2026-12-19)",
                   "확인 불가 · 직전 정상 3일 전(2026-12-19)" in ptxt, ptxt[:400])
-            pg2.click("#sessbtn-gap")
-            pg2.wait_for_timeout(300)
+            tap(pg2, "#sessbtn-gap", 300)
             mtxt = pg2.inner_text("#morningBox")
             check("morning: 미수신 종목 '확인 불가' 표시", "확인 불가" in mtxt)
             check("morning: 미수신 안내 문구", "08:52 예상체결가 미수신" in mtxt and "대체하지 않았습니다" in mtxt)
@@ -346,8 +510,8 @@ def main():
             pg2b = ctx2b.new_page()
             attach_listeners(pg2b, "special_open")
             open_app(pg2b, f"http://127.0.0.1:{PORT + 1}/index.html")
-            pg2b.click("#sessbtn-gap")
-            pg2b.wait_for_timeout(300)
+            check("fixture(pg2b): 4층 [자세히 보기] 열기", open_expert(pg2b))
+            tap(pg2b, "#sessbtn-gap", 300)
             mtxt2 = pg2b.inner_text("#morningBox")
             o902b = pg2b.inner_text("#open902Card")
             check("morning(10:00): 카드 제목 동적화", "10:00 시초가 확정 재확인" in mtxt2 and "09:02 시초가 확정 재확인" not in mtxt2, o902b[:200])
@@ -384,12 +548,12 @@ def main():
             pg3b = ctx3b.new_page()
             attach_listeners(pg3b, "gate_block")
             open_app(pg3b, f"http://127.0.0.1:{PORT + 2}/index.html")
+            check("fixture(pg3b): 4층 [자세히 보기] 열기", open_expert(pg3b))
             ms3 = pg3b.inner_text("#modeStrip")
             check("gate(하회): 상단 배너 유지", "[매수 금지 · 파이프라인 검증 전용]" in ms3, ms3[:200])
             check("gate(하회): 상단 관망 상태", "관망(신규 진입 보류)" in ms3, ms3[:200])
             check("gate(하회): Track B 탭 관망(비노출)", "관망(비노출)" in pg3b.inner_text("#trackBar"))
-            pg3b.click('#trackBar [data-track-btn="B"]')
-            pg3b.wait_for_timeout(250)
+            tap(pg3b, '#trackBar [data-track-btn="B"]', 250)
             tb3 = pg3b.inner_text("#trackBBox")
             check("gate(하회): 관망 잠금 안내", pg3b.locator('#trackBGateLock').count() == 1 and "관망(신규 진입 보류)" in tb3 and "TOP 5 비노출" in tb3, tb3[:300])
             check("gate(하회): TOP 5 픽 카드 비노출", pg3b.locator('#trackBBox .pick').count() == 0)
@@ -403,25 +567,105 @@ def main():
         finally:
             shutil.rmtree(td, ignore_errors=True)
 
+        # ---------- 3d) 데이터 만료(stale) → 0층 '확인 못 함' · 1층 ❓ 판단할 수 없어요 ----------
+        td = tempfile.mkdtemp()
+        try:
+            for fn in ("index.html", "style.css", "app.js", "data.js", "manifest.json", "icon.svg"):
+                shutil.copyfile(os.path.join(REPO, fn), os.path.join(td, fn))
+            src = open(os.path.join(td, "data.js"), encoding="utf-8").read()
+            i, j = src.index("{"), src.rindex("}")
+            d = json.loads(src[i:j + 1])
+            d["manifest"]["stale"] = True
+            d["manifest"]["status"] = "stale"
+            d["manifest"]["staleBusinessDays"] = 5
+            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
+            httpd4 = ThreadingHTTPServer(("127.0.0.1", PORT + 3), functools.partial(
+                type("H", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=td))
+            threading.Thread(target=httpd4.serve_forever, daemon=True).start()
+            ctx4 = browser.new_context(viewport={"width": 390, "height": 844})
+            pg4 = ctx4.new_page()
+            attach_listeners(pg4, "stale_simple")
+            open_app(pg4, f"http://127.0.0.1:{PORT + 3}/index.html")
+            ds4 = pg4.inner_text("#simpleDataState")
+            check("stale: 0층 데이터 상태 '확인 못 함'", "확인 못 함" in ds4, ds4)
+            v4 = pg4.inner_text("#simpleVerdict")
+            check("stale: 1층 ❓ 정보를 확인하지 못해 판단할 수 없어요",
+                  "❓" in v4 and "정보를 확인하지 못해 판단할 수 없어요" in v4, v4)
+            check("stale: 1층에 쉬어요/관심 문구 없음", "쉬어요" not in v4 and "관심" not in v4, v4)
+            check("stale: 1층 data-verdict=unknown", pg4.get_attribute("#simpleVerdict", "data-verdict") == "unknown")
+            why4 = pg4.inner_text("#simpleWhy")
+            check("stale: 2층 딱 3줄 유지", pg4.locator("#simpleWhy .sw-line").count() == 3)
+            check("stale: 경고 2·3 은 1층 판단 불가와 함께 그대로",
+                  "정보를 확인하지 못한 날은 판단하지 마세요" in why4 and "원금을 잃을 수" in why4)
+            check("stale: 0층 경고 배너 그대로",
+                  "⛔ 이 화면은 검증용입니다. 사라는 뜻이 아닙니다." in pg4.inner_text("#simpleWarn"))
+            pg4.screenshot(path=os.path.join(shots, "mobile_simple_stale.png"), full_page=False)
+            ctx4.close()
+            httpd4.shutdown()
+        finally:
+            shutil.rmtree(td, ignore_errors=True)
+
+        # ---------- 3e) 매수 금지 아님 + KOSPI 20일선 하회 → 1층 ⏸ 오늘은 쉬어요 ----------
+        td = tempfile.mkdtemp()
+        try:
+            for fn in ("index.html", "style.css", "app.js", "data.js", "manifest.json", "icon.svg"):
+                shutil.copyfile(os.path.join(REPO, fn), os.path.join(td, fn))
+            src = open(os.path.join(td, "data.js"), encoding="utf-8").read()
+            i, j = src.index("{"), src.rindex("}")
+            d = json.loads(src[i:j + 1])
+            d["verification"]["status"] = "pending"
+            g = {"index": "KOSPI", "asOf": "2026-12-21", "close": 4800.0, "sma20": 5000.0, "above20Sma": False,
+                 "diffPct": -4.0, "label": "KOSPI < 20SMA", "status": "관망(신규 진입 보류)",
+                 "rule": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)",
+                 "note": "관망(신규 진입 보류) · 모의 관찰 기록은 유지"}
+            B = d["tracks"]["B"]
+            B["gate"] = g; d["market"]["kospiRegime"] = g
+            B["entryBlocked"] = True; B["picksExposed"] = False; B["status"] = "관망(신규 진입 보류)"
+            B["entryStatus"] = "관망(신규 진입 보류)"
+            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
+            httpd5 = ThreadingHTTPServer(("127.0.0.1", PORT + 4), functools.partial(
+                type("H", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=td))
+            threading.Thread(target=httpd5.serve_forever, daemon=True).start()
+            ctx5 = browser.new_context(viewport={"width": 390, "height": 844})
+            pg5 = ctx5.new_page()
+            attach_listeners(pg5, "rest_simple")
+            open_app(pg5, f"http://127.0.0.1:{PORT + 4}/index.html")
+            v5 = pg5.inner_text("#simpleVerdict")
+            check("rest: 1층 ⏸ 오늘은 쉬어요", "⏸" in v5 and "오늘은 쉬어요" in v5, v5)
+            check("rest: 1층 data-verdict=rest", pg5.get_attribute("#simpleVerdict", "data-verdict") == "rest")
+            sp5 = pg5.inner_text("#simplePicks")
+            check("rest: 3층 지켜보는 종목 없음 안내", "오늘은 지켜보는 종목이 없어요" in sp5, sp5[:200])
+            check("rest: 0층 경고 배너 그대로",
+                  "⛔ 이 화면은 검증용입니다. 사라는 뜻이 아닙니다." in pg5.inner_text("#simpleWarn"))
+            ctx5.close()
+            httpd5.shutdown()
+        finally:
+            shutil.rmtree(td, ignore_errors=True)
+
         # ---------- 4) PC 1280px ----------
         ctx3 = browser.new_context(viewport={"width": 1280, "height": 900})
         pg3 = ctx3.new_page()
         attach_listeners(pg3, "pc")
         open_app(pg3, url)
+        check("pc: 4층 [자세히 보기] 기본 접힘", pg3.evaluate("() => !document.getElementById('expertDetails').open"))
+        pc_v = pg3.inner_text("#simpleVerdict")
+        check("pc: 간편 화면 1층 결론 ⛔", "⛔" in pc_v and "아직 사지 마세요 (검증용 화면)" in pc_v, pc_v)
+        check("pc: 간편 화면 가로 넘침 없음",
+              pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+        check("pc: 4층 [자세히 보기] 열기", open_expert(pg3))
         check("pc: 앱 표시·스냅샷 경고 없음",
               pg3.evaluate("() => { const b = document.getElementById('snapWarn'); return !b || b.hidden; }"))
         check("pc: Track A 표(wide) 표시", pg3.is_visible("#picksBox .picks-tbl"))
         check("pc: 상단 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in pg3.inner_text("#modeStrip"))
         check("pc: 가로 넘침 없음", pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
               pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
-        pg3.click('#trackBar [data-track-btn="B"]')
-        pg3.wait_for_timeout(200)
+        tap(pg3, '#trackBar [data-track-btn="B"]')
         check("pc: Track B 표(wide) 표시", pg3.is_visible("#trackBBox .picks-tbl"))
         pctb = pg3.inner_text("#trackBBox")
         check("pc: Track B 카드 배너·관찰 트랙 라벨", "[매수 금지 · 파이프라인 검증 전용]" in pctb and "관찰 트랙 (EXP-001 기각)" in pctb and "주력 후보" not in pctb, pctb[:300])
         check("pc: Track B 표 잠금 배지", pg3.locator('#trackBBox .picks-tbl .pb[data-lock="1"]').count() >= 1)
-        pg3.click("#tabbtn-rules")
-        pg3.wait_for_timeout(200)
+        tap(pg3, "#tabbtn-rules")
         check("pc: 원칙 탭 배너·실험 대장", "[매수 금지 · 파이프라인 검증 전용]" in pg3.inner_text("#rulesBox") and pg3.locator('#experimentsCard').count() == 1)
         check("pc: 원칙 탭 가로 넘침 없음", pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
               pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))

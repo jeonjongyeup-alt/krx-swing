@@ -51,6 +51,37 @@
 
 <!-- ============================ 대시보드 ============================ -->
 <div id="app">
+
+  <!-- ============ 0층 · 항상 고정 (글씨 크기 · 기준 시각 · 데이터 상태 · 경고) ============ -->
+  <header class="simple-top" id="simpleTop" role="banner">
+    <div class="simple-top-inner">
+      <div class="st-row">
+        <div class="st-font" role="group" aria-label="글씨 크기 조절">
+          <span class="st-font-lb">글씨</span>
+          <button type="button" class="st-fbtn" id="fontNormal" data-font-size="normal" aria-pressed="true">보통</button>
+          <button type="button" class="st-fbtn" id="fontLarge" data-font-size="large" aria-pressed="false">크게</button>
+        </div>
+        <span class="st-state ok" id="simpleDataState" role="status">데이터 상태: 확인 완료</span>
+      </div>
+      <div class="st-row">
+        <span class="st-asof" id="simpleAsOf">기준 시각: —</span>
+      </div>
+      <div class="st-warn" id="simpleWarn" role="note">⛔ 이 화면은 검증용입니다. 사라는 뜻이 아닙니다.</div>
+    </div>
+  </header>
+
+  <!-- ============ 1~3층 · 60대 눈높이 간편 화면 (쉬운 말만) ============ -->
+  <div class="simple-zone">
+    <section class="simple-verdict" id="simpleVerdict" role="status" aria-live="polite" aria-label="오늘 결론"></section>
+    <section class="simple-why" id="simpleWhy" aria-label="이유 · 주의 · 다음 확인"></section>
+    <section class="simple-picks" id="simplePicks" aria-label="오늘 지켜보는 종목"></section>
+  </div>
+
+  <!-- ============ 4층 · 자세히 보기(전문가) : 기존 상세 화면 전부 ============ -->
+  <details class="expert-details" id="expertDetails">
+    <summary class="expert-summary" id="expertSummary">🔎 자세히 보기 (전문가)</summary>
+    <div class="expert-body">
+
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
@@ -159,6 +190,8 @@
 
     <div class="foot" id="foot"></div>
   </main>
+    </div>
+  </details>
 </div>
 
 <noscript>

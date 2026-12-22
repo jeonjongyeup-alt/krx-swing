@@ -31,6 +31,7 @@
   var COST_PCT_ALT = 0.35;   // 민감도
   var COST_NOTE = "세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p = 0.30% · 0.35% 민감도 병기 (MTS 0.12% 수수료면 명목비용만 0.44%)";
   var BK_KEY = "krx-holdings-backup-v1";
+  var FONT_KEY = "krx-font-size";   // 2026-12-22: [보통/크게] 글씨 크기 설정 저장
 
   var D = window.KRX_DATA || {};
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -4167,6 +4168,215 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * 12. 60대 눈높이 간편 화면 (0~4층) — 2026-12-22
+   *   · 0층: [보통/크게] 글씨 조절 · 기준 시각 · 데이터 상태 · 경고 배너 (항상 고정)
+   *   · 1층: 오늘 결론 한 문장 (⛔ 아직 사지 마세요 / ❓ 확인하지 못함 / ⏸ 오늘은 쉬어요)
+   *   · 2층: 쉬운 이유 · 주의 · 다음 확인 (딱 3줄)
+   *   · 3층: 종목 카드 요약 — 쉬운 말만 (전문 용어 0건)
+   *   · 4층: [자세히 보기(전문가)] 안에 기존 상세 화면 전부
+   * ------------------------------------------------------------------ */
+  var SIMPLE_STOP_TEXT = "아직 사지 마세요 (검증용 화면)";
+  var SIMPLE_UNKNOWN_TEXT = "정보를 확인하지 못해 판단할 수 없어요";
+  var SIMPLE_REST_TEXT = "오늘은 쉬어요";
+  var SIMPLE_CAUTION_TEXT = "과거 검사가 좋아도 앞으로 돈을 번다는 보장은 없고 원금을 잃을 수 있어요. 정보를 확인하지 못한 날은 판단하지 마세요.";
+  var SIMPLE_RUN_LABEL = { morning: "아침 점검", evening: "저녁 점검" };
+
+  function fontMode() {
+    try { return localStorage.getItem(FONT_KEY) === "large" ? "large" : "normal"; } catch (e) { return "normal"; }
+  }
+  function applyFontMode(mode) {
+    var large = mode === "large";
+    if (large) document.documentElement.setAttribute("data-font", "large");
+    else document.documentElement.removeAttribute("data-font");
+    var bn = $("#fontNormal"), bl = $("#fontLarge");
+    if (bn) bn.setAttribute("aria-pressed", large ? "false" : "true");
+    if (bl) bl.setAttribute("aria-pressed", large ? "true" : "false");
+  }
+  function setFontMode(mode) {
+    var m = mode === "large" ? "large" : "normal";
+    try { localStorage.setItem(FONT_KEY, m); } catch (e) {}
+    applyFontMode(m);
+  }
+  function bindFontSize() {
+    var bn = $("#fontNormal"), bl = $("#fontLarge");
+    if (bn) bn.addEventListener("click", function () { setFontMode("normal"); });
+    if (bl) bl.addEventListener("click", function () { setFontMode("large"); });
+    applyFontMode(fontMode());
+  }
+
+  /* 데이터 상태: 시세·검증이 최신이면 '확인 완료', 만료·결측·검증 실패면 '확인 못 함' */
+  function simpleDataInfo() {
+    var m = D.manifest || {};
+    if (!D.meta || !D.meta.baseDate) return { ok: false, why: "기준 자료가 없습니다" };
+    if (!D.snapshot_id || !m || typeof m !== "object") return { ok: false, why: "자료 기준을 확인하지 못했습니다" };
+    if (SNAP.blocked) return { ok: false, why: "자료가 서로 맞지 않아 표시를 멈췄습니다" };
+    if (m.validation && m.validation.ok === false) return { ok: false, why: "자료 검증에 실패했습니다" };
+    if (m.stale === true || m.status === "stale") return { ok: false, why: "시세가 오래됐습니다" };
+    if (m.staleBusinessDays != null && m.staleThresholdBusinessDays != null &&
+        Number(m.staleBusinessDays) > Number(m.staleThresholdBusinessDays)) return { ok: false, why: "시세가 오래됐습니다" };
+    var cov = m.coverage || {};
+    if (cov.quotes && cov.quotes.pct != null && Number(cov.quotes.pct) < 100) return { ok: false, why: "빠진 시세가 있습니다" };
+    if (cov.charts && cov.charts.pct != null && Number(cov.charts.pct) < 100) return { ok: false, why: "빠진 차트가 있습니다" };
+    return { ok: true, why: "" };
+  }
+
+  function simpleVerdictInfo() {
+    var info = simpleDataInfo();
+    if (!info.ok) return { key: "unknown", icon: "❓", text: SIMPLE_UNKNOWN_TEXT, why: info.why };
+    var v = verifyInfo();
+    if (String(v.status) === "rejected") return { key: "stop", icon: "⛔", text: SIMPLE_STOP_TEXT, why: "" };
+    var g = kospiGate();
+    var B = (D.tracks || {}).B || {};
+    if (gateBlocked(g) || B.entryBlocked === true || !((B.picks || []).length))
+      return { key: "rest", icon: "⏸", text: SIMPLE_REST_TEXT, why: "" };
+    return { key: "rest", icon: "⏸", text: SIMPLE_REST_TEXT, why: "" };
+  }
+
+  function simpleAsOfText() {
+    var m = D.meta || {};
+    var bits = [];
+    if (m.baseDateLabel) bits.push(m.baseDateLabel);
+    if (m.updatedLabel) bits.push(m.updatedLabel);
+    return bits.length ? "기준 시각: " + bits.join(" · ") : "기준 시각: 확인 못 함";
+  }
+
+  function simpleParseWhen(when) {
+    var mm = String(when || "").match(/(\d{1,2})\s*\/\s*(\d{1,2})[^\d]*(\d{1,2})\s*:\s*(\d{2})/);
+    if (!mm) return null;
+    var now = new Date();
+    var d = new Date(now.getFullYear(), Number(mm[1]) - 1, Number(mm[2]), Number(mm[3]), Number(mm[4]), 0, 0);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function simpleNextCheckText() {
+    var runs = ((D.meta || {}).nextRuns || []).filter(function (r) { return r && r.status !== "done" && r.when; });
+    runs.sort(function (a, b) {
+      var da = simpleParseWhen(a.when), db = simpleParseWhen(b.when);
+      return (da ? da.getTime() : 0) - (db ? db.getTime() : 0);
+    });
+    if (!runs.length) return "이 시각이 지나면 화면을 다시 확인하세요.";
+    var r = runs[0];
+    var label = SIMPLE_RUN_LABEL[r.id] || "다음 점검";
+    return String(r.when) + " " + label + " · 이 시각이 지나면 다시 확인하세요.";
+  }
+
+  function simpleReasonText(v) {
+    if (v.key === "unknown") return "필요한 정보를 제때 받지 못해서 오늘은 판단할 수 없어요.";
+    if (v.key === "rest") return "오늘은 새로 살 종목이 없어서 쉬어가는 날이에요.";
+    return "이 화면은 계산이 맞는지 살펴보는 검증용이라, 여기 있는 종목을 사라는 화면이 아니에요.";
+  }
+
+  /* 3층 상태 한마디 — 제외·위험 사유를 쉬운 말로 (전문 용어 금지) */
+  function simplePickStatus(p) {
+    var e = (p && p.eligibility) || {};
+    var reasons = (e.reasons || []).join(" ");
+    if (e.status === "제외") {
+      if (/거래정지|정리매매|관리종목|투자경고|투자위험/.test(reasons)) return { tone: "stop", ico: "⛔", label: "거래가 막혀 있어 제외" };
+      if (/ETF|ETN|스팩|리츠|우선주/i.test(reasons)) return { tone: "stop", ico: "⛔", label: "검사 대상이 아니어서 제외" };
+      return { tone: "stop", ico: "⛔", label: "위험 종목으로 분류돼 제외" };
+    }
+    if (p && (p.eligibilityBlocked === true || e.status === "확인 불가"))
+      return { tone: "unknown", ico: "❔", label: "거래 가능 여부를 확인 못 해 제외" };
+    if (p && p.heatBlocked === true) return { tone: "stop", ico: "⛔", label: "너무 많이 올라서 제외" };
+    if (p && Number(p.atr) > 5) return { tone: "stop", ico: "⛔", label: "너무 크게 출렁여 제외" };
+    if (p && p.entryBlocked === true) return { tone: "stop", ico: "⛔", label: "진입 금지 표시라 제외" };
+    var pf = (p && p.pullbackEntry) || {};
+    if (pf.overheated || /눌림|대기/.test(String(pf.mode || "")))
+      return { tone: "wait", ico: "⏳", label: "너무 많이 올라서 잠시 기다려요" };
+    return { tone: "watch", ico: "👀", label: "관찰 후보 · 사라는 지시 아님" };
+  }
+
+  function simplePickWhy(p) {
+    var e = (p && p.eligibility) || {};
+    if (e.status === "확인 불가") return "거래소 분류 정보가 오래돼서 거래해도 되는 종목인지 확인하지 못했어요.";
+    if (e.status === "제외") return "거래소가 거래를 막았거나 위험 종목으로 정해서 뺐어요.";
+    if (p && p.heatBlocked === true) return "최근에 너무 많이 올라서 지금은 사기 어려운 자리예요.";
+    if (p && Number(p.atr) > 5) return "하루에 오르내리는 폭이 커서 위험한 종목이에요.";
+    if (p && p.entryBlocked === true) return "오늘 진입하면 안 된다는 표시가 붙은 종목이에요.";
+    var pf = (p && p.pullbackEntry) || {};
+    if (pf.overheated || /눌림|대기/.test(String(pf.mode || ""))) return "오늘 많이 올라서 조금 기다렸다가 봐야 하는 종목이에요.";
+    return "아직은 지켜보기만 하는 후보예요.";
+  }
+
+  function simpleValidText() {
+    var label = (D.meta || {}).baseDateLabel || "";
+    return (label ? label + " · " : "") + "다음 확인 전까지 유효";
+  }
+
+  function renderSimpleWhy(v) {
+    var box = $("#simpleWhy");
+    if (!box) return;
+    var rows = [
+      { ico: "💡", tag: "이유", text: simpleReasonText(v) },
+      { ico: "⚠️", tag: "주의", text: SIMPLE_CAUTION_TEXT },
+      { ico: "🕒", tag: "다음 확인", text: simpleNextCheckText() }
+    ];
+    box.innerHTML = rows.map(function (r) {
+      return '<div class="sw-line"><span class="sw-ico" aria-hidden="true">' + r.ico + '</span>' +
+        '<span class="sw-tag">' + r.tag + '</span>' +
+        '<p class="sw-txt">' + esc(r.text) + '</p></div>';
+    }).join("");
+  }
+
+  function simplePicksData() {
+    var B = (D.tracks || {}).B || {};
+    var g = kospiGate();
+    var blocked = gateBlocked(g) || B.entryBlocked === true;
+    return { blocked: blocked, list: blocked ? [] : (B.picks || []).slice(0, 5) };
+  }
+
+  function renderSimplePicks() {
+    var box = $("#simplePicks");
+    if (!box) return;
+    var pd = simplePicksData();
+    var valid = simpleValidText();
+    if (!pd.list.length) {
+      box.innerHTML = '<div class="sp-headline"><h2 class="sp-title">👀 지켜보는 종목 <span class="sp-count">0개</span></h2></div>' +
+        '<div class="sp-card sp-empty"><b class="sp-empty-t">오늘은 지켜보는 종목이 없어요</b>' +
+        '<p class="sp-why">시장 형편이 나빠서 잠시 쉬어가는 날이에요.</p>' +
+        '<p class="sp-valid">🕒 ' + esc(valid) + '</p></div>';
+      return;
+    }
+    box.innerHTML =
+      '<div class="sp-headline"><h2 class="sp-title">👀 지켜보는 종목 <span class="sp-count">' + pd.list.length + '개</span></h2>' +
+        '<p class="sp-sub">사라는 뜻이 아니에요. 오늘은 사지 말고 지켜만 보세요.</p></div>' +
+      '<ul class="sp-list">' + pd.list.map(function (p, i) {
+        var st = simplePickStatus(p);
+        return '<li class="sp-card sp-' + st.tone + '">' +
+          '<div class="sp-chead">' +
+            '<span class="sp-rank" aria-hidden="true">' + (i + 1) + '</span>' +
+            '<b class="sp-name">' + esc(p.name || "") + '</b>' +
+          '</div>' +
+          '<div class="sp-status"><span class="sp-badge">' + st.ico + ' ' + esc(st.label) + '</span></div>' +
+          '<p class="sp-why">' + esc(simplePickWhy(p)) + '</p>' +
+          '<p class="sp-valid">🕒 ' + esc(valid) + '</p>' +
+        '</li>';
+      }).join("") + '</ul>' +
+      '<p class="sp-foot">다른 비교 목록과 더 자세한 숫자는 아래 ‘자세히 보기(전문가)’에 그대로 있어요.</p>';
+  }
+
+  function renderSimple() {
+    var info = simpleDataInfo();
+    var v = simpleVerdictInfo();
+    var stEl = $("#simpleDataState");
+    if (stEl) {
+      stEl.className = "st-state " + (info.ok ? "ok" : "unknown");
+      stEl.innerHTML = '데이터 상태: <b>' + (info.ok ? "확인 완료" : "확인 못 함") + '</b>';
+      stEl.setAttribute("title", info.ok ? "자료 검증을 통과했고 최신입니다" : (info.why || ""));
+    }
+    var asofEl = $("#simpleAsOf");
+    if (asofEl) asofEl.textContent = simpleAsOfText();
+    var vb = $("#simpleVerdict");
+    if (vb) {
+      vb.className = "simple-verdict sv-" + v.key;
+      vb.setAttribute("data-verdict", v.key);
+      vb.innerHTML = '<span class="sv-ico" aria-hidden="true">' + v.icon + '</span>' +
+        '<span class="sv-txt">' + esc(v.text) + '</span>';
+    }
+    renderSimpleWhy(v);
+    renderSimplePicks();
+  }
+
+  /* ------------------------------------------------------------------ *
    * 11. 부팅
    * ------------------------------------------------------------------ */
   function renderAll() {
@@ -4174,14 +4384,16 @@
     TRACK = loadTrack();
     if (!D.meta) {
       document.getElementById("marketBox").innerHTML = '<div class="card"><div class="empty">데이터(data.js)를 읽지 못했습니다.</div></div>';
+      renderSimple();
       return;
     }
     // 스냅샷 불일치 가드 — 혼합본은 렌더하지 않고 경고·직전 정상본 유지
-    if (!snapshotGuard()) return;
+    if (!snapshotGuard()) { renderSimple(); return; }
     renderAllInner();
   }
 
   function renderAllInner() {
+    renderSimple();
     renderHeader();
     renderModeStrip();
     renderOneLiner();
@@ -4217,6 +4429,17 @@
   function boot() {
     bindLock();
     initTheme();
+    bindFontSize();
+    var ed = $("#expertDetails");
+    if (ed) ed.addEventListener("toggle", function () {
+      if (!ed.open) return;
+      var top = $("#simpleTop");
+      var h = top ? top.getBoundingClientRect().height : 0;
+      window.setTimeout(function () {
+        var y = ed.getBoundingClientRect().top + (window.pageYOffset || 0) - h - 4;
+        try { window.scrollTo(0, Math.max(0, y)); } catch (e) {}
+      }, 30);
+    });
     applyGloss();
     bindGloss();
     bindTabs();
