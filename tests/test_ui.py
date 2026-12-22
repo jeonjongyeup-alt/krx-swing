@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""2026-12-22 하단 4탭 대청소 UI 검증.
+"""2026-12-22 스윙 보드 A안 최종 3차 마감 UI 검증.
 
 검증 항목
   · 상단 미니멀 헤더 1줄(스윙 보드 + [보통|크게]) · 하단 고정 4탭(오늘/종목/내 보유/자세히)
-  · 오늘 탭: 결론 카드 1장 + 3줄 리스트 + 필수 고지 1줄, 중복 문구 0 · 전문 용어 0 · 390×844 스크롤 0
-  · 종목 탭: 지켜보는 종목 5개 아코디언(쉬운 이유 1줄 + 기준일) · 비교 종목 안내
+  · 오늘 탭: 중립 결론 카드(⏸ 오늘 새로 볼 종목은 없어요) + 필수 고지 2줄 + 4줄 리스트
+             (가격 날짜 12/21(월) 종가 (확인됨) · 검사 결과 5개 모두 확인 못 해 제외 · 다음 확인 · 검사한 종목 5개 (모두 제외) ›)
+  · 종목 탭: 검사한 종목 5개 (모두 제외) — 순번 0 · 가나다순 · 아코디언(쉬운 이유 1줄 + 기준일) · 비교 종목 5개 보기 ›
+  · 자세히 탭: 2중 탭 0 (내부 탭 3개 제거) → 같은 껍데기 메뉴 5줄 허브 + 상세(← 자세히 고정 · 스크롤 복원 · history 뒤로가기)
+  · 데이터 상태 3분리: 확인 완료 / 만료(다음 확인 시각 경과) / 미확인(schemaVersion·dataVersion 불일치 · 구형 캐시)
+  · 기존 전문가 대시보드 전부 보존(성적표·지난 검사 기록·검사 기준·데이터 상태·비교 종목 5개)
   · 내 보유 탭: krx-holdings-v1 저장값 보존 · JSON 백업/복원(정상·손상 3종)
-  · 자세히 탭: 기존 전문가 대시보드(EXP-001~006 · OBS-001/002 · PF · ATR · CMF · 20SMA · 백테스트 · 성적표 · 원칙 · 무결성 로그) 전부 보존
   · [보통/크게] 토글·저장·재실행 유지, 390px/1280px 가로 넘침·겹침·잘림 0
-  · 데이터 만료(stale) · 관망(rest) · KOSPI 국면 하회 · 08:52 미수신 · 09:02 분리 · 2027-01-04 10:00 개장
-  · 스크린샷: downloads/swing-clean-today-normal.png · swing-clean-today-large.png · swing-clean-stocks.png
+  · 데이터 만료(stale) · KOSPI 국면 하회 · 08:52 미수신 · 09:02 분리 · 2027-01-04 10:00 개장
+  · 스크린샷: downloads/swing-final-today-normal.png · swing-final-today-large.png ·
+              swing-final-stocks.png · swing-final-more.png
 
 실행: python3 tmp/stock-deploy/tests/test_ui.py
 """
@@ -45,11 +49,13 @@ def check(name, cond, detail=""):
         raise AssertionError(f"{name}: {detail}")
 
 
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
 def start_server(directory, port=PORT):
-    class Handler(SimpleHTTPRequestHandler):
-        def log_message(self, *a):
-            pass
-    handler = functools.partial(Handler, directory=directory)
+    handler = functools.partial(QuietHandler, directory=directory)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd
@@ -89,6 +95,17 @@ def view_on(page, name):
     return page.evaluate(
         "(v) => { const el = document.getElementById('view-' + v); return !!el && el.classList.contains('on') && !el.hidden; }",
         name)
+
+
+def detail_open(page, pid=None):
+    vis = page.evaluate("() => { const d = document.getElementById('moreDetail'); return !!d && !d.hidden; }")
+    if not vis or not pid:
+        return vis
+    return page.evaluate("(p) => { const el = document.getElementById('mpanel-' + p); return !!el && !el.hidden; }", pid)
+
+
+def txt(page, sel):
+    return " ".join(page.inner_text(sel).split())
 
 
 def fnv1a32(s):
@@ -189,6 +206,7 @@ def today_no_scroll_metrics(page):
       const list = document.getElementById('todayList').getBoundingClientRect();
       return {
         docH: document.documentElement.scrollHeight, innerH: window.innerHeight,
+        scrollW: document.documentElement.scrollWidth,
         navTop: nav.top, noticeBottom: notice.bottom, verdictTop: verdict.top,
         verdictBottom: verdict.bottom, listTop: list.top, listBottom: list.bottom, noticeTop: notice.top,
         viewBottom: v.bottom
@@ -201,10 +219,26 @@ LOGICAL_TERMS = ("PF", "ATR", "CMF", "20SMA", "EXP-", "SUE", "look-ahead", "risk
                  "코호트", "백분위")
 
 
+def make_data_dir(mutate):
+    """data.js 사본을 변형해 임시 서버 디렉터리를 만든다 → (td, httpd, url)."""
+    td = tempfile.mkdtemp()
+    for fn in ("index.html", "style.css", "app.js", "data.js", "manifest.json", "icon.svg"):
+        shutil.copyfile(os.path.join(REPO, fn), os.path.join(td, fn))
+    src = open(os.path.join(td, "data.js"), encoding="utf-8").read()
+    i, j = src.index("{"), src.rindex("}")
+    d = json.loads(src[i:j + 1])
+    mutate(d)
+    open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=td))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{httpd.server_address[1]}/index.html"
+    return td, httpd, url
+
+
 def main():
     httpd = start_server(REPO)
     url = f"http://127.0.0.1:{PORT}/index.html"
-    shots = os.path.join(tempfile.gettempdir(), "krx_shots_clean")
+    shots = os.path.join(tempfile.gettempdir(), "krx_shots_final")
     os.makedirs(shots, exist_ok=True)
     os.makedirs(DOWNLOADS, exist_ok=True)
 
@@ -212,7 +246,7 @@ def main():
         browser = p.chromium.launch(headless=True)
 
         # =====================================================================
-        # 1) 모바일 390×844 — 헤더 · 하단 4탭 · 오늘 탭
+        # 1) 모바일 390×844 — 헤더 · 하단 4탭 · 오늘 탭 (중립 문구)
         # =====================================================================
         ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
                                   user_agent="Mozilla/5.0 (Linux; Android 13) Mobile")
@@ -274,38 +308,44 @@ def main():
                 return a !== b;
               }"""))
 
-        # ---------- 오늘 탭: 딱 3가지 ----------
-        check("today: 기본 첫 화면", view_on(page, "today") and view_on(page, "today") and
-              not view_on(page, "stocks") and not view_on(page, "holdings") and not view_on(page, "more"))
+        # ---------- 오늘 탭: 중립 결론 + 고지 2줄 + 리스트 4줄 ----------
+        check("today: 기본 첫 화면", view_on(page, "today") and not view_on(page, "stocks") and
+              not view_on(page, "holdings") and not view_on(page, "more"))
         check("today: 결론 카드 1장", page.locator("#view-today .today-verdict").count() == 1 and
               page.locator("#view-today .card").count() == 0)
-        check("today: ⛔ 아직 사지 마세요",
-              page.get_attribute("#todayVerdict", "data-verdict") == "stop" and
-              page.inner_text("#todayVerdict .tv-title").strip() == "아직 사지 마세요" and
-              "⛔" in page.inner_text("#todayVerdict .tv-ico"), page.inner_text("#todayVerdict"))
-        check("today: 부제 '검증용 화면 · 사라는 뜻 아님'",
-              page.inner_text("#todayVerdict .tv-sub").strip() == "검증용 화면 · 사라는 뜻 아님",
+        check("today: 결론 data-verdict=none", page.get_attribute("#todayVerdict", "data-verdict") == "none",
+              page.get_attribute("#todayVerdict", "data-verdict"))
+        check("today: ⏸ 오늘 새로 볼 종목은 없어요",
+              page.inner_text("#todayVerdict .tv-title").strip() == "오늘 새로 볼 종목은 없어요" and
+              "⏸" in page.inner_text("#todayVerdict .tv-ico"), txt(page, "#todayVerdict"))
+        check("today: 부제 '검증용 화면 · 가진 종목 팔라는 뜻 아님'",
+              page.inner_text("#todayVerdict .tv-sub").strip() == "검증용 화면 · 가진 종목 팔라는 뜻 아님",
               page.inner_text("#todayVerdict .tv-sub"))
-        check("today: 핵심 리스트 3줄", page.locator("#todayList .tl-row").count() == 3)
-        tl = page.inner_text("#todayList")
-        check("today: 3줄 라벨 기준·다음 확인·지켜보는 종목",
-              all(k in tl for k in ("기준", "다음 확인", "지켜보는 종목")), tl)
-        check("today: 기준 = 12/21(월) 종가 · 확인 완료",
-              page.inner_text("#todayBasis").strip() == "12/21(월) 종가 · 확인 완료", page.inner_text("#todayBasis"))
+        tv_all = txt(page, "#view-today")
+        for bad in ("아직 사지 마세요", "사지 마세요", "매수하세요", "매도하세요", "지금 사세요", "내일 오를", "상승 예상"):
+            check(f"today: 매매 지시·예측 문구 없음 '{bad}'", bad not in tv_all, bad)
+
+        check("today: 고지 2줄", page.locator("#todayNotice p").count() == 2)
+        check("today: 고지 1문장", page.inner_text("#todayNotice .tn-1").strip() == "투자 자문이 아니며 최종 판단은 본인 책임이에요. 원금을 잃을 수 있어요.",
+              page.inner_text("#todayNotice .tn-1"))
+        check("today: 고지 2문장", page.inner_text("#todayNotice .tn-2").strip() == "과거 결과가 수익을 보장하지 않아요 · 확인 못 한 날은 판단 금지",
+              page.inner_text("#todayNotice .tn-2"))
+
+        check("today: 리스트 4줄(가격 날짜·검사 결과·다음 확인·검사한 종목)", page.locator("#todayList .tl-row").count() == 4)
+        tl = txt(page, "#todayList")
+        check("today: 4줄 라벨", all(k in tl for k in ("가격 날짜", "검사 결과", "다음 확인", "검사한 종목")), tl)
+        check("today: 가격 날짜 = 12/21(월) 종가 (확인됨)",
+              page.inner_text("#todayPriceDate").strip() == "12/21(월) 종가 (확인됨)", page.inner_text("#todayPriceDate"))
+        check("today: 검사 결과 = 5개 모두 확인 못 해 제외",
+              page.inner_text("#todayExam").strip() == "5개 모두 확인 못 해 제외", page.inner_text("#todayExam"))
         check("today: 다음 확인 = 12/22(화) 17:55",
               page.inner_text("#todayNext").strip() == "12/22(화) 17:55", page.inner_text("#todayNext"))
-        check("today: 지켜보는 종목 = 5개 보기 ›",
-              page.inner_text("#todayStocksCount").strip() == "5개 보기 ›", page.inner_text("#todayStocksCount"))
-        notice_txt = page.inner_text("#todayNotice").strip()
-        check("today: 필수 고지 1줄",
-              notice_txt == "원금 손실 가능 · 과거 결과가 수익을 보장하지 않아요 · 확인 못 한 날은 판단 금지", notice_txt)
+        check("today: 검사한 종목 링크 = '검사한 종목 5개 (모두 제외) ›'",
+              txt(page, "#todayStocksLink") == "검사한 종목 5개 (모두 제외) ›", txt(page, "#todayStocksLink"))
 
-        # 중복 문구 0 — 같은 말을 두 번 쓰지 않는다
-        tv_txt = page.inner_text("#view-today")
-        check("today: 중복 문구 0 ('아직 사지 마세요' 1회)", tv_txt.count("아직 사지 마세요") == 1, tv_txt)
-        check("today: 중복 문구 0 ('검증용 화면' 1회)", tv_txt.count("검증용 화면") == 1, tv_txt)
-        check("today: 중복 문구 0 ('사라는 뜻' 1회)", tv_txt.count("사라는 뜻") == 1, tv_txt)
-        check("today: 빨간 배너 없음", not any(k in page.inner_text("#view-today") for k in ("매수 금지", "파이프라인", "이 화면은 검증용입니다")))
+        check("today: 중복 문구 0 ('오늘 새로 볼 종목은 없어요' 1회)", tv_all.count("오늘 새로 볼 종목은 없어요") == 1, tv_all)
+        check("today: 중복 문구 0 ('검증용 화면' 1회)", tv_all.count("검증용 화면") == 1, tv_all)
+        check("today: 빨간 배너 없음", not any(k in tv_all for k in ("매수 금지", "파이프라인", "이 화면은 검증용입니다")))
         check("today: 테두리 박스 최소화(카드 1장 + 테두리 박스 0)",
               page.evaluate("() => document.querySelectorAll('#view-today .card, #view-today .banner').length") == 0)
 
@@ -315,8 +355,9 @@ def main():
             check(f"today: 전문 용어 0건 '{tok}'", tok not in today_txt, today_txt[:200])
 
         # 대비 ≥ 4.5:1
-        for sel, nm in (("#todayNotice", "고지"), ("#todayVerdict .tv-title", "결론 제목"),
-                        ("#todayVerdict .tv-sub", "결론 부제"), ("#todayList .tl-k", "리스트 라벨")):
+        for sel, nm in (("#todayNotice .tn-1", "고지 1줄"), ("#todayNotice .tn-2", "고지 2줄"),
+                        ("#todayVerdict .tv-title", "결론 제목"), ("#todayVerdict .tv-sub", "결론 부제"),
+                        ("#todayList .tl-k", "리스트 라벨"), ("#todayPriceDate", "가격 날짜 값")):
             cr = contrast_of(page, sel)
             check(f"today: {nm} 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
 
@@ -325,42 +366,46 @@ def main():
         page.wait_for_timeout(120)
         m0 = today_no_scroll_metrics(page)
         check("today(보통): 390×844 스크롤 0", m0["docH"] <= m0["innerH"] + 1, m0)
-        check("today(보통): ①결론 ②리스트 ③고지 모두 첫 화면", m0["verdictTop"] >= 0 and m0["noticeBottom"] <= m0["navTop"], m0)
-        check("today(보통): 하단 여유 ≥ 24px", m0["navTop"] - m0["noticeBottom"] >= 24, m0)
+        check("today(보통): 결론·고지·리스트 모두 첫 화면", m0["verdictTop"] >= 0 and m0["listBottom"] <= m0["navTop"], m0)
+        check("today(보통): 하단 여유 ≥ 24px", m0["navTop"] - m0["listBottom"] >= 24, m0)
         check("today(보통): 블록 겹침 0",
-              m0["verdictBottom"] <= m0["listTop"] + 0.5 and m0["listBottom"] <= m0["noticeTop"] + 0.5, m0)
+              m0["verdictBottom"] <= m0["noticeTop"] + 0.5 and m0["noticeBottom"] <= m0["listTop"] + 0.5, m0)
         ci = clipping_issues(page, "view-today")
         check("today(보통): 가로 넘침·잘림 0", len(ci) == 0, ci[:5])
         fs_n = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('#todayVerdict .tv-title')).fontSize)")
-        page.screenshot(path=os.path.join(DOWNLOADS, "swing-clean-today-normal.png"))
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-final-today-normal.png"))
 
-        # ---------- 종목 탭 ----------
+        # ---------- 종목 탭: 검사한 종목 5개 (가나다순 · 순번 0) ----------
         go_view(page, "stocks")
         check("stocks: 탭 전환", view_on(page, "stocks") and not view_on(page, "today") and
               page.get_attribute("#bn-stocks", "aria-selected") == "true")
-        check("stocks: 안내 한 줄", page.inner_text(".stocks-intro").strip() == "사라는 뜻이 아니에요. 지켜만 보세요.",
-              page.inner_text(".stocks-intro"))
+        check("stocks: 제목 '검사한 종목 5개 (모두 제외)'",
+              page.inner_text("#stocksTitle").strip() == "검사한 종목 5개 (모두 제외)", page.inner_text("#stocksTitle"))
+        check("stocks: 안내 한 줄", "사라는 뜻이 아니에요" in page.inner_text("#stocksIntro"),
+              page.inner_text("#stocksIntro"))
         check("stocks: 5개 아코디언 행", page.locator("#stockList .stock-row").count() == 5)
         rows = [page.locator("#stockList .stock-name").nth(i).inner_text().strip() for i in range(5)]
-        check("stocks: 종목명 5개", rows == ["한온시스템", "현대글로비스", "롯데지주", "현대해상", "삼성중공업"], rows)
-        ranks = [page.locator("#stockList .stock-rank").nth(i).inner_text().strip() for i in range(5)]
-        check("stocks: 순번 1~5", ranks == ["1", "2", "3", "4", "5"], ranks)
+        check("stocks: 가나다순(롯데지주·삼성중공업·한온시스템·현대글로비스·현대해상)",
+              rows == ["롯데지주", "삼성중공업", "한온시스템", "현대글로비스", "현대해상"], rows)
+        check("stocks: 순번 요소 0", page.locator("#stockList .stock-rank").count() == 0)
+        row_texts = [txt(page, f"#stockList .stock-item >> nth={i}") for i in range(5)]
+        check("stocks: 행에 순번 숫자 없음",
+              all(not re.match(r"^\s*\d\s", t) for t in row_texts), row_texts[:2])
         stats = page.inner_text("#stockList")
         check("stocks: 상태 한마디 '확인 못 해 제외'", stats.count("확인 못 해 제외") == 5, stats)
         check("stocks: 기본 접힘(aria-expanded=false)", page.locator('#stockList .stock-row[aria-expanded="false"]').count() == 5 and
               page.locator("#stockList .stock-body:visible").count() == 0)
-        check("stocks: 비교 종목 안내", page.inner_text("#stocksMore").strip() == "비교 종목 5개는 자세히 탭에서 볼 수 있어요 ›",
-              page.inner_text("#stocksMore"))
+        check("stocks: 비교 종목 보기 링크", txt(page, "#stocksMore") == "비교 종목 5개 보기 ›", txt(page, "#stocksMore"))
         ci = clipping_issues(page, "view-stocks")
         check("stocks(보통): 가로 넘침·잘림 0", len(ci) == 0, ci[:5])
-        page.screenshot(path=os.path.join(DOWNLOADS, "swing-clean-stocks.png"))
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-final-stocks.png"))
 
         # 아코디언 동작
         tap(page, "#stockList .stock-row", 200)
         check("stocks: 첫 행 펼침", page.get_attribute("#stockList .stock-row >> nth=0", "aria-expanded") == "true" and
               page.locator("#stockBody0").is_visible())
         b0 = page.inner_text("#stockBody0")
-        check("stocks: 쉬운 이유 1줄", "거래해도 되는 종목인지 확인하지 못했어요." in b0, b0)
+        check("stocks: 결측 사유 쉬운 말", "오래돼서" in b0 and "확인 못 하고 제외" in b0, b0)
         check("stocks: 기준일 12/21(월) 종가 기준", "12/21(월) 종가 기준" in b0, b0)
         check("stocks: 펼친 이유에 전문 용어 0",
               not any(t in b0 for t in ("PF", "ATR", "CMF", "20SMA", "EXP-", "KOSPI", "Track", "eligibility")))
@@ -370,10 +415,6 @@ def main():
         tap(page, "#stockList .stock-row >> nth=1", 200)
         check("stocks: 다시 누르면 닫힘", page.locator("#stockBody1").is_hidden() and
               page.get_attribute("#stockList .stock-row >> nth=1", "aria-expanded") == "false")
-
-        # 비교 종목 안내 → 자세히 탭 이동
-        tap(page, "#stocksMore", 350)
-        check("stocks: '비교 종목 5개…' 누르면 자세히 탭으로", view_on(page, "more"))
 
         # ---------- [보통/크게] 글씨 크기 ----------
         go_view(page, "today")
@@ -390,21 +431,23 @@ def main():
         check("font: [크게] 결론 글씨 커짐", fs_l > fs_n * 1.15, f"{fs_n} -> {fs_l}")
         check("font: [크게] 리스트·고지 위계도 커짐",
               page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('#todayNext')).fontSize) > 17") and
-              page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('#todayNotice')).fontSize) > 14"))
+              page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('#todayNotice .tn-1')).fontSize) > 14"))
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(120)
         ml = today_no_scroll_metrics(page)
         check("today(크게): 390×844 스크롤 0", ml["docH"] <= ml["innerH"] + 1, ml)
-        check("today(크게): ①결론 ②리스트 ③고지 모두 첫 화면", ml["verdictTop"] >= 0 and ml["noticeBottom"] <= ml["navTop"], ml)
-        check("today(크게): 하단 여유 ≥ 24px", ml["navTop"] - ml["noticeBottom"] >= 24, ml)
-        check("today(크게): 블록 겹침 0", ml["verdictBottom"] <= ml["listTop"] + 0.5 and ml["listBottom"] <= ml["noticeTop"] + 0.5, ml)
+        check("today(크게): 결론·고지·리스트 모두 첫 화면", ml["verdictTop"] >= 0 and ml["listBottom"] <= ml["navTop"], ml)
+        check("today(크게): 하단 여유 ≥ 24px", ml["navTop"] - ml["listBottom"] >= 24, ml)
+        check("today(크게): 블록 겹침 0",
+              ml["verdictBottom"] <= ml["noticeTop"] + 0.5 and ml["noticeBottom"] <= ml["listTop"] + 0.5, ml)
         check("today(크게): 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"))
         ci = clipping_issues(page, "view-today")
         check("today(크게): 가로 넘침·잘림 0", len(ci) == 0, ci[:5])
-        for sel, nm in (("#todayNotice", "고지"), ("#todayVerdict .tv-title", "결론 제목")):
+        for sel, nm in (("#todayNotice .tn-1", "고지 1줄"), ("#todayNotice .tn-2", "고지 2줄"),
+                        ("#todayVerdict .tv-title", "결론 제목")):
             cr = contrast_of(page, sel)
             check(f"today(크게): {nm} 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
-        page.screenshot(path=os.path.join(DOWNLOADS, "swing-clean-today-large.png"))
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-final-today-large.png"))
 
         # [크게] 종목 탭 — 잘림·겹침 0
         go_view(page, "stocks")
@@ -448,14 +491,258 @@ def main():
         page.wait_for_timeout(300)
         check("font: 재실행 후 [보통] 유지", page.evaluate("() => !document.documentElement.hasAttribute('data-font')"))
 
-        # ---------- 오늘 탭 '지켜보는 종목 5개 보기 ›' → 종목 탭 이동 ----------
+        # ---------- 오늘 탭 '검사한 종목 5개 (모두 제외) ›' → 종목 탭 이동 ----------
         go_view(page, "today")
         tap(page, "#todayStocksLink", 260)
-        check("today: '지켜보는 종목' 누르면 종목 탭으로 이동", view_on(page, "stocks") and
+        check("today: '검사한 종목' 누르면 종목 탭으로 이동", view_on(page, "stocks") and
               page.get_attribute("#bn-stocks", "aria-selected") == "true")
 
+        # ---------- 종목 탭 '비교 종목 5개 보기 ›' → 자세히의 비교 종목 상세로 바로 ----------
+        tap(page, "#stocksMore", 450)
+        check("stocks: '비교 종목 5개 보기 ›' → 자세히 탭 비교 종목 상세", view_on(page, "more") and
+              detail_open(page, "compare") and page.inner_text("#moreDetailTitle").strip() == "비교 종목 5개",
+              (view_on(page, "more"), detail_open(page), page.inner_text("#moreDetailTitle")))
+        check("detail: 상단 뒤로가기 버튼 '← 자세히'", page.inner_text("#moreBack").strip() == "← 자세히" and page.is_visible("#moreBack"))
+        # 하단 오늘 탭 1탭 복귀
+        tap(page, "#bn-today", 300)
+        check("detail → 오늘 탭 1탭 복귀", view_on(page, "today") and not detail_open(page) and not view_on(page, "more"))
+        check("복귀 후 오늘 결론 그대로", page.get_attribute("#todayVerdict", "data-verdict") == "none" and
+              "오늘 새로 볼 종목은 없어요" in page.inner_text("#todayVerdict"))
+
         # =====================================================================
-        # 2) 내 보유 탭 — krx-holdings-v1 보존 + JSON 백업/복원
+        # 2) 자세히 탭 — 같은 껍데기 메뉴 5줄 허브 + 상세
+        # =====================================================================
+        go_view(page, "more", 300)
+        check("more: 탭 전환·허브 표시", view_on(page, "more") and page.is_visible("#moreHub") and not detail_open(page))
+        check("more: 같은 껍데기(view-title '자세히')",
+              page.inner_text("#moreHub .view-title").strip() == "자세히" and
+              page.locator("#moreHub.subwrap").count() == 1)
+        check("more: 2중 탭 0 — 내부 탭(.tabs/.tab) 없음",
+              page.locator("#view-more .tabs").count() == 0 and page.locator("#view-more .tab").count() == 0 and
+              page.locator("#view-more .xpanel").count() == 0)
+        check("more: 허브에 보조기술 탭 목록 0", page.locator("#moreHub [role='tablist'], #moreHub [role='tab']").count() == 0)
+        check("more: 메뉴 5줄", page.locator("#moreMenu .menu-row").count() == 5)
+        menu_names = [page.locator("#moreMenu .menu-name").nth(i).inner_text().strip() for i in range(5)]
+        check("more: 메뉴 이름(성적표·지난 검사 기록·검사 기준·데이터 상태·비교 종목 5개)",
+              menu_names == ["성적표", "지난 검사 기록", "검사 기준", "데이터 상태", "비교 종목 5개"], menu_names)
+        hub_txt = txt(page, "#moreHub")
+        check("more: 허브에 EXP·OBS 코드 없음", "EXP-" not in hub_txt and "OBS-" not in hub_txt, hub_txt)
+        check("more: 데이터 상태 꼬리표 '확인 완료'",
+              page.inner_text("#dataStateChip").strip() == "확인 완료" and
+              page.get_attribute("#dataStateChip", "data-state") == "ok", page.inner_text("#dataStateChip"))
+        for i in range(5):
+            h = page.locator("#moreMenu .menu-row").nth(i).bounding_box()["height"]
+            if h < 56:
+                check(f"more: 메뉴 행 {i} 높이 ≥56px", False, h)
+        check("more: 메뉴 행 높이 ≥56px (5줄 모두)", True)
+        ci = clipping_issues(page, "view-more")
+        check("more(보통): 가로 넘침·잘림 0", len(ci) == 0, ci[:5])
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-final-more.png"))
+
+        # ---- 상세 열기/뒤로가기 · 고정 바 · 스크롤 복원 ----
+        for pid, title in (("history", "성적표"), ("records", "지난 검사 기록"), ("criteria", "검사 기준"),
+                           ("status", "데이터 상태"), ("compare", "비교 종목 5개")):
+            tap(page, f"#moreBtn-{pid}", 380)
+            check(f"detail[{pid}]: 상세 열림·허브 숨김", detail_open(page, pid) and not page.is_visible("#moreHub"))
+            check(f"detail[{pid}]: 제목 '{title}'", page.inner_text("#moreDetailTitle").strip() == title,
+                  page.inner_text("#moreDetailTitle"))
+            check(f"detail[{pid}]: 뒤로가기 '← 자세히' 고정(sticky)",
+                  page.inner_text("#moreBack").strip() == "← 자세히" and
+                  page.evaluate("() => getComputedStyle(document.getElementById('detailBar')).position") == "sticky")
+            bb = page.locator("#moreBack").bounding_box()
+            check(f"detail[{pid}]: 뒤로가기 버튼 높이 ≥44px", bb and bb["height"] >= 44, bb)
+            # 고정 확인: 상세 안에서 스크롤해도 뒤로가기 바가 헤더 바로 아래에 붙어 있다
+            page.evaluate("() => window.scrollTo(0, 260)")
+            page.wait_for_timeout(120)
+            stick = page.evaluate("""() => {
+              const h = document.getElementById('appHeader').getBoundingClientRect();
+              const b = document.getElementById('detailBar').getBoundingClientRect();
+              return {hdrBottom: h.bottom, barTop: b.top, barBottom: b.bottom, innerH: innerHeight, navTop: document.getElementById('bottomNav').getBoundingClientRect().top};
+            }""")
+            check(f"detail[{pid}]: 스크롤해도 뒤로가기 바 상단 고정",
+                  abs(stick["barTop"] - stick["hdrBottom"]) <= 2 and stick["barBottom"] <= stick["navTop"], stick)
+            # 하단 4탭은 상세에서도 그대로 보인다
+            check(f"detail[{pid}]: 하단 4탭 유지", page.locator("#bottomNav .bn:visible").count() == 4)
+            page.evaluate("() => window.scrollTo(0, 0)")
+            tap(page, "#moreBack", 420)
+            check(f"detail[{pid}]: ← 자세히 → 허브 복귀", page.is_visible("#moreHub") and not detail_open(page))
+
+        # 스크롤 복원 — 허브를 내린 위치에서 상세로 들어갔다 뒤로 오면 원래 스크롤로
+        page.set_viewport_size({"width": 390, "height": 470})
+        page.wait_for_timeout(200)
+        page.evaluate("() => window.scrollTo(0, 40)")
+        page.wait_for_timeout(120)
+        before_y = page.evaluate("() => window.scrollY")
+        check("scroll: 허브 스크롤 가능(테스트 전제)", before_y > 5, before_y)
+        page.eval_on_selector("#moreBtn-status", "el => el.click()")
+        page.wait_for_timeout(350)
+        check("scroll: 상세 진입 시 맨 위에서 시작", page.evaluate("() => window.scrollY") == 0)
+        page.eval_on_selector("#moreBack", "el => el.click()")
+        page.wait_for_timeout(450)
+        after_y = page.evaluate("() => window.scrollY")
+        check("scroll: ← 자세히 복귀 시 원래 스크롤 위치 복원", page.is_visible("#moreHub") and abs(after_y - before_y) <= 2,
+              (before_y, after_y))
+        # 브라우저/미니앱 뒤로가기(history.back)도 같은 계층으로
+        page.evaluate("() => window.scrollTo(0, 25)")
+        page.wait_for_timeout(100)
+        page.eval_on_selector("#moreBtn-records", "el => el.click()")
+        page.wait_for_timeout(350)
+        check("history: 상세 진입 pushState", detail_open(page, "records"))
+        page.evaluate("() => history.back()")
+        page.wait_for_timeout(450)
+        check("history: 브라우저 뒤로가기 → 허브 복귀", page.is_visible("#moreHub") and not detail_open(page))
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.evaluate("() => window.scrollTo(0, 0)")
+        page.wait_for_timeout(200)
+
+        # =====================================================================
+        # 3) 전문가 대시보드 보존 — 패널별 실측
+        # =====================================================================
+        # 3-1) 검사 기준
+        tap(page, "#moreBtn-criteria", 420)
+        ms_txt = txt(page, "#modeStrip")
+        check("criteria: 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in ms_txt, ms_txt[:200])
+        check("criteria: 배너 DOM 실측", page.locator("#modeStrip .verify-chip").count() == 1 and
+              page.locator("#modeStrip .verify-chip").inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
+        check("criteria: 관찰 트랙 (EXP-001 기각) 배지", "관찰 트랙 (EXP-001 기각)" in ms_txt, ms_txt[:300])
+        check("criteria: 상단 모의 관찰 배지", "모의 관찰" in ms_txt, ms_txt[:200])
+        check("criteria: 상단 국면 게이트 표시", "국면 게이트" in ms_txt and "진입 허용" in ms_txt, ms_txt[:200])
+        risk_txt = page.inner_text("#riskBox")
+        check("criteria: 리스크 스트립 비용 0.30%", "0.30%" in risk_txt, risk_txt[:200])
+        check("criteria: 리스크 스트립 냉각 10거래일", "10거래일" in risk_txt, risk_txt[:200])
+        mk = txt(page, "#marketBox")
+        check("criteria: 시장 국면 카드", "시장 국면" in mk and "KOSPI" in mk, mk[:200])
+        rules = page.inner_text("#rulesBox")
+        check("criteria: 매수 금지 원칙 카드", "매수 금지 · 파이프라인 검증 전용 (2026-12-22 사용자 확정)" in rules, rules[:300])
+        check("criteria: 매수·매도 원칙", "매수·매도 원칙" in rules)
+        for tok in ("잔여 본절 상향", "2회 분할 매수 50%+50%", "공통 제외 필터", "시간 기준 분리", "냉각 10거래일",
+                    "split-peak-hysteresis-v3", "C + KOSPI 20일선 상회 필터 (모의 관찰)", "PF 0.342", "2026-07~11",
+                    "가점", "참고", "KOSPI 20일선", "20SMA", "riskState", "4축 점수", "20일 평균 거래대금", "종목코드",
+                    "단순 UI 가림막", "15:30 KRX 정규장 종가 고정", "확인 불가", "종가가 본절 아래로 내려가면 그 종가에 청산"):
+            check(f"criteria: 원칙 '{tok}'", tok in rules, tok)
+        check("criteria: 구버전 문구 없음(주력 후보)", "주력 후보" not in rules)
+        cr_txt = page.inner_text("#checkRulesBox")
+        check("criteria: 휴장일 KRX 달력", "krx-2026-2027-v1" in cr_txt and "2027-01-04 10:00" in cr_txt and "휴장일" in cr_txt, cr_txt[:300])
+        check("criteria: 확인 규칙(미수신 확인 불가·15:30 확정종가)", "확인 불가" in cr_txt and "15:30" in cr_txt, cr_txt[:300])
+        check("criteria: 확인 못 한 날 판단 금지", "판단하지 않습니다" in cr_txt)
+        check("criteria: 08:52 확인 기록", "08:52 동시호가" in page.inner_text("#morningBox"), page.inner_text("#morningBox")[:200])
+        check("criteria: 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+        # 기준 카드(트랙 역할)는 지난 검사 기록 쪽
+        tap(page, "#bn-more", 250)  # 현재 탭 다시 누름 → 허브
+        check("detail: 하단 '자세히' 탭 다시 누르면 허브로", page.is_visible("#moreHub") and not detail_open(page))
+
+        # 3-2) 지난 검사 기록
+        tap(page, "#moreBtn-records", 420)
+        exp_txt = page.inner_text("#experimentsBox")
+        check("records: 실험 대장 카드", page.locator("#experimentsCard").count() == 1)
+        for tok in ("EXP-001", "EXP-002", "EXP-003", "EXP-004", "EXP-005", "기각", "OBS-001", "OBS-002",
+                    "동결 관찰", "EXP-006", "PEAD", "대기"):
+            check(f"records: 실험 대장 '{tok}'", tok in exp_txt, exp_txt[:300])
+        bt_txt = page.inner_text("#btBox")
+        check("records: 트랙 역할 분리", "트랙 역할 분리" in bt_txt and "관찰 트랙 (EXP-001 기각)" in bt_txt, bt_txt[:300])
+        check("records: 2년 백테스트", "2년 백테스트" in bt_txt)
+        for tok in ("PF", "ATR", "CMF", "백테스트"):
+            check(f"records: 기존 상세 '{tok}' 유지", tok in (bt_txt + exp_txt), tok)
+        page.wait_for_timeout(250)
+        check("records: 백테스트 차트 렌더", page.locator("#chartLine svg").count() == 1 and page.locator("#chartCum svg").count() == 1)
+        tap(page, "#bn-more", 250)
+
+        # 3-3) 성적표
+        tap(page, "#moreBtn-history", 420)
+        hist = page.inner_text("#historyBox")
+        check("history: 상단 배너", "[매수 금지 · 파이프라인 검증 전용]" in hist, hist[:200])
+        check("history: 과거 추천 성적표", "과거 추천 성적표" in hist)
+        check("history: 관찰 트랙 라벨", "관찰 트랙 (EXP-001 기각)" in hist and "주력 후보" not in hist, hist[:300])
+        check("history: 왕복 0.30% 차감 후 행", "왕복 0.30% 차감 후" in hist)
+        check("history: 실전 누적 PF 행", "PF (왕복 0.30% 차감 후)" in hist)
+        check("history: 0.35% 민감도 행", "0.35% 민감도" in hist)
+        check("history: 비용후 표시", "비용후" in hist)
+        check("history: 비용 스트레스 0.30·0.35 포함", "0.23 → 0.30 → 0.345 → 0.35 → 0.46%" in hist, hist[:200])
+        check("history: 통일 성적표·포트폴리오 재실험", "Track A vs Track B 통일 성적표" in hist and page.locator("#portfolioSimCard").count() == 1)
+        tap(page, "#bn-more", 250)
+
+        # 3-4) 데이터 상태
+        tap(page, "#moreBtn-status", 420)
+        ds = page.inner_text("#dataStateBox")
+        check("status: 지금 상태 '확인 완료'", "확인 완료" in ds and page.locator("#dataStateCard").count() == 1)
+        check("status: 가격 날짜·확인됨", "12/21(월) 종가" in ds and "확인됨" in ds, ds[:300])
+        check("status: 자료 버전 = snapshot_id·schema v2", "schema v2" in ds and "20261222T141135-r12-145304" in ds, ds[:400])
+        check("status: 마지막 확인 시각", "2026-12-21 15:30" in ds, ds[:400])
+        check("status: 오늘 한 줄 요약", "오늘 한 줄" in page.inner_text("#oneLinerBox"))
+        manu = page.inner_text("#manifestBox")
+        check("manifest: schema v4", "schema v4" in manu)
+        check("manifest: 스냅샷 ID", "20261222T141135-r12-145304" in manu)
+        check("manifest: 종가 고정 원칙", "15:30 KRX 정규장 확정종가 고정" in manu)
+        _dj = json.load(open(os.path.join(REPO, "data.json"), encoding="utf-8"))
+        _unv = (((_dj.get("manifest") or {}).get("coverage") or {}).get("eligibility") or {}).get("unverified")
+        check("manifest: 분류 통과/확인 불가 표시", f"확인 불가 {_unv}" in manu, manu[:400])
+        check("status: KRX 달력 2027-01-04 10:00", "krx-2026-2027-v1" in manu and "2027-01-04 10:00" in manu, manu[:400])
+        check("status: 화면 도구(용어·테마·잠금)", page.is_visible("#glossBtn") and page.is_visible("#themeBtn") and page.is_visible("#lockBtn"))
+        check("status: foot 표시", "정적 페이지" in page.inner_text("#foot"))
+        # 용어 모달이 실제로 열리는지
+        tap(page, "#glossBtn", 250)
+        check("status: 용어 코멘터리 모달 열림", page.is_visible("#glossModal"))
+        tap(page, "#glossClose", 250)
+        check("status: 용어 모달 닫힘", not page.is_visible("#glossModal"))
+        # 테마 전환(라이트) 후 대비 — 도구 버튼으로 실제 전환
+        tap(page, "#themeBtn", 260)
+        check("theme: 라이트 전환", page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "light")
+        go_view(page, "today")
+        for sel, nm in (("#todayNotice .tn-1", "고지 1줄"), ("#todayNotice .tn-2", "고지 2줄"),
+                        ("#todayVerdict .tv-title", "결론 제목"), ("#todayList .tl-k", "리스트 라벨"),
+                        ("#bn-today", "활성 탭"), ("#bn-stocks", "비활성 탭")):
+            cr = contrast_of(page, sel)
+            check(f"light: {nm} 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
+        go_view(page, "stocks")
+        cr = contrast_of(page, "#stockList .stock-status")
+        check("light: 종목 상태 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
+        go_view(page, "more")
+        cr = contrast_of(page, "#dataStateChip")
+        check("light: 데이터 상태 꼬리표 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
+        tap(page, "#moreBtn-status", 350)
+        tap(page, "#themeBtn", 250)
+        check("theme: 다크 복귀", page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark")
+
+        # 3-5) 비교 종목 5개 — Track A·B 카드/표 보존
+        go_view(page, "today")
+        go_view(page, "more")
+        tap(page, "#moreBtn-compare", 450)
+        cmp_txt = page.inner_text("#compareBox")
+        check("compare: Track A vs Track B 비교 카드", "Track A(비교 관찰군) vs Track B" in cmp_txt, cmp_txt[:200])
+        check("compare: 비교 카드 배너", "[매수 금지 · 파이프라인 검증 전용]" in cmp_txt)
+        picks_txt = page.inner_text("#picksBox")
+        for nm in ("삼진제약", "LIG아큐버", "다우데이타", "GC메디아이", "NHN"):
+            check(f"compare: Track A 비교 관찰군 '{nm}'", nm in picks_txt, picks_txt[:200])
+        # Track B 전환 → 카드 배지·신호태그·본절 규칙
+        tap(page, '#trackBar [data-track-btn="B"]', 300)
+        tb = page.inner_text("#trackBBox")
+        check("compare: Track B 카드 '분류 확인 불가' 배지", "분류 확인 불가" in tb or "❔" in tb)
+        check("compare: Track B 카드 '모의 관찰' 배지", "모의 관찰" in tb, tb[:200])
+        check("compare: Track B 카드 국면 게이트", "Track B 신규 진입 게이트" in tb and "KOSPI 20일선" in tb, tb[:300])
+        check("compare: Track B 카드 진입 허용", "진입 허용" in tb, tb[:300])
+        check("compare: Track B 카드 배너", page.locator("#trackBBox .verify-banner .vb-main").first.inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
+        check("compare: Track B 카드 관찰 트랙 라벨", "관찰 트랙 (EXP-001 기각)" in tb, tb[:300])
+        check("compare: Track B 카드 구버전 주력 후보 없음", "주력 후보" not in tb)
+        check("compare: Track B 카드 진입 차단 잠금", "진입 차단" in tb and "확인 불가" in tb and
+              page.locator('#trackBBox .pb[data-lock="1"]').count() >= 1, tb[:400])
+        check("compare: Track B 카드 잠금 안내", page.locator('#trackBBox [data-locknote="1"]').count() == 1)
+        check("compare: 탭 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"))
+        tap(page, "#trackBBox .pick .pick-head", 250)
+        body = page.inner_text("#trackBBox .pick .pick-body")
+        check("compare: Track B 신호 태그", "Track B 신호 태그" in body, body[:200])
+        check("compare: 반익절 후 잔여 본절 표시", "본절" in body and "종가" in body)
+        check("compare: 카드 본문 2차 분할 진입 조건", "2차 분할 진입" in body and "-3~4%" in body)
+        check("compare: 카드 본문 잔여 손절선 본절 0%", "반익절 후 잔여 손절선 → 본절 0%" in body, body[:300])
+        check("compare: 카드 본문 제외 분류 확인 불가 안내", "제외 분류 미수신" in body, body[:300])
+        check("compare: 신호 태그 RSI 가점/참고", "가점/참고" in body and "제외 아님" in body, body[:400])
+        check("compare: 교체·이슈 카드 보존", page.locator("#replacementsBox").count() == 1 and page.locator("#issuesBox").count() == 1)
+        check("compare: 종목 조회 폼", page.is_visible("#lookupForm") and page.locator("#lookupInput").count() == 1)
+        page.screenshot(path=os.path.join(shots, "mobile_compare.png"))
+        go_view(page, "today")
+
+        # =====================================================================
+        # 4) 내 보유 탭 — krx-holdings-v1 보존 + JSON 백업/복원
         # =====================================================================
         go_view(page, "holdings")
         check("holdings: 탭 전환·제목", view_on(page, "holdings") and page.inner_text("#view-holdings .view-title").strip() == "내 보유")
@@ -502,7 +789,7 @@ def main():
         check("restore(손상): 기존 보유 유지", page.evaluate("() => localStorage.getItem('krx-holdings-v1')") == before_hold)
         check("restore(손상): 복원 적용 버튼 숨김", page.locator("#holdRestoreApply").is_hidden())
 
-        # 손상 ②: 필수 필드 누락 (체크섬은 다시 맞춰도 필드 검증에서 실패)
+        # 손상 ②: 필수 필드 누락
         bad2 = json.loads(json.dumps(bk))
         del bad2["items"][0]["name"]
         bad2["checksum"] = "fnv1a32:" + fnv1a32(js_json_stringify(bad2["items"]))
@@ -514,7 +801,7 @@ def main():
         check("restore(필수 필드 누락): 실패 처리", "복원 실패" in msg2 and "필수 필드" in msg2, msg2)
         check("restore(필수 필드 누락): 기존 보유 유지", page.evaluate("() => localStorage.getItem('krx-holdings-v1')") == before_hold)
 
-        # 손상 ③: 부분 손상 JSON(파싱 불가)
+        # 손상 ③: 부분 손상 JSON
         trunc = os.path.join(tempfile.gettempdir(), "krx_holdings_bad3.json")
         with open(trunc, "w", encoding="utf-8") as f:
             f.write(open(bk_path, encoding="utf-8").read()[:120])
@@ -524,7 +811,7 @@ def main():
         check("restore(부분 손상 JSON): 실패 처리", "복원 실패" in msg3, msg3)
         check("restore(부분 손상): 기존 보유 유지", page.evaluate("() => localStorage.getItem('krx-holdings-v1')") == before_hold)
 
-        # 정상 복원: 두 종목으로 만든 유효한 백업 (체크섬 재계산)
+        # 정상 복원
         good_items = [
             {"id": "h1", "name": "재영솔루텍", "code": "049630", "track": "B", "buyPrice": 20548, "qty": 8372,
              "buyDate": "2026-11-20", "target": 40000, "stop": 19000, "manualPrice": 0, "addedAt": "2026-11-20T00:00:00.000Z"},
@@ -544,150 +831,19 @@ def main():
         tap(page, "#holdRestoreApply", 400)
         after = json.loads(page.evaluate("() => localStorage.getItem('krx-holdings-v1')"))
         check("restore(정상): 2종목으로 교체", len(after) == 2 and {h["code"] for h in after} == {"049630", "005930"}, str(after)[:300])
-        check("restore(정상): 복원 전 상태 백업 키 보관",
-              page.evaluate("() => !!localStorage.getItem('krx-holdings-backup-v1')"))
-        check("holdings: 카드 제목은 '보유 현황'(탭 제목과 중복 없음)",
-              "보유 현황" in page.inner_text("#holdingsBox") and "내 보유 · 관심" not in page.inner_text("#holdingsBox"))
+        check("restore(정상): 복원 전 상태 백업 키 보관", page.evaluate("() => !!localStorage.getItem('krx-holdings-backup-v1')"))
         page.screenshot(path=os.path.join(shots, "mobile_holdings.png"))
         page.evaluate("() => localStorage.removeItem('krx-holdings-v1')")
         page.evaluate("() => localStorage.removeItem('krx-holdings-backup-v1')")
         page.reload(wait_until="domcontentloaded")
         page.wait_for_selector("#app.on", timeout=8000)
         page.wait_for_timeout(300)
-
-        # =====================================================================
-        # 3) 자세히 탭 — 기존 전문가 대시보드 전부 보존
-        # =====================================================================
-        go_view(page, "more", 500)
-        check("more: 탭 전환", view_on(page, "more"))
-        check("more: 전문가 대시보드 헤더", "KRX 스윙 퀀트 대시보드" in page.inner_text("#view-more .topbar"))
-        check("more: 전문가 내부 탭 3개(오늘의 스윙·성적표·원칙·검증)",
-              page.locator("#view-more .tab").count() == 3 and
-              all(t in page.inner_text("#view-more .tabs") for t in ("오늘의 스윙", "성적표", "원칙·검증")))
-        check("more: 내부 탭에 '내 보유' 중복 없음", "내 보유" not in page.inner_text("#view-more .tabs"))
-        ms_txt = page.inner_text("#modeStrip")
-        check("more: 상단 모의 관찰 배지", "모의 관찰" in ms_txt, ms_txt[:200])
-        check("more: 상단 국면 게이트 표시", "국면 게이트" in ms_txt and "진입 허용" in ms_txt, ms_txt[:200])
-        check("more: 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in ms_txt, ms_txt[:300])
-        check("more: 배너 DOM 실측", page.locator("#modeStrip .verify-chip").count() == 1 and
-              page.locator("#modeStrip .verify-chip").inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
-        check("more: 관찰 트랙 (EXP-001 기각) 배지", "관찰 트랙 (EXP-001 기각)" in ms_txt, ms_txt[:300])
-
-        # 오늘의 스윙 — 리스크 스트립
-        risk_txt = page.inner_text("#riskBox")
-        check("expert: 리스크 스트립 비용 0.30%", "비용 0.30%" in risk_txt or "0.30%" in risk_txt, risk_txt[:200])
-        check("expert: 리스크 스트립 냉각 10거래일", "10거래일" in risk_txt, risk_txt[:200])
-
-        # Track B 전환 → 카드 배지·신호태그·본절 규칙
-        tap(page, '#trackBar [data-track-btn="B"]')
-        tb = page.inner_text("#trackBBox")
-        check("expert: Track B 카드 '분류 확인 불가' 배지", "분류 확인 불가" in tb or "❔" in tb)
-        check("expert: Track B 카드 '모의 관찰' 배지", "모의 관찰" in tb, tb[:200])
-        check("expert: Track B 카드 국면 게이트", "Track B 신규 진입 게이트" in tb and "KOSPI 20일선" in tb, tb[:300])
-        check("expert: Track B 카드 진입 허용", "진입 허용" in tb, tb[:300])
-        check("expert: Track B 카드 배너", page.locator("#trackBBox .verify-banner .vb-main").first.inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
-        check("expert: Track B 카드 관찰 트랙 라벨", "관찰 트랙 (EXP-001 기각)" in tb, tb[:300])
-        check("expert: Track B 카드 구버전 주력 후보 없음", "주력 후보" not in tb)
-        check("expert: Track B 카드 진입 차단 잠금", "진입 차단" in tb and "확인 불가" in tb and
-              page.locator('#trackBBox .pb[data-lock="1"]').count() >= 1, tb[:400])
-        check("expert: Track B 카드 잠금 안내", page.locator('#trackBBox [data-locknote="1"]').count() == 1)
-        check("expert: Track B 탭 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
-              page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
-        tap(page, "#trackBBox .pick .pick-head")
-        body = page.inner_text("#trackBBox .pick .pick-body")
-        check("expert: Track B 신호 태그", "Track B 신호 태그" in body, body[:200])
-        check("expert: 반익절 후 잔여 본절 표시", "본절" in body and "종가" in body)
-        check("expert: 카드 본문 2차 분할 진입 조건", "2차 분할 진입" in body and "-3~4%" in body)
-        check("expert: 카드 본문 잔여 손절선 본절 0%", "반익절 후 잔여 손절선 → 본절 0%" in body, body[:300])
-        check("expert: 카드 본문 제외 분류 확인 불가 안내", "제외 분류 미수신" in body, body[:300])
-        check("expert: 신호 태그 RSI 가점/참고(제외 아님)", "가점/참고" in body and "제외 아님" in body, body[:400])
-
-        # 아침 갭 세션·장중 세션 탭 존재
-        tap(page, "#sessbtn-gap", 150)
-        mg = page.inner_text("#morningBox")
-        check("expert: 아침 갭 08:52 동시호가 표기", "08:52 동시호가" in mg)
-        tap(page, "#sessbtn-intraday", 150)
-        tap(page, "#sessbtn-close", 150)
-
-        # 성적표 탭 — 비용 차감 후·PF·민감도
-        tap(page, "#tabbtn-history", 280)
-        check("expert: 성적표 패널 전환", "on" in page.get_attribute("#tab-history", "class"))
-        hist = page.inner_text("#historyBox")
-        check("history: 상단 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in hist, hist[:300])
-        check("history: 성적표도 관찰 트랙 (EXP-001 기각) 라벨", "관찰 트랙 (EXP-001 기각)" in hist and "주력 후보" not in hist, hist[:300])
-        check("history: 실전 누적 왕복 0.30% 차감 후 행", "왕복 0.30% 차감 후" in hist)
-        check("history: 실전 누적 PF 행", "PF (왕복 0.30% 차감 후)" in hist)
-        check("history: 0.35% 민감도 행", "0.35% 민감도" in hist)
-        check("history: 비용후 표시", "비용후" in hist)
-        check("history: 비용 스트레스 0.30·0.35 포함", "0.23 → 0.30 → 0.345 → 0.35 → 0.46%" in hist, hist[:200])
-
-        # 원칙·검증 탭
-        tap(page, "#tabbtn-rules", 280)
-        check("expert: 원칙·검증 패널 전환", "on" in page.get_attribute("#tab-rules", "class"))
-        rules = page.inner_text("#rulesBox")
-        manu = page.inner_text("#manifestBox")
-        check("rules: 배너 [매수 금지 · 파이프라인 검증 전용]", page.locator("#rulesBox .verify-banner .vb-main").first.inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
-        check("rules: 실험 대장 카드", page.locator("#experimentsCard").count() == 1)
-        for tok in ("EXP-001", "EXP-002", "EXP-003", "EXP-004", "EXP-005", "기각", "OBS-001", "OBS-002", "동결 관찰", "EXP-006", "PEAD", "대기"):
-            check(f"rules: 실험 대장 '{tok}'", tok in rules, rules[:300])
-        check("rules: 구버전 문구 없음(주력 후보·2027-01-04 재개 후)", "주력 후보" not in rules and "2027-01-04 재개 후" not in rules)
-        check("rules: 매수 금지 원칙 카드", "매수 금지 · 파이프라인 검증 전용 (2026-12-22 사용자 확정)" in rules, rules[:300])
-        check("rules: 잔여 본절 종가 기준 정리", "종가가 본절 아래로 내려가면 그 종가에 청산" in rules or "종가 기준" in rules, rules[:300])
-        check("rules: 탭 가로 넘침 없음", page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
-              page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
-        check("rules: 1차 +5% 절반 익절 후 잔여 본절 상향", "잔여 본절 상향" in rules)
-        check("rules: 2회 분할 매수 50%+50%", "2회 분할 매수 50%+50%" in rules)
-        check("rules: 공통 제외 필터", "공통 제외 필터" in rules)
-        check("rules: 시간 기준 분리", "시간 기준 분리" in rules)
-        check("rules: 2단계 냉각 10거래일", "냉각 10거래일" in rules)
-        check("rules: riskState model v3", "split-peak-hysteresis-v3" in rules)
-        check("rules: Track B 모의 관찰·C + KOSPI 20일선", "C + KOSPI 20일선 상회 필터 (모의 관찰)" in rules, rules[:400])
-        check("rules: 2026-07~11 PF 0.342 이력 병기", "PF 0.342" in rules and "2026-07~11" in rules)
-        check("rules: RSI 가점·참고 태그", "가점" in rules and "참고" in rules)
-        check("rules: KOSPI 20일선 게이트", "KOSPI 20일선" in rules)
-        check("rules: TOP 5 선별 규칙", "4축 점수" in rules and "20일 평균 거래대금" in rules and "종목코드" in rules, rules[:200])
-        check("rules: KRX 달력 2027-01-04 10:00", "krx-2026-2027-v1" in manu and "2027-01-04 10:00" in manu, manu[:400])
-        check("rules: PIN 가림막 안내", "단순 UI 가림막" in rules)
-        check("rules: 데이터 출처 안내", "15:30 KRX 정규장 종가 고정" in rules)
-        check("rules: 미수신 확인 불가 원칙", "확인 불가" in rules)
-        check("manifest: schema v4", "schema v4" in manu)
-        check("manifest: 종가 고정 원칙", "15:30 KRX 정규장 확정종가 고정" in manu)
-        _dj = json.load(open(os.path.join(REPO, "data.json"), encoding="utf-8"))
-        _unv = (((_dj.get("manifest") or {}).get("coverage") or {}).get("eligibility") or {}).get("unverified")
-        check("manifest: 분류 통과/확인 불가 표시", f"확인 불가 {_unv}" in manu, manu[:400])
-
-        # 자세히 탭 전체에 기존 전문가 내용 보존
-        exp_tc = page.eval_on_selector("#view-more", "el => el.textContent")
-        for tok in ("EXP-001", "EXP-006", "PF", "ATR", "CMF", "20SMA", "riskState", "백테스트", "OBS-001", "OBS-002"):
-            check(f"expert: 기존 상세 '{tok}' 유지", tok in exp_tc, tok)
-        page.screenshot(path=os.path.join(shots, "mobile_more_rules.png"))
-
-        # ---------- 라이트 테마 대비 (실제 테마 버튼으로 전환) ----------
-        tap(page, "#themeBtn", 250)
-        check("theme: 라이트 전환", page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "light")
-        go_view(page, "today")
-        for sel, nm in (("#todayNotice", "고지"), ("#todayVerdict .tv-title", "결론 제목"),
-                        ("#todayList .tl-k", "리스트 라벨"), ("#bn-today", "활성 탭"), ("#bn-stocks", "비활성 탭")):
-            cr = contrast_of(page, sel)
-            check(f"light: {nm} 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
-        go_view(page, "stocks")
-        cr = contrast_of(page, "#stockList .stock-status")
-        check("light: 종목 상태 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
-        go_view(page, "more")
-        tap(page, "#themeBtn", 250)
-        check("theme: 다크 복귀", page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark")
         ctx.close()
 
         # =====================================================================
-        # 4) 08:52 예상체결가 미수신 + 09:02 분리 렌더
+        # 5) 08:52 예상체결가 미수신 + 09:02 분리 (+ 결측 vs 기준 미달 구분)
         # =====================================================================
-        td = tempfile.mkdtemp()
-        try:
-            for fn in ("index.html", "style.css", "app.js", "data.js", "manifest.json", "icon.svg"):
-                shutil.copyfile(os.path.join(REPO, fn), os.path.join(td, fn))
-            src = open(os.path.join(td, "data.js"), encoding="utf-8").read()
-            i, j = src.index("{"), src.rindex("}")
-            d = json.loads(src[i:j + 1])
+        def mut_morning(d):
             d["morning"] = {
                 "status": "done", "statusLabel": "12/22(화) 08:52 점검 완료", "lastRun": "2026-12-22 08:52",
                 "note": "테스트", "gapRule": ["Track A 시초가 +5% 이상 진입 금지", "Track B 시초가 +2% 이상 진입 금지"],
@@ -708,218 +864,319 @@ def main():
             d["tracks"]["A"]["picks"][0]["profitAsOf"] = "2026-12-19"
             d["tracks"]["A"]["picks"][0]["profitStaleDays"] = 3
             d["tracks"]["A"]["picks"][0]["profitNote"] = "테스트 — 재무 조회 실패"
-            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
-            httpd2 = ThreadingHTTPServer(("127.0.0.1", PORT + 1), functools.partial(
-                type("H", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=td))
-            threading.Thread(target=httpd2.serve_forever, daemon=True).start()
+            # 기준 미달 vs 결측 구분: 한 종목은 제외(기준 미달: 출렁임), 한 종목은 결측 아님(진입 금지)
+            Bp = d["tracks"]["B"]["picks"]
+            Bp[0]["eligibility"] = {"status": "통과", "excluded": False, "reasons": [], "missing": [], "checks": {"universeFresh": "7일 이내"}}
+            Bp[0]["eligibilityBlocked"] = False
+            Bp[0]["entryBlocked"] = True
+            Bp[0]["entryBlockedReason"] = "테스트 — 기준 미달 예시"
+            Bp[1]["eligibilityBlocked"] = False
+            Bp[1]["eligibility"] = {"status": "통과", "excluded": False, "reasons": [], "missing": [], "checks": {"universeFresh": "7일 이내"}}
+            Bp[1]["atr"] = 6.1
+            Bp[1]["entryBlocked"] = False
+
+        td, h2, url2 = make_data_dir(mut_morning)
+        try:
             ctx2 = browser.new_context(viewport={"width": 390, "height": 844})
             pg2 = ctx2.new_page()
             attach_listeners(pg2, "morning")
-            open_app(pg2, f"http://127.0.0.1:{PORT + 1}/index.html")
+            open_app(pg2, url2)
+            # 기준 미달 2종목(진입 금지·출렁임) → 검사 결과 문구가 동적으로 바뀐다
+            check("exam: 결측 3 + 기준 미달 2 → '5개 중 3개 확인 못 해 제외'",
+                  pg2.inner_text("#todayExam").strip() == "5개 중 3개 확인 못 해 제외", pg2.inner_text("#todayExam"))
+            check("exam: 결측 3 + 기준 미달 2 → 모두 제외이므로 링크 라벨은 '검사한 종목 5개 (모두 제외)'",
+                  "검사한 종목 5개 (모두 제외)" in pg2.inner_text("#todayStocksLink"), pg2.inner_text("#todayStocksLink"))
+            go_view(pg2, "stocks")
+            check("stocks: 제목도 '검사한 종목 5개 (모두 제외)'",
+                  pg2.inner_text("#stocksTitle").strip() == "검사한 종목 5개 (모두 제외)", pg2.inner_text("#stocksTitle"))
+            names = [pg2.locator("#stockList .stock-name").nth(i).inner_text().strip() for i in range(5)]
+            stats = [pg2.locator("#stockList .stock-status").nth(i).inner_text().strip() for i in range(5)]
+            check("stocks: 기준 미달 상태 문구 구분(진입 금지·출렁임)", "진입 금지 제외" in stats and "출렁임 커서 제외" in stats, stats)
+            # 한온시스템(기준 미달 진입 금지) 행 펼치기
+            idx_han = names.index("한온시스템")
+            tap(pg2, f"#stockList .stock-row >> nth={idx_han}", 200)
+            btxt = pg2.inner_text(f"#stockBody{idx_han}")
+            check("stocks: 기준 미달 사유가 결측 사유와 구분됨", "오늘은 진입하면 안 된다는 표시" in btxt, btxt)
+            idx_hy = names.index("현대글로비스")
+            tap(pg2, f"#stockList .stock-row >> nth={idx_hy}", 200)
+            check("stocks: 출렁임 크면 제외 사유", "출렁임 폭이 기준(5%)을 넘어서" in pg2.inner_text(f"#stockBody{idx_hy}"),
+                  pg2.inner_text(f"#stockBody{idx_hy}"))
+            # 08:52 / 09:02 — 검사 기준 상세의 확인 기록
             go_view(pg2, "more")
-            ptxt = pg2.inner_text("#picksBox")
-            check("profitStaleDays: 확인 불가 · 직전 정상 3일 전(2026-12-19)",
-                  "확인 불가 · 직전 정상 3일 전(2026-12-19)" in ptxt, ptxt[:400])
-            tap(pg2, "#sessbtn-gap", 300)
+            tap(pg2, "#moreBtn-criteria", 400)
             mtxt = pg2.inner_text("#morningBox")
             check("morning: 미수신 종목 '확인 불가' 표시", "확인 불가" in mtxt)
-            check("morning: 미수신 안내 문구", "08:52 예상체결가 미수신" in mtxt and "대체하지 않았습니다" in mtxt)
-            check("morning: 미수신 종목 가격에 전일 종가(5,480) 대체 안 함",
-                  pg2.inner_text("#morningBox .card:nth-of-type(2) .tbl-wrap") != "")
+            check("morning: 미수신 안내 문구", "08:52 예상체결가 미수신" in mtxt and "대체하지 않았" in mtxt)
             check("morning: 09:02 시초가 재확인 카드 분리", pg2.is_visible("#open902Card") and "09:02 시초가 확정 재확인" in mtxt)
             o902 = pg2.inner_text("#open902Card")
             check("morning: 09:02 로그 값 표시", "5,510" in o902 and "0.55%" in o902, o902[:200])
             pg2.screenshot(path=os.path.join(shots, "mobile_morning.png"))
+            # Track A profitStaleDays 문구 (비교 종목 상세)
+            go_view(pg2, "more")
+            tap(pg2, "#moreBtn-compare", 450)
+            ptxt = pg2.inner_text("#picksBox")
+            check("profitStaleDays: 확인 불가 · 직전 정상 3일 전(2026-12-19)",
+                  "확인 불가 · 직전 정상 3일 전(2026-12-19)" in ptxt, ptxt[:400])
             ctx2.close()
 
             # 2027-01-04 10:00 특별 개장 — open902 카드 제목·관측 시각 동적화
-            d["morning"]["statusLabel"] = "2027-01-04(월) 08:52 점검 완료"
-            d["morning"]["open902"][0]["openObservedAt"] = "10:00"
-            d["morning"]["open902"][0]["openTime"] = "10:00"
-            d["morning"]["open902"][0]["source"] = "확정 시초가(10:00)"
-            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
-            ctx2b = browser.new_context(viewport={"width": 390, "height": 844})
-            pg2b = ctx2b.new_page()
-            attach_listeners(pg2b, "special_open")
-            open_app(pg2b, f"http://127.0.0.1:{PORT + 1}/index.html")
-            go_view(pg2b, "more")
-            tap(pg2b, "#sessbtn-gap", 300)
-            mtxt2 = pg2b.inner_text("#morningBox")
-            o902b = pg2b.inner_text("#open902Card")
-            check("morning(10:00): 카드 제목 동적화", "10:00 시초가 확정 재확인" in mtxt2 and "09:02 시초가 확정 재확인" not in mtxt2, o902b[:200])
-            check("morning(10:00): 관측 시각 10:00 보존", "10:00 관측" in o902b, o902b[:300])
-            check("morning(10:00): 개장 연기 안내", "개장 연기" in o902b and "10:00~15:30" in o902b, o902b[:300])
-            pg2b.screenshot(path=os.path.join(shots, "mobile_morning_1000.png"))
-            ctx2b.close()
-            httpd2.shutdown()
+            def mut_1000(d):
+                mut_morning(d)
+                d["morning"]["statusLabel"] = "2027-01-04(월) 08:52 점검 완료"
+                d["morning"]["open902"][0]["openObservedAt"] = "10:00"
+                d["morning"]["open902"][0]["openTime"] = "10:00"
+                d["morning"]["open902"][0]["source"] = "확정 시초가(10:00)"
+            td_b, h2b, url2b = make_data_dir(mut_1000)
+            try:
+                ctx2b = browser.new_context(viewport={"width": 390, "height": 844})
+                pg2b = ctx2b.new_page()
+                attach_listeners(pg2b, "special_open")
+                open_app(pg2b, url2b)
+                go_view(pg2b, "more")
+                tap(pg2b, "#moreBtn-criteria", 400)
+                mtxt2 = pg2b.inner_text("#morningBox")
+                o902b = pg2b.inner_text("#open902Card")
+                check("morning(10:00): 카드 제목 동적화", "10:00 시초가 확정 재확인" in mtxt2 and "09:02 시초가 확정 재확인" not in mtxt2, o902b[:200])
+                check("morning(10:00): 관측 시각 10:00 보존", "10:00 관측" in o902b, o902b[:300])
+                check("morning(10:00): 개장 연기 안내", "개장 연기" in o902b and "10:00~15:30" in o902b, o902b[:300])
+                pg2b.screenshot(path=os.path.join(shots, "mobile_morning_1000.png"))
+                ctx2b.close()
+            finally:
+                h2b.shutdown()
+                shutil.rmtree(td_b, ignore_errors=True)
         finally:
+            h2.shutdown()
             shutil.rmtree(td, ignore_errors=True)
 
         # =====================================================================
-        # 5) KOSPI 20일선 하회 — 관망(신규 진입 보류) · TOP 5 비노출 · 종목 탭 0개
+        # 6) KOSPI 20일선 하회 — 관망(신규 진입 보류) · TOP 5 비노출 · 종목 탭 0개
         # =====================================================================
-        td = tempfile.mkdtemp()
-        try:
-            for fn in ("index.html", "style.css", "app.js", "data.js", "manifest.json", "icon.svg"):
-                shutil.copyfile(os.path.join(REPO, fn), os.path.join(td, fn))
-            src = open(os.path.join(td, "data.js"), encoding="utf-8").read()
-            i, j = src.index("{"), src.rindex("}")
-            d = json.loads(src[i:j + 1])
+        def mut_gate(d):
             g = {"index": "KOSPI", "asOf": "2026-12-21", "close": 4800.0, "sma20": 5000.0, "above20Sma": False,
                  "diffPct": -4.0, "label": "KOSPI < 20SMA", "status": "관망(신규 진입 보류)",
                  "rule": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)",
                  "note": "관망(신규 진입 보류) · 모의 관찰 기록은 유지"}
             B = d["tracks"]["B"]
-            B["gate"] = g; d["market"]["kospiRegime"] = g
-            B["entryBlocked"] = True; B["picksExposed"] = False; B["status"] = "관망(신규 진입 보류)"
+            B["gate"] = g
+            d["market"]["kospiRegime"] = g
+            B["entryBlocked"] = True
+            B["picksExposed"] = False
+            B["status"] = "관망(신규 진입 보류)"
             B["entryStatus"] = "관망(신규 진입 보류)"
             for pk in B["picks"]:
-                pk["marketGateBlocked"] = True; pk["marketGateReason"] = "관망(신규 진입 보류)"
-            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
-            httpd3 = ThreadingHTTPServer(("127.0.0.1", PORT + 2), functools.partial(
-                type("H", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=td))
-            threading.Thread(target=httpd3.serve_forever, daemon=True).start()
-            ctx3b = browser.new_context(viewport={"width": 390, "height": 844})
-            pg3b = ctx3b.new_page()
-            attach_listeners(pg3b, "gate_block")
-            open_app(pg3b, f"http://127.0.0.1:{PORT + 2}/index.html")
-            check("gate(하회): 오늘 탭 지켜보는 종목 0개 보기",
-                  pg3b.inner_text("#todayStocksCount").strip() == "0개 보기 ›", pg3b.inner_text("#todayStocksCount"))
-            go_view(pg3b, "stocks")
-            check("gate(하회): 종목 탭 빈 안내", "오늘은 지켜볼 종목이 없어요." in pg3b.inner_text("#stockList"))
-            go_view(pg3b, "more", 400)
-            ms3 = pg3b.inner_text("#modeStrip")
+                pk["marketGateBlocked"] = True
+                pk["marketGateReason"] = "관망(신규 진입 보류)"
+
+        td, h3, url3 = make_data_dir(mut_gate)
+        try:
+            ctx3 = browser.new_context(viewport={"width": 390, "height": 844})
+            pg3 = ctx3.new_page()
+            attach_listeners(pg3, "gate_block")
+            open_app(pg3, url3)
+            check("gate(하회): 오늘 탭 검사한 종목 0개",
+                  txt(pg3, "#todayStocksLink") == "검사한 종목 0개 ›", txt(pg3, "#todayStocksLink"))
+            check("gate(하회): 오늘 탭 결론은 중립 문구 유지", pg3.get_attribute("#todayVerdict", "data-verdict") == "none" and
+                  "오늘 새로 볼 종목은 없어요" in pg3.inner_text("#todayVerdict"))
+            check("gate(하회): 검사 결과 '검사한 종목 없음'", pg3.inner_text("#todayExam").strip() == "검사한 종목 없음",
+                  pg3.inner_text("#todayExam"))
+            go_view(pg3, "stocks")
+            check("gate(하회): 종목 탭 빈 안내", "오늘은 검사한 종목이 없어요." in pg3.inner_text("#stockList"))
+            check("gate(하회): 종목 탭 제목 '검사한 종목 0개'", pg3.inner_text("#stocksTitle").strip() == "검사한 종목 0개",
+                  pg3.inner_text("#stocksTitle"))
+            go_view(pg3, "more")
+            tap(pg3, "#moreBtn-criteria", 400)
+            ms3 = pg3.inner_text("#modeStrip")
             check("gate(하회): 상단 배너 유지", "[매수 금지 · 파이프라인 검증 전용]" in ms3, ms3[:200])
             check("gate(하회): 상단 관망 상태", "관망(신규 진입 보류)" in ms3, ms3[:200])
-            check("gate(하회): Track B 탭 관망(비노출)", "관망(비노출)" in pg3b.inner_text("#trackBar"))
-            tap(pg3b, '#trackBar [data-track-btn="B"]', 250)
-            tb3 = pg3b.inner_text("#trackBBox")
-            check("gate(하회): 관망 잠금 안내", pg3b.locator("#trackBGateLock").count() == 1 and "관망(신규 진입 보류)" in tb3 and "TOP 5 비노출" in tb3, tb3[:300])
-            check("gate(하회): TOP 5 픽 카드 비노출", pg3b.locator("#trackBBox .pick").count() == 0)
-            check("gate(하회): TOP 5 표 비노출", pg3b.locator("#trackBBox .picks-tbl").count() == 0)
-            check("gate(하회): Track B 카드 배너", pg3b.locator("#trackBBox .verify-banner .vb-main").first.inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
-            check("gate(하회): 가로 넘침 없음", pg3b.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
-                  pg3b.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
-            pg3b.screenshot(path=os.path.join(shots, "mobile_gate_blocked.png"))
-            ctx3b.close()
-            httpd3.shutdown()
+            tap(pg3, "#bn-more", 250)
+            tap(pg3, "#moreBtn-compare", 450)
+            check("gate(하회): Track B 탭 관망(비노출)", "관망(비노출)" in pg3.inner_text("#trackBar"))
+            tap(pg3, '#trackBar [data-track-btn="B"]', 250)
+            tb3 = pg3.inner_text("#trackBBox")
+            check("gate(하회): 관망 잠금 안내", pg3.locator("#trackBGateLock").count() == 1 and "관망(신규 진입 보류)" in tb3 and "TOP 5 비노출" in tb3, tb3[:300])
+            check("gate(하회): TOP 5 픽 카드 비노출", pg3.locator("#trackBBox .pick").count() == 0)
+            check("gate(하회): TOP 5 표 비노출", pg3.locator("#trackBBox .picks-tbl").count() == 0)
+            check("gate(하회): Track B 카드 배너", pg3.locator("#trackBBox .verify-banner .vb-main").first.inner_text() == "[매수 금지 · 파이프라인 검증 전용]")
+            check("gate(하회): 가로 넘침 없음", pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+                  pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+            pg3.screenshot(path=os.path.join(shots, "mobile_gate_blocked.png"))
+            ctx3.close()
         finally:
+            h3.shutdown()
             shutil.rmtree(td, ignore_errors=True)
 
         # =====================================================================
-        # 6) 데이터 만료(stale) → 오늘 탭 ❓ 판단할 수 없어요 · 확인 못 함
+        # 7) 데이터 만료(stale) → ❓ 판단할 수 없어요 · 미확인 (만료와 구분)
         # =====================================================================
-        td = tempfile.mkdtemp()
-        try:
-            for fn in ("index.html", "style.css", "app.js", "data.js", "manifest.json", "icon.svg"):
-                shutil.copyfile(os.path.join(REPO, fn), os.path.join(td, fn))
-            src = open(os.path.join(td, "data.js"), encoding="utf-8").read()
-            i, j = src.index("{"), src.rindex("}")
-            d = json.loads(src[i:j + 1])
+        def mut_stale(d):
             d["manifest"]["stale"] = True
             d["manifest"]["status"] = "stale"
             d["manifest"]["staleBusinessDays"] = 5
-            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
-            httpd4 = ThreadingHTTPServer(("127.0.0.1", PORT + 3), functools.partial(
-                type("H", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=td))
-            threading.Thread(target=httpd4.serve_forever, daemon=True).start()
+
+        td, h4, url4 = make_data_dir(mut_stale)
+        try:
             ctx4 = browser.new_context(viewport={"width": 390, "height": 844})
             pg4 = ctx4.new_page()
             attach_listeners(pg4, "stale_simple")
-            open_app(pg4, f"http://127.0.0.1:{PORT + 3}/index.html")
+            open_app(pg4, url4)
             check("stale: 결론 data-verdict=unknown", pg4.get_attribute("#todayVerdict", "data-verdict") == "unknown")
             v4 = pg4.inner_text("#todayVerdict")
             check("stale: ❓ 판단할 수 없어요", "❓" in v4 and "판단할 수 없어요" in v4, v4)
             check("stale: 부제 '정보 확인 못 함'", "정보 확인 못 함" in v4, v4)
-            check("stale: 결론에 쉬어요/관심 문구 없음", "쉬어요" not in v4 and "관심" not in v4, v4)
-            check("stale: 기준 = 12/21(월) 종가 · 확인 못 함",
-                  pg4.inner_text("#todayBasis").strip() == "12/21(월) 종가 · 확인 못 함", pg4.inner_text("#todayBasis"))
-            check("stale: 필수 고지 그대로",
-                  "원금 손실 가능 · 과거 결과가 수익을 보장하지 않아요 · 확인 못 한 날은 판단 금지" in pg4.inner_text("#todayNotice"))
+            check("stale: 결론에 쉬어요/아직 사지 마세요 없음", "쉬어요" not in v4 and "아직 사지 마세요" not in v4, v4)
+            check("stale: 가격 날짜 = 12/21(월) 종가 (미확인)",
+                  pg4.inner_text("#todayPriceDate").strip() == "12/21(월) 종가 (미확인)", pg4.inner_text("#todayPriceDate"))
+            check("stale: 검사 결과는 기준일 붙여 유지",
+                  pg4.inner_text("#todayExam").strip() == "12/21(월) 기준 · 5개 모두 확인 못 해 제외", pg4.inner_text("#todayExam"))
+            check("stale: 고지 2줄 그대로",
+                  "투자 자문이 아니며 최종 판단은 본인 책임이에요." in pg4.inner_text("#todayNotice") and
+                  "확인 못 한 날은 판단 금지" in pg4.inner_text("#todayNotice"))
+            check("stale: 데이터 상태 꼬리표 '미확인'", pg4.inner_text("#dataStateChip").strip() == "미확인" and
+                  pg4.get_attribute("#dataStateChip", "data-state") == "unknown",
+                  (pg4.inner_text("#dataStateChip"), pg4.get_attribute("#dataStateChip", "data-state")))
             m4 = today_no_scroll_metrics(pg4)
-            check("stale: 390×844 스크롤 0", m4["docH"] <= m4["innerH"] + 1, m4)
+            check("stale: 390×844 스크롤 0", m4["docH"] <= m4["innerH"] + 1 and m4["listBottom"] <= m4["navTop"], m4)
             pg4.screenshot(path=os.path.join(shots, "mobile_today_stale.png"))
             ctx4.close()
-            httpd4.shutdown()
         finally:
+            h4.shutdown()
             shutil.rmtree(td, ignore_errors=True)
 
         # =====================================================================
-        # 7) 매수 금지 아님 + KOSPI 20일선 하회 → ⏸ 오늘은 쉬어요 / 조건 맞는 종목 없음
+        # 8) 다음 확인 시각 경과 자동 만료 — 시계를 18:00 KST로 밀어 실측
         # =====================================================================
-        td = tempfile.mkdtemp()
-        try:
-            for fn in ("index.html", "style.css", "app.js", "data.js", "manifest.json", "icon.svg"):
-                shutil.copyfile(os.path.join(REPO, fn), os.path.join(td, fn))
-            src = open(os.path.join(td, "data.js"), encoding="utf-8").read()
-            i, j = src.index("{"), src.rindex("}")
-            d = json.loads(src[i:j + 1])
-            d["verification"]["status"] = "pending"
-            d["meta"]["verification"]["status"] = "pending"
-            g = {"index": "KOSPI", "asOf": "2026-12-21", "close": 4800.0, "sma20": 5000.0, "above20Sma": False,
-                 "diffPct": -4.0, "label": "KOSPI < 20SMA", "status": "관망(신규 진입 보류)",
-                 "rule": "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)",
-                 "note": "관망(신규 진입 보류) · 모의 관찰 기록은 유지"}
-            B = d["tracks"]["B"]
-            B["gate"] = g; d["market"]["kospiRegime"] = g
-            B["entryBlocked"] = True; B["picksExposed"] = False; B["status"] = "관망(신규 진입 보류)"
-            B["entryStatus"] = "관망(신규 진입 보류)"
-            open(os.path.join(td, "data.js"), "w", encoding="utf-8").write(src[:i] + json.dumps(d, ensure_ascii=False) + ";\n")
-            httpd5 = ThreadingHTTPServer(("127.0.0.1", PORT + 4), functools.partial(
-                type("H", (SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=td))
-            threading.Thread(target=httpd5.serve_forever, daemon=True).start()
-            ctx5 = browser.new_context(viewport={"width": 390, "height": 844})
-            pg5 = ctx5.new_page()
-            attach_listeners(pg5, "rest_simple")
-            open_app(pg5, f"http://127.0.0.1:{PORT + 4}/index.html")
-            v5 = pg5.inner_text("#todayVerdict")
-            check("rest: ⏸ 오늘은 쉬어요", "⏸" in v5 and "오늘은 쉬어요" in v5, v5)
-            check("rest: 부제 '조건 맞는 종목 없음'", "조건 맞는 종목 없음" in v5, v5)
-            check("rest: data-verdict=rest", pg5.get_attribute("#todayVerdict", "data-verdict") == "rest")
-            check("rest: 지켜보는 종목 0개", pg5.inner_text("#todayStocksCount").strip() == "0개 보기 ›")
-            m5 = today_no_scroll_metrics(pg5)
-            check("rest: 390×844 스크롤 0 · 하단 여유", m5["docH"] <= m5["innerH"] + 1 and m5["navTop"] - m5["noticeBottom"] >= 24, m5)
-            ctx5.close()
-            httpd5.shutdown()
-        finally:
-            shutil.rmtree(td, ignore_errors=True)
+        ctx5 = browser.new_context(viewport={"width": 390, "height": 844})
+        pg5 = ctx5.new_page()
+        attach_listeners(pg5, "expired_1800")
+        pg5.add_init_script(AUTH_SCRIPT)
+        pg5.clock.install(time="2026-12-22T18:00:00+09:00")
+        pg5.goto(url, wait_until="domcontentloaded")
+        pg5.wait_for_selector("#app.on", timeout=8000)
+        pg5.wait_for_timeout(400)
+        check("expire(18:00): data-verdict=unknown", pg5.get_attribute("#todayVerdict", "data-verdict") == "unknown")
+        v5 = pg5.inner_text("#todayVerdict")
+        check("expire(18:00): ❓ 판단할 수 없어요", "❓" in v5 and "판단할 수 없어요" in v5, v5)
+        check("expire(18:00): 부제 '다음 확인 시각 경과'", "다음 확인 시각 경과" in v5, v5)
+        check("expire(18:00): 가격 날짜 (만료)", pg5.inner_text("#todayPriceDate").strip() == "12/21(월) 종가 (만료)",
+              pg5.inner_text("#todayPriceDate"))
+        check("expire(18:00): 지난 검사 결과 기준일 붙여 남김",
+              pg5.inner_text("#todayExam").strip() == "12/21(월) 기준 · 5개 모두 확인 못 해 제외", pg5.inner_text("#todayExam"))
+        check("expire(18:00): 검사한 종목 링크 유지", "검사한 종목 5개 (모두 제외)" in pg5.inner_text("#todayStocksLink"))
+        check("expire(18:00): 고지 2줄 유지", pg5.locator("#todayNotice p").count() == 2)
+        check("expire(18:00): 허브 데이터 상태 꼬리표 '만료'",
+              pg5.inner_text("#dataStateChip").strip() == "만료" and pg5.get_attribute("#dataStateChip", "data-state") == "expired",
+              (pg5.inner_text("#dataStateChip"), pg5.get_attribute("#dataStateChip", "data-state")))
+        m5 = today_no_scroll_metrics(pg5)
+        check("expire(18:00): 390×844 스크롤 0 · 하단 여유", m5["docH"] <= m5["innerH"] + 1 and m5["navTop"] - m5["listBottom"] >= 24, m5)
+        check("expire(18:00): 콘솔·페이지 에러 0(지금까지)", len([e for e in ERRORS if e[0] == "expired_1800"]) == 0,
+              [e for e in ERRORS if e[0] == "expired_1800"][:3])
+        pg5.screenshot(path=os.path.join(shots, "mobile_today_expired.png"))
+        go_view(pg5, "more")
+        tap(pg5, "#moreBtn-status", 400)
+        ds5 = pg5.inner_text("#dataStateBox")
+        check("expire(18:00): 데이터 상태 상세에 만료·지남 표시", "만료" in ds5 and "지남" in ds5, ds5[:300])
+        ctx5.close()
+
+        # 17:54 KST — 아직 만료 전(경계값)
+        ctx6 = browser.new_context(viewport={"width": 390, "height": 844})
+        pg6 = ctx6.new_page()
+        attach_listeners(pg6, "before_expire")
+        pg6.add_init_script(AUTH_SCRIPT)
+        pg6.clock.install(time="2026-12-22T17:54:00+09:00")
+        pg6.goto(url, wait_until="domcontentloaded")
+        pg6.wait_for_selector("#app.on", timeout=8000)
+        pg6.wait_for_timeout(400)
+        check("expire(17:54): 아직 확인 완료 상태 유지",
+              pg6.get_attribute("#todayVerdict", "data-verdict") == "none" and
+              pg6.inner_text("#todayPriceDate").strip() == "12/21(월) 종가 (확인됨)" and
+              pg6.inner_text("#dataStateChip").strip() == "확인 완료",
+              (pg6.get_attribute("#todayVerdict", "data-verdict"), pg6.inner_text("#todayPriceDate"), pg6.inner_text("#dataStateChip")))
+        ctx6.close()
 
         # =====================================================================
-        # 8) PC 1280px
+        # 9) schemaVersion / dataVersion 불일치 · 구형 data.js 캐시 방어
         # =====================================================================
-        ctx3 = browser.new_context(viewport={"width": 1280, "height": 900})
-        pg3 = ctx3.new_page()
-        attach_listeners(pg3, "pc")
-        open_app(pg3, url)
-        check("pc: 기본 오늘 탭", view_on(pg3, "today"))
+        for label, mut in (
+            ("schemaVersion 불일치", lambda d: d["summary"].__setitem__("schemaVersion", 1)),
+            ("schemaVersion 미래값", lambda d: d["summary"].__setitem__("schemaVersion", 99)),
+            ("dataVersion 불일치", lambda d: d["summary"].__setitem__("dataVersion", "other-build")),
+            ("summary 없음(구형 캐시)", lambda d: d.pop("summary", None)),
+        ):
+            td, hx, urlx = make_data_dir(mut)
+            try:
+                ctxx = browser.new_context(viewport={"width": 390, "height": 844})
+                pgx = ctxx.new_page()
+                attach_listeners(pgx, "mismatch_" + label)
+                open_app(pgx, urlx)
+                check(f"guard[{label}]: data-verdict=unknown", pgx.get_attribute("#todayVerdict", "data-verdict") == "unknown",
+                      pgx.get_attribute("#todayVerdict", "data-verdict"))
+                vx = pgx.inner_text("#todayVerdict")
+                check(f"guard[{label}]: ❓ 판단할 수 없어요 · 정보 확인 못 함",
+                      "❓" in vx and "판단할 수 없어요" in vx and "정보 확인 못 함" in vx, vx)
+                check(f"guard[{label}]: 확인 완료 대신 미확인 표시",
+                      pgx.inner_text("#dataStateChip").strip() == "미확인" and
+                      pgx.inner_text("#todayPriceDate").strip() == "12/21(월) 종가 (미확인)",
+                      (pgx.inner_text("#dataStateChip"), pgx.inner_text("#todayPriceDate")))
+                check(f"guard[{label}]: 값은 숨기지 않고 지난 검사 결과를 기준일과 함께 남김",
+                      pgx.inner_text("#todayExam").strip() == "12/21(월) 기준 · 5개 모두 확인 못 해 제외",
+                      pgx.inner_text("#todayExam"))
+                check(f"guard[{label}]: '확인 완료' 문구가 요약에 없음",
+                      "확인 완료" not in pgx.inner_text("#view-today") and "확인 완료" not in pgx.inner_text("#dataStateChip"))
+                go_view(pgx, "more")
+                check(f"guard[{label}]: 허브 꼬리표 미확인", pgx.inner_text("#dataStateChip").strip() == "미확인")
+                tap(pgx, "#moreBtn-status", 400)
+                dsx = pgx.inner_text("#dataStateBox")
+                check(f"guard[{label}]: 데이터 상태 상세에 이유 표시",
+                      "미확인" in dsx and ("버전" in dsx or "자료 번호" in dsx or "형식" in dsx), dsx[:300])
+                check(f"guard[{label}]: 마지막 확인 시각은 따로 표시", "마지막 확인 시각" in dsx and
+                      ("2026-12-21 15:30" in dsx or "2026-12-22 14:11" in dsx), dsx[:400])
+                ctxx.close()
+            finally:
+                hx.shutdown()
+                shutil.rmtree(td, ignore_errors=True)
+
+        # =====================================================================
+        # 10) PC 1280px
+        # =====================================================================
+        ctxpc = browser.new_context(viewport={"width": 1280, "height": 900})
+        pgpc = ctxpc.new_page()
+        attach_listeners(pgpc, "pc")
+        open_app(pgpc, url)
+        check("pc: 기본 오늘 탭", view_on(pgpc, "today"))
         check("pc: 오늘 탭 가로 넘침 없음",
-              pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
-              pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
-        tw = pg3.evaluate("() => document.querySelector('.today-wrap').getBoundingClientRect().width")
+              pgpc.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              pgpc.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+        tw = pgpc.evaluate("() => document.querySelector('.today-wrap').getBoundingClientRect().width")
         check("pc: 오늘 본문 폭 ≤560 중앙 정렬", tw <= 560.5, tw)
-        check("pc: 결론 ⛔ 아직 사지 마세요", "아직 사지 마세요" in pg3.inner_text("#todayVerdict"))
-        check("pc: 4탭 라벨", [pg3.inner_text(f"#bn-{v}").strip() for v in ("today", "stocks", "holdings", "more")] == ["오늘", "종목", "내 보유", "자세히"])
-        go_view(pg3, "stocks")
-        check("pc: 종목 탭 가로 넘침 없음",
-              pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"))
-        go_view(pg3, "more", 500)
-        check("pc: 앱 표시·스냅샷 경고 없음",
-              pg3.evaluate("() => { const b = document.getElementById('snapWarn'); return !b || b.hidden; }"))
-        check("pc: Track A 표(wide) 표시", pg3.is_visible("#picksBox .picks-tbl"))
-        check("pc: 상단 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in pg3.inner_text("#modeStrip"))
-        check("pc: 가로 넘침 없음", pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
-              pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
-        tap(pg3, '#trackBar [data-track-btn="B"]')
-        check("pc: Track B 표(wide) 표시", pg3.is_visible("#trackBBox .picks-tbl"))
-        pctb = pg3.inner_text("#trackBBox")
+        check("pc: 결론 ⏸ 오늘 새로 볼 종목은 없어요", "오늘 새로 볼 종목은 없어요" in pgpc.inner_text("#todayVerdict"))
+        check("pc: 4탭 라벨", [pgpc.inner_text(f"#bn-{v}").strip() for v in ("today", "stocks", "holdings", "more")] == ["오늘", "종목", "내 보유", "자세히"])
+        go_view(pgpc, "stocks")
+        check("pc: 종목 탭 가로 넘침 없음", pgpc.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"))
+        go_view(pgpc, "more", 300)
+        check("pc: 허브 메뉴 5줄·2중 탭 0", pgpc.locator("#moreMenu .menu-row").count() == 5 and
+              pgpc.locator("#view-more .tabs, #view-more .tab").count() == 0)
+        check("pc: 허브 가로 넘침 없음", pgpc.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"))
+        tap(pgpc, "#moreBtn-compare", 500)
+        check("pc: Track A 표(wide) 표시", pgpc.is_visible("#picksBox .picks-tbl"))
+        check("pc: 상단 배너 [매수 금지 · 파이프라인 검증 전용]", "[매수 금지 · 파이프라인 검증 전용]" in pgpc.inner_text("#modeStrip") or
+              "[매수 금지 · 파이프라인 검증 전용]" in pgpc.inner_text("#compareBox"))
+        check("pc: 가로 넘침 없음", pgpc.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              pgpc.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+        tap(pgpc, '#trackBar [data-track-btn="B"]')
+        check("pc: Track B 표(wide) 표시", pgpc.is_visible("#trackBBox .picks-tbl"))
+        pctb = pgpc.inner_text("#trackBBox")
         check("pc: Track B 카드 배너·관찰 트랙 라벨", "[매수 금지 · 파이프라인 검증 전용]" in pctb and "관찰 트랙 (EXP-001 기각)" in pctb and "주력 후보" not in pctb, pctb[:300])
-        check("pc: Track B 표 잠금 배지", pg3.locator('#trackBBox .picks-tbl .pb[data-lock="1"]').count() >= 1)
-        tap(pg3, "#tabbtn-rules")
-        check("pc: 원칙 탭 배너·실험 대장", "[매수 금지 · 파이프라인 검증 전용]" in pg3.inner_text("#rulesBox") and pg3.locator("#experimentsCard").count() == 1)
-        check("pc: 원칙 탭 가로 넘침 없음", pg3.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
-              pg3.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
-        pg3.screenshot(path=os.path.join(shots, "pc_rules.png"))
-        ctx3.close()
+        check("pc: Track B 표 잠금 배지", pgpc.locator('#trackBBox .picks-tbl .pb[data-lock="1"]').count() >= 1)
+        tap(pgpc, "#bn-more", 250)
+        tap(pgpc, "#moreBtn-criteria", 450)
+        check("pc: 검사 기준 배너·실험은 지난 검사 기록", "[매수 금지 · 파이프라인 검증 전용]" in pgpc.inner_text("#rulesBox"))
+        check("pc: 검사 기준 가로 넘침 없음", pgpc.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
+              pgpc.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
+        pgpc.screenshot(path=os.path.join(shots, "pc_criteria.png"))
+        tap(pgpc, "#bn-more", 250)
+        tap(pgpc, "#moreBtn-records", 500)
+        check("pc: 지난 검사 기록 실험 대장·백테스트", pgpc.locator("#experimentsCard").count() == 1 and "2년 백테스트" in pgpc.inner_text("#btBox"))
+        ctxpc.close()
         browser.close()
     httpd.shutdown()
 

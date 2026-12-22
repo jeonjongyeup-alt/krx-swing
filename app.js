@@ -824,7 +824,8 @@
       if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); pressKey(ev.key); }
       else if (ev.key === "Backspace") { ev.preventDefault(); pressKey("del"); }
     });
-    $("#lockBtn").addEventListener("click", lockApp);
+    var lb = $("#lockBtn");
+    if (lb) lb.addEventListener("click", lockApp);
   }
 
   /* ------------------------------------------------------------------ *
@@ -842,7 +843,8 @@
     try { t = localStorage.getItem(THEME_KEY) || "dark"; } catch (e) {}
     if (t !== "light" && t !== "dark") t = "dark";
     applyTheme(t);
-    $("#themeBtn").addEventListener("click", function () {
+    var themeBtn = $("#themeBtn");
+    if (themeBtn) themeBtn.addEventListener("click", function () {
       var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       applyTheme(next);
       try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
@@ -851,44 +853,13 @@
     });
   }
 
-  var TABS = ["today", "history", "rules"];   /* 자세히 탭 안의 전문가 섹션 (내 보유는 하단 탭으로 분리) */
-  /* 이전 탭 이름 → 현재 탭으로 옮겨 준다 */
-  var TAB_ALIAS = { morning: "today", backtest: "rules", holdings: "today" };
-  function currentTab() {
-    var t = "today";
-    try { t = sessionStorage.getItem(TAB_KEY) || "today"; } catch (e) { t = "today"; }
-    if (TAB_ALIAS[t]) t = TAB_ALIAS[t];
-    return TABS.indexOf(t) >= 0 ? t : "today";
-  }
-  function selectTab(name, remember) {
-    if (TAB_ALIAS[name]) name = TAB_ALIAS[name];
-    if (TABS.indexOf(name) < 0) name = "today";
-    $$(".tab").forEach(function (b) {
-      var on = b.getAttribute("data-tab") === name;
-      b.setAttribute("aria-selected", on ? "true" : "false");
-      b.tabIndex = on ? 0 : -1;
-    });
-    $$(".xpanel").forEach(function (s) {
-      s.classList.toggle("on", s.id === "tab-" + name);
-    });
-    if (remember !== false) { try { sessionStorage.setItem(TAB_KEY, name); } catch (e) {} }
-    if (name === "rules" || name === "history") window.requestAnimationFrame(drawCharts);
-  }
-  function bindTabs(mm) {
-    $$(".tab").forEach(function (b) {
-      b.addEventListener("click", function () { selectTab(b.getAttribute("data-tab")); });
-      b.addEventListener("keydown", function (ev) {
-        var list = $$(".tab");
-        var i = list.indexOf(b);
-        if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
-          ev.preventDefault();
-          var n = (i + (ev.key === "ArrowRight" ? 1 : list.length - 1)) % list.length;
-          list[n].focus(); selectTab(list[n].getAttribute("data-tab"));
-        }
-      });
-    });
-    selectTab(currentTab(), false);
-  }
+  /* 3차 마감(A안): 자세히의 내부 탭 3개를 없앴다 — 메뉴 허브 + 상세(← 자세히) 구조.
+     selectTab/currentTab 은 미니앱 동기화 스크립트 호환을 위해 이름만 남겨 둔다(동작 없음). */
+  var TABS = [];
+  var TAB_ALIAS = {};
+  function currentTab() { return "today"; }
+  function selectTab() { /* no-op: 내부 탭 없음 */ }
+  function bindTabs() { /* no-op: 내부 탭 없음 */ }
 
   /* ------------------------------------------------------------------ *
    * 5b. v4 — 세션 전환(종가 확정 · 아침 갭 · 장중 점검)
@@ -1296,8 +1267,7 @@
     if (!hit) return false;
     toggleBadge(null, false);
     if (hit.kind === "pick") {
-      selectView("more");
-      selectTab("today");
+      openDetail("compare");
       selectSession("close");
       if (hit.track === "B" && TRACK !== "B") selectTrack("B");
       var scope = hit.track === "B" ? "#trackBBox" : "#picksBox";
@@ -1325,8 +1295,7 @@
     if (hit.kind === "hist") {
       try { localStorage.setItem(HIST_KEY, String(hit.entry.date)); } catch (e) {}
       renderHistory();
-      selectView("more");
-      selectTab("history");
+      openDetail("history");
       var row = $('#historyBox tr[data-code="' + hit.p.code + '"]');
       if (row) { try { row.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {} }
       toast(hit.p.name + " · " + mmdd(hit.entry.date) + " 성적표에서 찾음");
@@ -1389,10 +1358,11 @@
    * ------------------------------------------------------------------ */
   function renderHeader() {
     var m = D.meta || {};
-    $("#brandTitle").textContent = m.title || "KRX 스윙 퀀트 대시보드";
+    var bt = $("#brandTitle"), bs = $("#brandSub");
+    if (bt) bt.textContent = m.title || "KRX 스윙 퀀트 대시보드";
     /* 모바일 한 줄에 들어가게 ”12/4(금) 종가 기준 · 19:06 갱신” 형태로 줄인다 */
     var upd = String(m.updatedLabel || "").replace(/^\d{4}-\d{2}-\d{2}\s*/, "");
-    $("#brandSub").textContent = [m.baseDateLabel, upd].filter(function (x) { return !!x; }).join(" · ");
+    if (bs) bs.textContent = [m.baseDateLabel, upd].filter(function (x) { return !!x; }).join(" · ");
     document.title = (m.title || "KRX 스윙 퀀트") + " · " + (m.baseDateLabel || "");
   }
 
@@ -2695,7 +2665,15 @@
       '</div>' +
       riskStateCardHtml();
 
-    $("#rulesBox").innerHTML = weeklyHtml + verifyBannerHtml() + experimentsCardHtml() +
+    var eb = $("#experimentsBox");
+    if (eb) eb.innerHTML =
+      '<div class="sec-head" id="recordsHead"><h3>지난 검사 기록 — 기각된 실험 · 동결 관찰 · 대기</h3>' +
+      '<p>새 신호 가설은 기준선 A(같은 날짜 · 같은 건수 무작위 · 95백분위)를 통과하기 전까지 매수 금지입니다. 실험·관찰 코드는 이 상세 안에서만 표시합니다.</p></div>' +
+      verifyBannerHtml() + experimentsCardHtml();
+
+    $("#rulesBox").innerHTML = weeklyHtml + verifyBannerHtml() +
+      '<div class="sec-head" id="criteriaHead"><h3>운용 원칙 · 위험 단계</h3>' +
+      '<p>매수·매도 원칙, 리스크 규칙과 위험 단계(중단 1·2단계), 자동 실행 일정, 체크리스트입니다.</p></div>' +
       '<div class="card">' +
         '<div class="card-head"><h2>매수·매도 원칙</h2><span class="aside">2년 검증 반영</span></div>' +
         '<div class="kpis" style="grid-template-columns:1fr">' + buys + '</div>' +
@@ -2722,6 +2700,38 @@
           '<tr><th class="nw" style="color:var(--dim);font-weight:600">보안 · 잠금</th><td class="tiny">4자리 PIN은 단순 UI 가림막(편의)일 뿐 실제 보안이 아닙니다 — 실제 보안이 필요하면 호스팅단 인증(예: Access·비밀번호)이 필요합니다. PIN 변경은 app.js 상단 PIN_SHA256 상수 교체 · 계좌·주문 기능 없음</td></tr>' +
         '</tbody></table></div>' +
         '<div class="note" style="margin-top:10px">' + esc((D.meta || {}).disclaimer || "") + '</div>' +
+      '</div>';
+  }
+
+  /* 2026-12-22 3차(A안): 검사 기준 상세의 '휴장일 · 확인 규칙' 카드 (KRX 달력 + 확인 규칙) */
+  function renderCheckRules() {
+    var box = $("#checkRulesBox");
+    if (!box) return;
+    var meta = D.meta || {};
+    var mf = D.manifest || {};
+    var cal = meta.krxCalendar || mf.krxCalendar || {};
+    var so = cal.specialOpen || mf.krxSpecialOpen || {};
+    var soTxt = Object.keys(so).map(function (k) { return k + " " + so[k]; }).join(", ");
+    var rr = riskRules();
+    function ruleDesc(id) {
+      for (var i = 0; i < rr.length; i++) if (rr[i].id === id) return rr[i].desc || rr[i].short || "";
+      return "";
+    }
+    box.innerHTML =
+      '<div class="card" id="checkRulesCard">' +
+        '<div class="card-head"><h2>📅 휴장일 · 확인 규칙</h2><span class="aside">' + esc(cal.version || mf.krxCalendarVersion || "krx-2026-2027-v1") + '</span></div>' +
+        '<div class="tbl-wrap"><table class="min"><tbody>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">휴장일</th><td class="tiny">주말과 KRX 휴장일을 제외한 <b>매매거래일</b> 기준' +
+            ((cal.years || []).length ? ' · ' + esc(cal.years.join(", ")) + '년' : '') +
+            (cal.holidaysCount != null ? ' · 휴장일 ' + esc(String(cal.holidaysCount)) + '일' : '') + '</td></tr>' +
+          (soTxt ? '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">특별 개장</th><td class="tiny"><b>' + esc(soTxt) + '</b> — ' + esc(cal.specialOpenNote || mf.krxSpecialOpenNote || "개장식 1시간 연기") + '</td></tr>' : "") +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">휴장일 안내</th><td class="tiny">' + esc(cal.note || "거래일은 주말과 KRX 휴장일을 제외한 매매거래일 기준 · 임시공휴일 등 확정되지 않은 휴장은 manual update 필요") + '</td></tr>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">가격 기준</th><td class="tiny">' + esc(mf.closeRule || "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)") + '</td></tr>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">미수신 규칙</th><td class="tiny">' + esc(mf.missingPolicy || "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)") + '</td></tr>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">시간 기준 분리</th><td class="tiny">' + esc(ruleDesc("time") || "08:52 예상체결 · 확정 시초가(09:02/특별 개장 10:00) · 15:30 정규장 종가") + '</td></tr>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">제외 분류 확인</th><td class="tiny">' + esc(ruleDesc("eligibility") || "분류 미수신·7일 초과 만료는 확인 불가 · entryBlocked") + '</td></tr>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">확인 못 한 날</th><td class="tiny">정보를 확인하지 못했거나 다음 확인 시각이 지났으면 <b>판단하지 않습니다</b>. 지난 검사 결과는 기준일을 붙여 참고로만 남깁니다.</td></tr>' +
+        '</tbody></table></div>' +
       '</div>';
   }
 
@@ -4171,13 +4181,21 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * 12. 오늘 / 종목 / 내 보유 / 자세히 — 하단 4탭 대청소 (2026-12-22)
-   *   · 오늘: 결론 카드 1장 + 3줄 리스트(기준 · 다음 확인 · 지켜보는 종목) + 고지 1줄
-   *   · 종목: 지켜보는 종목 5개 아코디언 (사라는 뜻 아님)
-   *   · 내 보유: 기존 보유 관리 화면 그대로
-   *   · 자세히: 기존 전문가 대시보드 전부
+   * 12. 오늘 / 종목 / 내 보유 / 자세히 — 하단 4탭 + A안 3차 마감 (2026-12-22)
+   *   · 오늘: 결론 카드 1장 + 필수 고지 2줄 + 리스트 4줄(가격 날짜 · 검사 결과 · 다음 확인 · 검사한 종목)
+   *   · 종목: 검사한 종목 — 순번 없이 가나다순, 펼치면 쉬운 이유 1줄 + 기준일
+   *   · 자세히: 같은 껍데기 메뉴 5줄 허브 → 상세(← 자세히 고정 · 뒤로가기 · 스크롤 복원)
+   *   · 상태: data.js summary(schemaVersion·dataVersion·asOf·expiresAt) 기준 3분리
+   *           확인 완료 / 만료(다음 확인 시각 경과) / 미확인(버전 불일치 · 결측)
    * ------------------------------------------------------------------ */
   var VIEWS = ["today", "stocks", "holdings", "more"];
+  var SUMMARY_SCHEMA_EXPECTED = 2;     /* data.js summary.schemaVersion 기대값 — 다르면 '미확인' */
+  var MORE_PANELS = ["history", "records", "criteria", "status", "compare"];
+  var MORE_TITLES = { history: "성적표", records: "지난 검사 기록", criteria: "검사 기준",
+                      status: "데이터 상태", compare: "비교 종목 5개" };
+  var VIEW_SCROLL = {};                /* 주 탭별 마지막 스크롤 위치 */
+  var MORE_STATE = { open: null, pushed: false, hubScroll: 0, lastMenu: null };
+  var STATE_TICK = null;
 
   function fontMode() {
     try { return localStorage.getItem(FONT_KEY) === "large" ? "large" : "normal"; } catch (e) { return "normal"; }
@@ -4189,6 +4207,7 @@
     var bn = $("#fontNormal"), bl = $("#fontLarge");
     if (bn) bn.setAttribute("aria-pressed", large ? "false" : "true");
     if (bl) bl.setAttribute("aria-pressed", large ? "true" : "false");
+    setDetailBarOffset();
   }
   function setFontMode(mode) {
     var m = mode === "large" ? "large" : "normal";
@@ -4202,7 +4221,43 @@
     applyFontMode(fontMode());
   }
 
-  /* 데이터 상태: 시세·검증이 최신이면 '확인 완료', 만료·결측·검증 실패면 '확인 못 함' */
+  /* ---- KST 시각 도우미 ---------------------------------------------- */
+  function parseKstMillis(s) {
+    s = String(s || "").trim();
+    if (!s) return NaN;
+    if (/([+-]\d{2}:?\d{2}|Z)$/.test(s)) return Date.parse(s);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += "T15:30:00+09:00";
+    else s = s.replace(" ", "T") + "+09:00";
+    return Date.parse(s);
+  }
+  function baseDayLabel() {
+    var base = String(((D.meta || {}).baseDate) || "").slice(0, 10);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(base);
+    if (!m) return "";
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (isNaN(d.getTime())) return Number(m[2]) + "/" + Number(m[3]);
+    return Number(m[2]) + "/" + Number(m[3]) + "(" + ["일", "월", "화", "수", "목", "금", "토"][d.getDay()] + ")";
+  }
+  function nextRunMillis(when) {
+    var mm = String(when || "").match(/(\d{1,2})\s*\/\s*(\d{1,2})[^0-9]*(\d{1,2})\s*:\s*(\d{2})/);
+    if (!mm) return NaN;
+    var base = String(((D.meta || {}).baseDate) || "").slice(0, 4);
+    var yr = Number(base) || new Date().getFullYear();
+    var t = Date.UTC(yr, Number(mm[1]) - 1, Number(mm[2]), Number(mm[3]) - 9, Number(mm[4]), 0);
+    if (Date.now() - t > 183 * 86400000) t = Date.UTC(yr + 1, Number(mm[1]) - 1, Number(mm[2]), Number(mm[3]) - 9, Number(mm[4]), 0);
+    return t;
+  }
+  function nextRunInfo() {
+    var runs = ((D.meta || {}).nextRuns || []).filter(function (r) { return r && r.status !== "done" && r.when; });
+    runs.sort(function (a, b) {
+      var da = nextRunMillis(a.when), db = nextRunMillis(b.when);
+      return (isNaN(da) ? 0 : da) - (isNaN(db) ? 0 : db);
+    });
+    if (!runs.length) return null;
+    return { when: String(runs[0].when).trim(), ms: nextRunMillis(runs[0].when) };
+  }
+
+  /* 데이터 내부 일관성 체크(기존 simpleDataInfo 그대로 유지) */
   function simpleDataInfo() {
     var m = D.manifest || {};
     if (!D.meta || !D.meta.baseDate) return { ok: false, why: "기준 자료가 없습니다" };
@@ -4218,53 +4273,58 @@
     return { ok: true, why: "" };
   }
 
-  /* 오늘 결론 — 딱 3가지 상태만 */
-  function todayVerdictInfo() {
+  /* 상태 요약 — 확인 완료 / 만료 / 미확인 3분리 (요약 schemaVersion · dataVersion · expiresAt 가드) */
+  function dataSummaryState() {
+    var meta = D.meta || {};
+    var priceDate = String(meta.baseDateLabel || "").replace(/\s*기준\s*$/, "").trim()
+      || (baseDayLabel() ? baseDayLabel() + " 종가" : "");
+    var res = {
+      key: "unknown", label: "미확인", sub: "정보 확인 못 함", why: "",
+      priceDate: priceDate, priceWord: "미확인", baseDay: baseDayLabel(),
+      expiresAt: null, asOf: null, dataVersion: "", schemaVersion: null, reason: ""
+    };
+    if (!meta.baseDate) { res.why = "기준 자료가 없습니다"; return res; }
+    if (SNAP.blocked) { res.why = "자료가 서로 맞지 않아 표시를 멈췄습니다"; return res; }
+    var s = (D.summary && typeof D.summary === "object") ? D.summary : null;
+    if (!s) { res.why = "자료 형식이 오래됐어요 (버전 정보 없음)"; return res; }
+    res.schemaVersion = s.schemaVersion;
+    res.dataVersion = String(s.dataVersion || "");
+    res.asOf = s.asOf || null;
+    res.expiresAt = s.expiresAt || null;
+    res.reason = String(s.reason || "");
+    if (Number(s.schemaVersion) !== SUMMARY_SCHEMA_EXPECTED) {
+      res.why = "화면과 자료 버전이 달라요 (화면 v" + SUMMARY_SCHEMA_EXPECTED + " · 자료 v" + String(s.schemaVersion) + ")";
+      return res;
+    }
+    if (!s.dataVersion || (D.snapshot_id && String(s.dataVersion) !== String(D.snapshot_id))) {
+      res.why = "자료 번호가 서로 맞지 않아요"; return res;
+    }
+    if (!s.expiresAt) { res.why = "다음 확인 시각 정보가 없어요"; return res; }
     var info = simpleDataInfo();
-    if (!info.ok) return { key: "unknown", icon: "❓", title: "판단할 수 없어요", sub: "정보 확인 못 함", why: info.why };
-    var v = verifyInfo();
-    if (String(v.status) === "rejected")
-      return { key: "stop", icon: "⛔", title: "아직 사지 마세요", sub: "검증용 화면 · 사라는 뜻 아님" };
-    return { key: "rest", icon: "⏸", title: "오늘은 쉬어요", sub: "조건 맞는 종목 없음" };
+    if (!info.ok) { res.why = info.why; return res; }
+    var exp = parseKstMillis(s.expiresAt);
+    if (isNaN(exp)) { res.why = "다음 확인 시각을 읽지 못했어요"; return res; }
+    if (Date.now() > exp) {
+      res.key = "expired"; res.label = "만료"; res.sub = "다음 확인 시각 경과"; res.priceWord = "만료";
+      res.why = "다음 확인 시각(" + (nextRunInfo() ? nextRunInfo().when : String(s.expiresAt)) + ")이 지났어요";
+      return res;
+    }
+    res.key = "ok"; res.label = "확인 완료"; res.sub = ""; res.priceWord = "확인됨"; res.why = "";
+    return res;
   }
 
-  function todayBasisText() {
-    var m = D.meta || {};
-    var lbl = String(m.baseDateLabel || "").replace(/\s*기준\s*$/, "").trim();
-    var st = simpleDataInfo().ok ? "확인 완료" : "확인 못 함";
-    return lbl ? lbl + " · " + st : st;
-  }
-
-  function simpleParseWhen(when) {
-    var mm = String(when || "").match(/(\d{1,2})\s*\/\s*(\d{1,2})[^\d]*(\d{1,2})\s*:\s*(\d{2})/);
-    if (!mm) return null;
-    var now = new Date();
-    var d = new Date(now.getFullYear(), Number(mm[1]) - 1, Number(mm[2]), Number(mm[3]), Number(mm[4]), 0, 0);
-    return isNaN(d.getTime()) ? null : d;
-  }
-  /* 연도 없는 "1/4(월) 08:52" 도 다가오는 날짜로 해석 (반년 넘게 지난 날짜면 내년) */
-  function simpleParseWhenFuture(when) {
-    var d = simpleParseWhen(when);
-    if (!d) return null;
-    if (d.getTime() < new Date().getTime() - 183 * 86400000) d.setFullYear(d.getFullYear() + 1);
-    return d;
-  }
-  function todayNextText() {
-    var runs = ((D.meta || {}).nextRuns || []).filter(function (r) { return r && r.status !== "done" && r.when; });
-    runs.sort(function (a, b) {
-      var da = simpleParseWhenFuture(a.when), db = simpleParseWhenFuture(b.when);
-      return (da ? da.getTime() : 0) - (db ? db.getTime() : 0);
-    });
-    if (!runs.length) return "예정 없음";
-    return String(runs[0].when).trim();
-  }
-
-  /* 종목 탭·오늘 탭이 함께 쓰는 '지켜보는 종목' = Track B 관찰 5종목 (관망·차단이면 0개) */
+  /* 종목 탭·오늘 탭이 함께 쓰는 '검사한 종목' = Track B 관찰 5종목 (관망·차단이면 0개) */
   function watchedPicks() {
     var B = (D.tracks || {}).B || {};
     var g = kospiGate();
     if (gateBlocked(g) || B.entryBlocked === true || B.picksExposed === false) return [];
     return (B.picks || []).slice(0, 5);
+  }
+  function sortedWatched() {
+    return watchedPicks().slice().sort(function (a, b) {
+      var an = String((a && a.name) || ""), bn = String((b && b.name) || "");
+      try { return an.localeCompare(bn, "ko"); } catch (e) { return an < bn ? -1 : an > bn ? 1 : 0; }
+    });
   }
 
   /* 종목 상태 한마디 — 제외·위험 사유를 쉬운 말로 (전문 용어 금지) */
@@ -4286,16 +4346,78 @@
     return { tone: "watch", label: "지켜만 보세요" };
   }
 
+  /* 펼치면 보이는 쉬운 이유 1줄 — '확인 불가(결측)'와 '기준 미달(제외)'을 말로 구분 */
   function simplePickWhy(p) {
     var e = (p && p.eligibility) || {};
-    if (e.status === "확인 불가") return "거래해도 되는 종목인지 확인하지 못했어요.";
-    if (e.status === "제외") return "거래소가 위험 종목으로 정해서 뺐어요.";
-    if (p && p.heatBlocked === true) return "최근에 너무 많이 올라서 지금은 사기 어려운 자리예요.";
-    if (p && Number(p.atr) > 5) return "하루 오르내림 폭이 커서 위험한 종목이에요.";
-    if (p && p.entryBlocked === true) return "오늘은 진입하면 안 된다는 표시가 붙었어요.";
+    if (e.status === "확인 불가" || (p && p.eligibilityBlocked === true)) {
+      var chk = e.checks || {};
+      var fresh = String(chk.universeFresh || "");
+      if (/만료/.test(fresh)) return "위험 종목인지 확인하는 자료가 오래돼서(7일 초과) 확인 못 하고 제외했어요.";
+      return "위험 종목인지 확인하는 자료가 없어서 확인 못 하고 제외했어요.";
+    }
+    if (e.status === "제외") return "거래소가 위험 종목으로 정해서 제외했어요.";
+    if (p && p.heatBlocked === true) return "최근에 너무 많이 올라서 기준을 넘어 제외했어요.";
+    if (p && Number(p.atr) > 5) return "하루 출렁임 폭이 기준(5%)을 넘어서 제외했어요.";
+    if (p && p.entryBlocked === true) return "오늘은 진입하면 안 된다는 표시가 붙어서 제외했어요.";
     var pf = (p && p.pullbackEntry) || {};
-    if (pf.overheated || /눌림|대기/.test(String(pf.mode || ""))) return "오늘 많이 올라서 조금 기다렸다가 봐야 해요.";
+    if (pf.overheated || /눌림|대기/.test(String(pf.mode || ""))) return "오늘 많이 올라 기준을 넘어서 조금 기다려야 해요.";
     return "아직은 지켜보기만 하는 후보예요.";
+  }
+
+  /* 검사 결과 요약 — 'N개 모두 확인 못 해 제외' 등 (결측 vs 기준 미달 구분) */
+  function examResultInfo() {
+    var list = watchedPicks();
+    var n = list.length;
+    if (!n) return { n: 0, nofail: 0, excluded: 0, text: "검사한 종목 없음",
+                    linkLabel: "검사한 종목 0개", allExcluded: false };
+    var nofail = 0, excluded = 0;
+    list.forEach(function (p) {
+      var e = (p && p.eligibility) || {};
+      if (e.status === "확인 불가" || (p && p.eligibilityBlocked === true)) nofail++;
+      var st = simplePickStatus(p);
+      if (st.tone !== "watch" && st.tone !== "wait") excluded++;
+    });
+    var text;
+    if (nofail === n) text = n + "개 모두 확인 못 해 제외";
+    else if (nofail > 0) text = n + "개 중 " + nofail + "개 확인 못 해 제외";
+    else if (excluded === n) text = n + "개 모두 제외";
+    else if (excluded > 0) text = n + "개 중 " + excluded + "개 제외";
+    else text = n + "개 확인 완료";
+    var allOut = excluded === n;
+    var linkLabel = "검사한 종목 " + n + "개" + (allOut ? " (모두 제외)" : (excluded ? " (제외 " + excluded + "개)" : ""));
+    return { n: n, nofail: nofail, excluded: excluded, text: text, linkLabel: linkLabel, allExcluded: allOut };
+  }
+
+  /* 오늘 결론 — 딱 3가지 상태 (ok: 중립 문구 / unknown: 판단 불가 / expired: 판단 불가 + 시각 경과) */
+  function todayVerdictInfo() {
+    var st = dataSummaryState();
+    if (st.key !== "ok") {
+      return { key: "unknown", icon: "❓", title: "판단할 수 없어요", sub: st.sub, why: st.why, state: st };
+    }
+    var watched = watchedPicks();
+    if (String(verifyInfo().status) === "rejected" || !watched.length) {
+      return { key: "none", icon: "⏸", title: "오늘 새로 볼 종목은 없어요",
+               sub: "검증용 화면 · 가진 종목 팔라는 뜻 아님", state: st };
+    }
+    return { key: "none", icon: "⏸", title: "오늘 새로 볼 종목 " + watched.length + "개",
+             sub: "가진 종목 팔라는 뜻 아님", state: st };
+  }
+  function todayPriceText() {
+    var st = dataSummaryState();
+    if (!st.priceDate) return "가격 날짜 없음";
+    return st.priceDate + " (" + st.priceWord + ")";
+  }
+  function todayExamText() {
+    var st = dataSummaryState();
+    var ex = examResultInfo();
+    if (st.key === "ok") return ex.text;
+    var day = st.baseDay || "";
+    return (day ? day + " 기준 · " : "") + ex.text;
+  }
+  function todayNextText() {
+    var info = nextRunInfo();
+    if (!info) return "예정 없음";
+    return info.when;
   }
 
   function renderToday() {
@@ -4308,22 +4430,32 @@
         '<p class="tv-sub">' + esc(v.sub) + '</p>';
       if (v.why) vb.setAttribute("title", v.why); else vb.removeAttribute("title");
     }
-    var b = $("#todayBasis");
-    if (b) b.textContent = todayBasisText();
+    var p = $("#todayPriceDate");
+    if (p) p.textContent = todayPriceText();
+    var e = $("#todayExam");
+    if (e) e.textContent = todayExamText();
     var n = $("#todayNext");
     if (n) n.textContent = todayNextText();
-    var c = $("#todayStocksCount");
-    if (c) c.textContent = watchedPicks().length + "개 보기 ›";
+    var lab = $("#todayStocksLabel");
+    if (lab) lab.textContent = examResultInfo().linkLabel;
+    renderDataStateChip();
+    if (STATE_TICK !== null) { window.clearInterval(STATE_TICK); STATE_TICK = null; }
+    STATE_TICK = window.setInterval(function () {
+      if (!document.getElementById("app").classList.contains("on")) return;
+      var cur = dataSummaryState().key;
+      if (cur !== lastStateKey) { lastStateKey = cur; renderToday(); renderStocks(); }
+    }, 30000);
   }
 
   function renderStocks() {
     var box = $("#stockList");
     if (!box) return;
-    var list = watchedPicks();
-    var cnt = $("#stockCount");
-    if (cnt) cnt.textContent = list.length ? list.length + "개" : "";
+    var ex = examResultInfo();
+    var list = sortedWatched();
+    var title = $("#stocksTitle");
+    if (title) title.textContent = ex.linkLabel;
     if (!list.length) {
-      box.innerHTML = '<li class="stock-empty">오늘은 지켜볼 종목이 없어요.</li>';
+      box.innerHTML = '<li class="stock-empty">오늘은 검사한 종목이 없어요.</li>';
       return;
     }
     var baseLbl = (D.meta || {}).baseDateLabel || "";
@@ -4332,7 +4464,6 @@
       var id = "stockBody" + i;
       return '<li class="stock-item">' +
         '<button type="button" class="stock-row t-' + st.tone + '" aria-expanded="false" aria-controls="' + id + '">' +
-          '<span class="stock-rank" aria-hidden="true">' + (i + 1) + '</span>' +
           '<span class="stock-name">' + esc(p.name || "") + '</span>' +
           '<span class="stock-status">' + esc(st.label) + '</span>' +
           '<svg class="stock-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
@@ -4366,14 +4497,154 @@
     });
   }
 
+  /* ---- 자세히: 메뉴 허브 5줄 + 상세(상단 고정 ← 자세히 · 브라우저 뒤로가기 · 스크롤 복원) ---- */
+  function moreHubEl() { return $("#moreHub"); }
+  function moreDetailEl() { return $("#moreDetail"); }
+  function isDetailOpen() { return !!(MORE_STATE.open && moreDetailEl() && !moreDetailEl().hidden); }
+  function setDetailBarOffset() {
+    var h = $("#appHeader");
+    if (!h) return;
+    var hh = Math.round(h.getBoundingClientRect().height || 54);
+    document.documentElement.style.setProperty("--hdr-h", hh + "px");
+  }
+  function setMorePanel(id) {
+    MORE_PANELS.forEach(function (k) {
+      var p = document.getElementById("mpanel-" + k);
+      if (p) p.hidden = k !== id;
+    });
+  }
+  function renderDataStateChip() {
+    var st = dataSummaryState();
+    var chip = $("#dataStateChip");
+    if (chip) {
+      chip.textContent = st.label;
+      chip.setAttribute("data-state", st.key);
+      chip.setAttribute("title", st.why || st.label);
+    }
+    renderDataStateBox(st);
+  }
+  function renderDataStateBox(st) {
+    var box = $("#dataStateBox");
+    if (!box) return;
+    st = st || dataSummaryState();
+    var meta = D.meta || {};
+    var expTxt = todayNextText();
+    var expExpired = st.key === "expired";
+    function row(k, v) { return '<tr><th style="color:var(--dim);font-weight:600;vertical-align:top">' + esc(k) + '</th><td class="tiny">' + v + '</td></tr>'; }
+    var rows = [
+      row("지금 상태", '<span class="ds-pill" data-state="' + st.key + '">' + esc(st.label) + '</span>' +
+        (st.why ? ' <span class="tiny muted">' + esc(st.why) + '</span>' : "")),
+      row("가격 날짜", esc(st.priceDate || "—") + ' <span class="tiny muted">(' + esc(st.priceWord) + ')</span>'),
+      row("다음 확인", esc(expTxt) + (expExpired ? ' <span class="pill sm up">지남</span>' : "") +
+        (st.expiresAt ? ' <span class="tiny muted">· ' + esc(String(st.expiresAt).replace("T", " ").slice(0, 16)) + ' (KST) 기준</span>' : "")),
+      row("마지막 확인 시각", esc(String(st.asOf || meta.updatedAt || "—").replace("T", " ").slice(0, 16))),
+      row("자료 버전", '<b>' + esc(st.dataVersion || D.snapshot_id || "—") + '</b>' +
+        (st.schemaVersion != null ? ' <span class="tiny muted">· schema v' + esc(String(st.schemaVersion)) + ' (화면 기대 v' + SUMMARY_SCHEMA_EXPECTED + ')</span>' : "")),
+      row("검증 상태", esc(VERIFY_BANNER_TEXT) + (st.reason ? ' <span class="tiny muted">· ' + esc(st.reason) + '</span>' : ""))
+    ].join("");
+    box.innerHTML =
+      '<div class="card" id="dataStateCard">' +
+        '<div class="card-head"><h2>데이터 상태</h2><span class="aside">요약 schema v' + SUMMARY_SCHEMA_EXPECTED + '</span></div>' +
+        '<div class="tbl-wrap"><table class="min"><tbody>' + rows + '</tbody></table></div>' +
+        '<p class="tiny muted" style="margin:8px 0 0">화면과 자료 버전이 다르거나(구형 캐시 포함) 다음 확인 시각이 지나면, ' +
+          '결론을 <b>❓ 판단할 수 없어요</b>로 바꾸고 지난 검사 결과는 <b>기준일을 붙여 참고로</b> 남깁니다. ' +
+          '값 자체는 숨기지 않고 <b>마지막 확인 시각</b>과 <b>지금 확인 가능한지</b>를 나눠 보여 줍니다.</p>' +
+      '</div>';
+  }
+
+  function showMoreDetail(id, opts) {
+    opts = opts || {};
+    if (MORE_PANELS.indexOf(id) < 0) id = "history";
+    MORE_STATE.open = id;
+    if (moreHubEl()) moreHubEl().hidden = true;
+    if (moreDetailEl()) moreDetailEl().hidden = false;
+    setMorePanel(id);
+    var t = $("#moreDetailTitle");
+    if (t) t.textContent = MORE_TITLES[id] || "";
+    try { window.scrollTo(0, 0); } catch (e) {}
+    if (opts.push) {
+      try { history.pushState({ krxMoreDetail: id }, ""); MORE_STATE.pushed = true; } catch (e) { MORE_STATE.pushed = false; }
+    }
+    if (id === "records") window.requestAnimationFrame(function () { drawCharts(); });
+    if (id === "compare") window.requestAnimationFrame(function () { drawCharts(); drawOpenCharts(); });
+    if (id === "status") renderDataStateChip();
+    if (opts.focus !== false) { var bk = $("#moreBack"); if (bk) { try { bk.focus({ preventScroll: true }); } catch (e) {} } }
+  }
+  function showMoreHub(opts) {
+    opts = opts || {};
+    MORE_STATE.open = null;
+    if (moreDetailEl()) moreDetailEl().hidden = true;
+    setMorePanel(null);
+    if (moreHubEl()) moreHubEl().hidden = false;
+    renderDataStateChip();
+    if (opts.restoreScroll !== false) {
+      var y = MORE_STATE.hubScroll || 0;
+      try { window.scrollTo(0, y); } catch (e) {}
+    }
+    if (opts.focus && MORE_STATE.lastMenu) {
+      var b = document.getElementById("moreBtn-" + MORE_STATE.lastMenu);
+      if (b) { try { b.focus({ preventScroll: true }); } catch (e) {} }
+    }
+  }
+  function openDetail(id, opts) {
+    opts = opts || {};
+    if (currentView() !== "more") selectView("more", false);
+    if (!isDetailOpen()) MORE_STATE.hubScroll = window.scrollY || 0;
+    MORE_STATE.lastMenu = MORE_PANELS.indexOf(id) >= 0 ? id : MORE_STATE.lastMenu;
+    showMoreDetail(id, { push: true });
+  }
+  function collapseDetailToHub() {
+    if (!isDetailOpen()) return;
+    MORE_STATE.open = null;
+    if (moreDetailEl()) moreDetailEl().hidden = true;
+    setMorePanel(null);
+    if (moreHubEl()) moreHubEl().hidden = false;
+    VIEW_SCROLL["more"] = MORE_STATE.hubScroll || 0;
+    MORE_STATE.pushed = false;
+    try { history.replaceState(null, ""); } catch (e) {}
+  }
+  function closeDetailViaBack() {
+    if (!isDetailOpen()) return;
+    if (MORE_STATE.pushed && window.history && history.back) {
+      try { history.back(); return; } catch (e) {}
+    }
+    showMoreHub({ restoreScroll: true, focus: true });
+  }
+  function bindMore() {
+    /* 브라우저 자동 스크롤 복원을 끄고 우리가 저장한 위치로 직접 복원한다 */
+    try { if (window.history && "scrollRestoration" in history) history.scrollRestoration = "manual"; } catch (e) {}
+    var menu = $("#moreMenu");
+    if (menu) {
+      menu.addEventListener("click", function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest("button[data-more]") : null;
+        if (b) openDetail(b.getAttribute("data-more"));
+      });
+      $$("button[data-more]", menu).forEach(function (b) {
+        b.setAttribute("aria-controls", "mpanel-" + b.getAttribute("data-more"));
+      });
+    }
+    var back = $("#moreBack");
+    if (back) back.addEventListener("click", closeDetailViaBack);
+    window.addEventListener("popstate", function (ev) {
+      var st = ev.state || null;
+      if (st && st.krxMoreDetail && MORE_PANELS.indexOf(st.krxMoreDetail) >= 0) {
+        if (currentView() !== "more") selectView("more", false);
+        MORE_STATE.lastMenu = st.krxMoreDetail;
+        showMoreDetail(st.krxMoreDetail, { push: false, focus: false });
+        MORE_STATE.pushed = true;
+      } else if (isDetailOpen()) {
+        MORE_STATE.pushed = false;
+        showMoreHub({ restoreScroll: true, focus: true });
+      }
+    });
+    setDetailBarOffset();
+  }
+
   function bindToday() {
     var link = $("#todayStocksLink");
     if (link) link.addEventListener("click", function () { selectView("stocks"); });
     var more = $("#stocksMore");
-    if (more) more.addEventListener("click", function () {
-      selectView("more");
-      selectTab("today", false);
-    });
+    if (more) more.addEventListener("click", function () { openDetail("compare"); });
   }
 
   /* ---- 하단 4탭(뷰) 전환: 오늘 / 종목 / 내 보유 / 자세히 ---- */
@@ -4382,8 +4653,17 @@
     try { v = sessionStorage.getItem(VIEW_KEY) || ""; } catch (e) { v = ""; }
     return VIEWS.indexOf(v) >= 0 ? v : "today";
   }
+  var lastStateKey = "";
   function selectView(name, remember) {
     if (VIEWS.indexOf(name) < 0) name = "today";
+    var prev = currentView();
+    if (prev !== name) { try { VIEW_SCROLL[prev] = window.scrollY || 0; } catch (e) {} }
+    if (isDetailOpen()) collapseDetailToHub();
+    if (name === "more") {
+      if (moreDetailEl()) moreDetailEl().hidden = true;
+      setMorePanel(null);
+      if (moreHubEl()) moreHubEl().hidden = false;
+    }
     $$(".bn").forEach(function (b) {
       var on = b.getAttribute("data-view") === name;
       b.setAttribute("aria-selected", on ? "true" : "false");
@@ -4399,15 +4679,25 @@
       else { el.setAttribute("hidden", ""); el.setAttribute("aria-hidden", "true"); }
     });
     if (remember !== false) { try { sessionStorage.setItem(VIEW_KEY, name); } catch (e) {} }
-    try { window.scrollTo(0, 0); } catch (e) {}
+    var restoreY = (prev === name) ? 0 : (VIEW_SCROLL[name] || 0);
+    try { window.scrollTo(0, restoreY); } catch (e) {}
     if (name === "today") renderToday();
     else if (name === "stocks") renderStocks();
     else if (name === "holdings") renderHoldings();
-    else if (name === "more") window.requestAnimationFrame(function () { drawCharts(); drawOpenCharts(); });
+    else if (name === "more") { renderDataStateChip(); setDetailBarOffset(); if (prev !== "more") window.scrollTo(0, 0); }
   }
   function bindViews() {
     $$(".bn").forEach(function (b) {
-      b.addEventListener("click", function () { selectView(b.getAttribute("data-view")); });
+      b.addEventListener("click", function () {
+        var name = b.getAttribute("data-view");
+        if (name === currentView()) {
+          if (isDetailOpen()) collapseDetailToHub();
+          try { window.scrollTo(0, 0); } catch (e) {}
+          if (name === "today") renderToday();
+          else if (name === "more") renderDataStateChip();
+        }
+        selectView(name);
+      });
       b.addEventListener("keydown", function (ev) {
         if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
         ev.preventDefault();
@@ -4420,6 +4710,7 @@
     });
     selectView(currentView(), false);
   }
+
 
   /* ------------------------------------------------------------------ *
    * 11. 부팅
@@ -4460,6 +4751,7 @@
     renderIntraday();
     renderBacktest();
     renderRules();
+    renderCheckRules();
     renderManifest();
     renderFoot();
     window.requestAnimationFrame(drawCharts);
@@ -4480,6 +4772,7 @@
     applyGloss();
     bindGloss();
     bindViews();
+    bindMore();
     bindToday();
     bindStocks();
     bindTabs();

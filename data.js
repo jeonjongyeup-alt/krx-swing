@@ -11325,5 +11325,13 @@ window.KRX_DATA = {
     "ohlcvConclusion": "OHLCV 결론: 단일 가격·거래량 지표 기반 변형 탐색은 다중검정 방지 차원에서 2026-12-22 공식 종료.",
     "source": "documents/krx-swing/experiments.md",
     "rule": "새 신호 가설이 기준선 A(같은 날짜·같은 건수 무작위 · 95백분위)를 통과하기 전까지 매수 금지 · 파이프라인 검증 전용"
+  },
+  "summary": {
+    "schemaVersion": 2,
+    "dataVersion": "20261222T141135-r12-145304",
+    "asOf": "2026-12-21T15:30:00+09:00",
+    "expiresAt": "2026-12-22T17:55:00+09:00",
+    "status": "rejected",
+    "reason": "EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용"
   }
 };

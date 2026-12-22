@@ -55,6 +55,8 @@ RULES = {"A": {"target": 10, "stop": 5, "hold": 10}, "B": {"target": 10, "stop":
 SNAP_FIELDS = ("rank", "name", "code", "market", "sector", "close", "change", "target",
                "stop", "stop7", "stop10", "holdA", "holdB", "atr")
 SNAP_SCHEMA_VERSION = 4
+# 2026-12-22 3차 마감(A안): 요약 데이터 계약 버전 — 앱(app.js)이 기대하는 값과 다르면 '미확인'으로 강등
+SUMMARY_SCHEMA_VERSION = 2
 LOCK_NAME = ".snapshot.lock"
 SEQ_NAME = ".snapshot_run_id"
 SNAP_DIR_NAME = ".snapshots"
@@ -1743,6 +1745,56 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
     return m
 
 
+def _parse_next_when(when, ref_date):
+    """'12/22(화) 17:55' → KST datetime (기준일보다 반년 넘게 지난 날짜면 내년)."""
+    m = re.match(r"\s*(\d{1,2})\s*/\s*(\d{1,2})(?:\s*\([^)]*\))?\s*(\d{1,2})\s*:\s*(\d{2})", str(when or ""))
+    if not m:
+        return None
+    mo, da, hh, mi = (int(x) for x in m.groups())
+    try:
+        dt = datetime(ref_date.year, mo, da, hh, mi, tzinfo=KST)
+    except ValueError:
+        return None
+    if (ref_date - dt).days > 183:
+        try:
+            dt = dt.replace(year=ref_date.year + 1)
+        except ValueError:
+            return None
+    return dt
+
+
+def build_summary(data, snapshot_id=None, manifest=None):
+    """화면 요약이 읽는 상태 계약 — schemaVersion · dataVersion · asOf · expiresAt · status · reason."""
+    meta = data.get("meta") or {}
+    mf = manifest if isinstance(manifest, dict) else (data.get("manifest") or {})
+    sid = snapshot_id or data.get("snapshot_id") or mf.get("snapshot_id") or ""
+    base = str(meta.get("baseDate") or "")[:10]
+    ref = None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", base):
+        try:
+            ref = datetime.strptime(base, "%Y-%m-%d").replace(tzinfo=KST)
+        except ValueError:
+            ref = None
+    if ref is None:
+        ref = datetime.now(KST)
+    as_of = mf.get("sessionAsOf") or ((base + "T15:30:00+09:00") if base else None)
+    runs = [r for r in (meta.get("nextRuns") or [])
+            if isinstance(r, dict) and r.get("when") and r.get("status") != "done"]
+    whens = sorted([d for d in (_parse_next_when(r.get("when"), ref) for r in runs) if d])
+    ver = data.get("verification") if isinstance(data.get("verification"), dict) else {}
+    status = str(ver.get("status") or VERIFY_STATUS)
+    reason = ("EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용" if status == "rejected"
+              else "검증 전용 화면 · 매매 판단 아님")
+    return {
+        "schemaVersion": SUMMARY_SCHEMA_VERSION,
+        "dataVersion": str(sid),
+        "asOf": as_of,
+        "expiresAt": iso_kst(whens[0]) if whens else None,
+        "status": status,
+        "reason": reason,
+    }
+
+
 def load_pwa_manifest(path):
     pwa = {}
     try:
@@ -1940,6 +1992,7 @@ def publish_snapshot(data, data_path, header, manifest, now=None):
         data["snapshot_id"] = snap_id
         data["run_id"] = run_id
         data["manifest"] = manifest
+        data["summary"] = build_summary(data, snap_id, manifest)
         if isinstance(data.get("riskState"), dict):
             data["riskState"]["snapshot_id"] = snap_id
 

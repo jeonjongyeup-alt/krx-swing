@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=6f6f3c2f">
+<link rel="stylesheet" href="style.css?v=9998402e">
 </head>
 <body>
 
@@ -56,7 +56,7 @@
   <header class="app-header" id="appHeader" role="banner">
     <div class="app-header-inner">
       <h1 class="app-title" id="appTitle">스윙 보드</h1>
-      <div class="font-seg" role="group" aria-label="글씨 크기 조절">
+      <div class="font-seg" role="group" aria-label="글씨 크기 조절" title="글씨 크기 설정은 이 기기에만 저장돼요">
         <button type="button" class="fs-btn" id="fontNormal" data-font-size="normal" aria-pressed="true">보통</button>
         <button type="button" class="fs-btn" id="fontLarge" data-font-size="large" aria-pressed="false">크게</button>
       </div>
@@ -65,21 +65,30 @@
 
   <div id="views">
 
-    <!-- ============================ 오늘 탭 — 결론 1장 + 3줄 + 고지 1줄 ============================ -->
+    <!-- ============================ 오늘 탭 — 결론 1장 + 고지 2줄 + 리스트 4줄 ============================ -->
     <section class="view on" id="view-today" role="tabpanel" aria-labelledby="bn-today">
       <div class="today-wrap">
-        <div class="today-verdict" id="todayVerdict" data-verdict="stop" role="status" aria-live="polite">
+        <div class="today-verdict" id="todayVerdict" data-verdict="none" role="status" aria-live="polite">
           <div class="tv-head">
-            <span class="tv-ico" aria-hidden="true">⛔</span>
-            <b class="tv-title">아직 사지 마세요</b>
+            <span class="tv-ico" aria-hidden="true">⏸</span>
+            <b class="tv-title">오늘 새로 볼 종목은 없어요</b>
           </div>
-          <p class="tv-sub">검증용 화면 · 사라는 뜻 아님</p>
+          <p class="tv-sub">검증용 화면 · 가진 종목 팔라는 뜻 아님</p>
+        </div>
+
+        <div class="today-notice" id="todayNotice" role="note" aria-label="꼭 알아두세요">
+          <p class="tn-1">투자 자문이 아니며 최종 판단은 본인 책임이에요. 원금을 잃을 수 있어요.</p>
+          <p class="tn-2">과거 결과가 수익을 보장하지 않아요 · 확인 못 한 날은 판단 금지</p>
         </div>
 
         <ul class="today-list" id="todayList">
           <li class="tl-row">
-            <span class="tl-k">기준</span>
-            <span class="tl-v" id="todayBasis">—</span>
+            <span class="tl-k">가격 날짜</span>
+            <span class="tl-v" id="todayPriceDate">—</span>
+          </li>
+          <li class="tl-row">
+            <span class="tl-k">검사 결과</span>
+            <span class="tl-v" id="todayExam">—</span>
           </li>
           <li class="tl-row">
             <span class="tl-k">다음 확인</span>
@@ -87,23 +96,21 @@
           </li>
           <li class="tl-row tl-row-link">
             <button type="button" class="tl-link" id="todayStocksLink" aria-controls="view-stocks">
-              <span class="tl-k">지켜보는 종목</span>
-              <span class="tl-v tl-go" id="todayStocksCount">보기 ›</span>
+              <span class="tl-k tl-k-main" id="todayStocksLabel">검사한 종목 5개 (모두 제외)</span>
+              <span class="tl-go" aria-hidden="true">›</span>
             </button>
           </li>
         </ul>
-
-        <p class="today-notice" id="todayNotice">원금 손실 가능 · 과거 결과가 수익을 보장하지 않아요 · 확인 못 한 날은 판단 금지</p>
       </div>
     </section>
 
-    <!-- ============================ 종목 탭 — 지켜보는 종목 5개 아코디언 ============================ -->
+    <!-- ============================ 종목 탭 — 검사한 종목 5개 (가나다순 · 순번 없음) ============================ -->
     <section class="view" id="view-stocks" role="tabpanel" aria-labelledby="bn-stocks" hidden>
       <div class="subwrap">
-        <h2 class="view-title">지켜보는 종목 <span class="vt-count" id="stockCount"></span></h2>
-        <p class="stocks-intro">사라는 뜻이 아니에요. 지켜만 보세요.</p>
+        <h2 class="view-title" id="stocksTitle">검사한 종목 5개 (모두 제외)</h2>
+        <p class="stocks-intro" id="stocksIntro">사라는 뜻이 아니에요. 확인 못 한 종목은 제외했어요.</p>
         <ul class="stock-list" id="stockList"></ul>
-        <button type="button" class="more-link" id="stocksMore">비교 종목 5개는 자세히 탭에서 볼 수 있어요 ›</button>
+        <button type="button" class="more-link" id="stocksMore">비교 종목 5개 보기 ›</button>
       </div>
     </section>
 
@@ -115,110 +122,135 @@
       </div>
     </section>
 
-    <!-- ============================ 자세히 탭 — 기존 전문가 대시보드 전부 ============================ -->
+    <!-- ============================ 자세히 탭 — 메뉴 허브 5줄 + 상세(← 자세히) ============================ -->
     <section class="view" id="view-more" role="tabpanel" aria-labelledby="bn-more" hidden>
 
-      <header class="topbar">
-        <div class="topbar-inner">
-          <div class="brand">
-            <div class="brand-mark" aria-hidden="true">📈</div>
-            <div class="brand-txt">
-              <b id="brandTitle">KRX 스윙 퀀트 대시보드</b>
-              <span id="brandSub">11/27(금) 종가 기준 · 2026-11-29 13:40 갱신</span>
+      <!-- 허브: 오늘·종목과 같은 껍데기(subwrap · view-title · 얇은 구분선 리스트) -->
+      <div class="subwrap more-hub" id="moreHub">
+        <h2 class="view-title">자세히</h2>
+        <p class="stocks-intro">가끔 확인하는 기록과 기준이에요.</p>
+        <ul class="menu-list" id="moreMenu" aria-label="자세히 메뉴">
+          <li class="menu-item">
+            <button type="button" class="menu-row" data-more="history" id="moreBtn-history">
+              <span class="menu-txt">
+                <b class="menu-name">성적표</b>
+                <span class="menu-sub">과거 결과 · 수익률 · 비용 비교</span>
+              </span>
+              <svg class="menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </li>
+          <li class="menu-item">
+            <button type="button" class="menu-row" data-more="records" id="moreBtn-records">
+              <span class="menu-txt">
+                <b class="menu-name">지난 검사 기록</b>
+                <span class="menu-sub">기각된 실험 · 백테스트 기록</span>
+              </span>
+              <svg class="menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </li>
+          <li class="menu-item">
+            <button type="button" class="menu-row" data-more="criteria" id="moreBtn-criteria">
+              <span class="menu-txt">
+                <b class="menu-name">검사 기준</b>
+                <span class="menu-sub">운용 원칙 · 위험 단계 · 휴장일 · 확인 규칙</span>
+              </span>
+              <svg class="menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </li>
+          <li class="menu-item">
+            <button type="button" class="menu-row" data-more="status" id="moreBtn-status">
+              <span class="menu-txt">
+                <b class="menu-name">데이터 상태</b>
+                <span class="menu-sub">최신 자료가 맞는지 · 스냅샷 정보</span>
+              </span>
+              <span class="menu-chip" id="dataStateChip" data-state="ok">확인 완료</span>
+              <svg class="menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </li>
+          <li class="menu-item">
+            <button type="button" class="menu-row" data-more="compare" id="moreBtn-compare">
+              <span class="menu-txt">
+                <b class="menu-name">비교 종목 5개</b>
+                <span class="menu-sub">Track A 비교 관찰군 5종목</span>
+              </span>
+              <svg class="menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <!-- 상세: 상단 고정 ← 자세히 + 패널 5종 -->
+      <div class="more-detail" id="moreDetail" hidden>
+        <div class="detail-bar" id="detailBar">
+          <button type="button" class="back-btn" id="moreBack" aria-label="자세히 메뉴로 돌아가기">← 자세히</button>
+          <span class="detail-title" id="moreDetailTitle"></span>
+        </div>
+
+        <div class="expert-main">
+
+          <!-- 1) 성적표 -->
+          <section class="more-panel" id="mpanel-history" data-panel="history" aria-label="성적표" hidden>
+            <div id="historyBox"></div>
+          </section>
+
+          <!-- 2) 지난 검사 기록 — 기각 실험 · 동결 관찰 · 백테스트 -->
+          <section class="more-panel" id="mpanel-records" data-panel="records" aria-label="지난 검사 기록" hidden>
+            <div id="experimentsBox"></div>
+            <div id="btBox"></div>
+          </section>
+
+          <!-- 3) 검사 기준 — 운용 원칙 · 위험 단계 · 휴장일 · 확인 규칙 -->
+          <section class="more-panel" id="mpanel-criteria" data-panel="criteria" aria-label="검사 기준" hidden>
+            <div class="mode-strip" id="modeStrip" role="note" aria-label="운용 모드와 시장 국면 게이트"></div>
+            <div id="riskBox"></div>
+            <div id="marketBox"></div>
+            <div id="rulesBox"></div>
+            <div id="checkRulesBox"></div>
+            <div class="sec-head" id="checkLogHead">
+              <h3>확인 기록 — 아침 갭 · 장중 점검</h3>
+              <p>08:52 동시호가 예상체결가는 사전 판정용이고, 미수신은 <b>확인 불가</b>로 둡니다(09:02 시초가·전일 종가로 대체하지 않음). 확정 시초가는 09:02 로그로 분리합니다.</p>
             </div>
-          </div>
-          <div class="topbar-actions">
-            <button type="button" class="icon-btn sum-btn" id="oneLinerToggle" aria-pressed="true" aria-label="한 줄 요약 배지 켜기/끄기" title="오늘 한 줄 요약 켜기/끄기">💡 <span>요약</span></button>
-            <button type="button" class="icon-btn gloss-btn" id="glossBtn" aria-label="주식 용어 코멘터리 열기" title="용어 코멘터리">📖 <span>용어</span></button>
-            <button type="button" class="icon-btn" id="themeBtn" aria-label="밝은 화면/어두운 화면 전환" title="테마 전환">☀️</button>
-            <button type="button" class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">🔒</button>
-          </div>
-        </div>
-      </header>
+            <div id="morningBox"></div>
+            <div id="intradayBox"></div>
+          </section>
 
-      <!-- 운용 모드 · 시장 국면 게이트 (Track B = 모의 관찰) -->
-      <div class="mode-strip" id="modeStrip" role="note" aria-label="운용 모드와 시장 국면 게이트"></div>
+          <!-- 4) 데이터 상태 — 지금 쓸 수 있는 자료인지 · 스냅샷 -->
+          <section class="more-panel" id="mpanel-status" data-panel="status" aria-label="데이터 상태" hidden>
+            <div id="dataStateBox"></div>
+            <div id="oneLinerBox"></div>
+            <div id="manifestBox"></div>
+            <div class="detail-tools" id="detailTools" role="group" aria-label="화면 도구">
+              <button type="button" class="icon-btn gloss-btn" id="glossBtn" aria-label="주식 용어 코멘터리 열기" title="용어 코멘터리">📖 <span>용어</span></button>
+              <button type="button" class="icon-btn" id="themeBtn" aria-label="밝은 화면/어두운 화면 전환" title="테마 전환">☀️</button>
+              <button type="button" class="icon-btn" id="lockBtn" aria-label="잠그기" title="잠그기">🔒</button>
+            </div>
+            <div class="foot" id="foot"></div>
+          </section>
 
-      <nav class="tabs xp-tabs" role="tablist" aria-label="전문가 화면 섹션">
-        <div class="tabs-inner">
-          <button type="button" class="tab" role="tab" id="tabbtn-today" aria-controls="tab-today" aria-selected="true" data-tab="today">
-            <i aria-hidden="true">📌</i><span>오늘의 스윙</span>
-          </button>
-          <button type="button" class="tab" role="tab" id="tabbtn-history" aria-controls="tab-history" aria-selected="false" data-tab="history">
-            <i aria-hidden="true">📅</i><span>성적표</span>
-          </button>
-          <button type="button" class="tab" role="tab" id="tabbtn-rules" aria-controls="tab-rules" aria-selected="false" data-tab="rules">
-            <i aria-hidden="true">⚙️</i><span>원칙·검증</span>
-          </button>
-        </div>
-      </nav>
-
-      <main class="expert-main">
-        <section role="tabpanel" id="tab-today" aria-labelledby="tabbtn-today" class="xpanel on">
-
-          <!-- 세션 전환: 종가 확정(익일 준비) · 아침 갭 · 장중 점검 -->
-          <div class="sess-bar" id="sessionBar" role="tablist" aria-label="세션 전환">
-            <button type="button" class="sess" role="tab" id="sessbtn-close" data-session="close" aria-selected="true" aria-controls="sess-close">
-              <b>종가 확정</b><span>익일 준비</span>
-            </button>
-            <button type="button" class="sess" role="tab" id="sessbtn-gap" data-session="gap" aria-selected="false" tabindex="-1" aria-controls="sess-gap">
-              <b>아침 갭</b><span>08:52</span>
-            </button>
-            <button type="button" class="sess" role="tab" id="sessbtn-intraday" data-session="intraday" aria-selected="false" tabindex="-1" aria-controls="sess-intraday">
-              <b>장중 점검</b><span>09:30 · 14:30</span>
-            </button>
-          </div>
-
-          <!-- 접이식 요약 배지 (탭하면 펼침) -->
-          <div class="onebar" id="oneBar"></div>
-          <div class="badgebar" id="badgeBar" role="group" aria-label="오늘 요약 배지"></div>
-          <div class="bd" id="bd-one" hidden><div id="oneLinerBox"></div></div>
-          <div class="bd" id="bd-market" hidden><div id="marketBox"></div></div>
-          <div class="bd" id="bd-issues" hidden><div id="issuesBox"></div></div>
-          <div class="bd" id="bd-reps" hidden><div id="replacementsBox"></div></div>
-          <div class="bd" id="bd-compare" hidden><div id="compareBox"></div></div>
-
-          <!-- 미니 종목 조회 (즉시 확인) -->
-          <form class="lookup" id="lookupForm" role="search" autocomplete="off">
-            <label class="sr-only" for="lookupInput">종목명 또는 6자리 코드로 찾기</label>
-            <input id="lookupInput" class="lookup-in" type="search" inputmode="search" enterkeyhint="search"
-                   placeholder="종목명 · 6자리 코드로 바로 찾기" aria-label="종목명 또는 6자리 코드">
-            <button type="submit" class="mini primary" id="lookupFind">🔍 찾기</button>
-            <a class="mini naver" id="lookupNaver" href="https://finance.naver.com/" target="_blank" rel="noopener noreferrer" aria-disabled="true" title="6자리 코드를 입력하면 네이버 금융 종목 페이지가 열립니다">↗ 네이버</a>
-          </form>
-
-          <!-- 종가 확정(익일 준비) -->
-          <div class="sessview on" id="sess-close">
+          <!-- 5) 비교 종목 5개 — Track A 비교 관찰군 + A/B 전문가 상세 -->
+          <section class="more-panel" id="mpanel-compare" data-panel="compare" aria-label="비교 종목 5개" hidden>
+            <div class="sec-head" id="compareHead">
+              <h3>비교 종목 5개 — Track A 비교 관찰군</h3>
+              <p>Track A(비교 관찰군)와 Track B(관찰 트랙)를 같은 체결 가정으로 나란히 봅니다. 아래에서 트랙을 바꿔 각 5종목의 카드·표를 펼칠 수 있어요.</p>
+            </div>
+            <div id="compareBox"></div>
+            <form class="lookup" id="lookupForm" role="search" autocomplete="off">
+              <label class="sr-only" for="lookupInput">종목명 또는 6자리 코드로 찾기</label>
+              <input id="lookupInput" class="lookup-in" type="search" inputmode="search" enterkeyhint="search"
+                     placeholder="종목명 · 6자리 코드로 바로 찾기" aria-label="종목명 또는 6자리 코드">
+              <button type="submit" class="mini primary" id="lookupFind">🔍 찾기</button>
+              <a class="mini naver" id="lookupNaver" href="https://finance.naver.com/" target="_blank" rel="noopener noreferrer" aria-disabled="true" title="6자리 코드를 입력하면 네이버 금융 종목 페이지가 열립니다">↗ 네이버</a>
+            </form>
             <div class="trackbar" id="trackBar" role="tablist" aria-label="트랙 전환 (Track A / Track B)"></div>
             <div id="filtersBox"></div>
-            <div id="riskBox"></div>
             <div id="picksBox"></div>
             <div id="trackBBox"></div>
-          </div>
+            <div id="replacementsBox"></div>
+            <div id="issuesBox"></div>
+          </section>
 
-          <!-- 아침 갭 -->
-          <div class="sessview" id="sess-gap" hidden>
-            <div id="morningBox"></div>
-          </div>
-
-          <!-- 장중 점검 -->
-          <div class="sessview" id="sess-intraday" hidden>
-            <div id="intradayBox"></div>
-          </div>
-        </section>
-
-        <section role="tabpanel" id="tab-history" aria-labelledby="tabbtn-history" class="xpanel">
-          <div id="historyBox"></div>
-        </section>
-
-        <section role="tabpanel" id="tab-rules" aria-labelledby="tabbtn-rules" class="xpanel">
-          <div id="btBox"></div>
-          <div id="rulesBox"></div>
-          <div id="manifestBox"></div>
-        </section>
-
-        <div class="foot" id="foot"></div>
-      </main>
+        </div>
+      </div>
     </section>
 
   </div>
@@ -274,7 +306,7 @@
 </div>
 <div id="hintPop" class="hint-pop" role="tooltip" hidden></div>
 
-<script src="data.js?v=6a98f49e"></script>
-<script src="app.js?v=e6e92161"></script>
+<script src="data.js?v=924d6bf7"></script>
+<script src="app.js?v=97bcf68f"></script>
 </body>
 </html>
