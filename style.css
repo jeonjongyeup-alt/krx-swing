@@ -1405,6 +1405,9 @@ html[data-theme="light"] .fs-btn[aria-pressed="true"] { color: #fff; }
 .stock-empty { padding: 28px 2px; font-size: var(--t-row); color: var(--t-dim); text-align: center; }
 .more-link { display: block; width: 100%; min-height: 52px; margin-top: 14px; padding: 14px 4px; text-align: center; color: var(--t-acc); font-size: var(--t-row-k); font-weight: 700; word-break: keep-all; line-height: 1.45; }
 .more-link:active { opacity: .6; }
+.compare-foot { margin-top: 14px; }
+.compare-note { margin: 0 2px 4px; text-align: center; font-size: var(--t-row-k); font-weight: 600; color: var(--t-dim); line-height: 1.45; word-break: keep-all; }
+.compare-foot .more-link { margin-top: 0; }
 #view-holdings .card { border-radius: 18px; }
 
 /* --- 하단 고정 4탭 --- */
@@ -1478,6 +1481,12 @@ html[data-theme="light"] .fs-btn[aria-pressed="true"] { color: #fff; }
 }
 .more-panel[hidden] { display: none !important; }
 .more-panel { animation: fade .2s ease; }
+.detail-notice {
+  margin: 0 2px 10px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--panel-2);
+  font-size: calc(12px * var(--fs-scale, 1)); font-weight: 600; line-height: 1.5;
+  color: var(--txt-2); word-break: keep-all;
+}
 #view-more .expert-main { max-width: 1180px; margin: 0 auto; padding: 12px 14px 30px; }
 #view-more .expert-main .card { border-radius: 18px; }
 #mpanel-criteria .mode-strip, #mpanel-criteria #modeStrip {

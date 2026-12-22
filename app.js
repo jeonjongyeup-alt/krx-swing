@@ -4304,6 +4304,11 @@
     if (!info.ok) { res.why = info.why; return res; }
     var exp = parseKstMillis(s.expiresAt);
     if (isNaN(exp)) { res.why = "다음 확인 시각을 읽지 못했어요"; return res; }
+    /* 기기 시계가 자료 시각(asOf)보다 이르면 시각을 믿지 않는다 — 오래된 화면이 '확인 완료'로 보이지 않게 */
+    var asOfMs = parseKstMillis(s.asOf);
+    if (!isNaN(asOfMs) && Date.now() + 10 * 60 * 1000 < asOfMs) {
+      res.why = "기기 시계가 자료 시각보다 이르러 시각을 확인하지 못했어요"; return res;
+    }
     if (Date.now() > exp) {
       res.key = "expired"; res.label = "만료"; res.sub = "다음 확인 시각 경과"; res.priceWord = "만료";
       res.why = "다음 확인 시각(" + (nextRunInfo() ? nextRunInfo().when : String(s.expiresAt)) + ")이 지났어요";
@@ -4382,10 +4387,48 @@
     else if (nofail > 0) text = n + "개 중 " + nofail + "개 확인 못 해 제외";
     else if (excluded === n) text = n + "개 모두 제외";
     else if (excluded > 0) text = n + "개 중 " + excluded + "개 제외";
-    else text = n + "개 확인 완료";
+    else text = n + "개 모두 통과";
     var allOut = excluded === n;
     var linkLabel = "검사한 종목 " + n + "개" + (allOut ? " (모두 제외)" : (excluded ? " (제외 " + excluded + "개)" : ""));
     return { n: n, nofail: nofail, excluded: excluded, text: text, linkLabel: linkLabel, allExcluded: allOut };
+  }
+
+  /* 비교 관찰군(Track A) 5종목 — '검사한 종목 5개'(Track B)와 다른 묶음.
+     실제 상태 꼬리표(데이터 기반 동적): 전원 제외 "(모두 제외)" · 일부 제외 "(N개 제외)" · 제외 없음 "". */
+  function comparePickExcluded(p) {
+    var e = (p && p.eligibility) || {};
+    if (e.status === "제외" || e.status === "확인 불가") return true;
+    if (p && (p.eligibilityBlocked === true || p.entryBlocked === true)) return true;
+    return false;
+  }
+  function comparePicksInfo() {
+    var A = (D.tracks || {}).A || {};
+    var list = (A.picks || []).slice(0, 5);
+    var n = list.length, excluded = 0;
+    list.forEach(function (p) { if (comparePickExcluded(p)) excluded++; });
+    var tag = "";
+    if (n && excluded === n) tag = "모두 제외";
+    else if (excluded > 0) tag = excluded + "개 제외";
+    return { n: n, excluded: excluded, tag: tag,
+             label: "비교 종목 5개" + (tag ? " (" + tag + ")" : "") };
+  }
+  function renderCompareLabels() {
+    var c = comparePicksInfo();
+    var mn = document.getElementById("moreName-compare");
+    if (mn) mn.textContent = c.label;
+    var ms = document.getElementById("moreSub-compare");
+    if (ms) ms.textContent = "비교 관찰군 · 검사한 종목 5개와 다른 묶음";
+    var link = $("#stocksMore");
+    if (link) { link.textContent = c.label + " 보기 ›"; link.setAttribute("aria-label", c.label + " 자세히 보기"); }
+    var note = $("#stocksCompareNote");
+    if (note) note.textContent = "비교 관찰군 · 검사한 종목 5개와 다른 묶음";
+    var h3 = $("#compareHeadTitle");
+    if (h3) h3.textContent = c.label + " — Track A 비교 관찰군";
+    var hp = $("#compareHeadSub");
+    if (hp) hp.textContent = "비교 관찰군 · 검사한 종목 5개와 다른 묶음. Track A(비교 관찰군)와 Track B(관찰 트랙)를 같은 체결 가정으로 나란히 봅니다.";
+    var sec = $("#mpanel-compare");
+    if (sec) sec.setAttribute("aria-label", c.label);
+    return c;
   }
 
   /* 오늘 결론 — 딱 3가지 상태 (ok: 중립 문구 / unknown: 판단 불가 / expired: 판단 불가 + 시각 경과) */
@@ -4414,10 +4457,16 @@
     var day = st.baseDay || "";
     return (day ? day + " 기준 · " : "") + ex.text;
   }
-  function todayNextText() {
+  function nextRunText() {
     var info = nextRunInfo();
-    if (!info) return "예정 없음";
-    return info.when;
+    return info ? info.when : "예정 없음";
+  }
+  function todayNextText() {
+    var st = dataSummaryState();
+    var base = nextRunText();
+    if (st.key === "expired") return base === "예정 없음" ? "다음 확인 시각 지남" : base + " · 지남";
+    if (st.key === "unknown") return base === "예정 없음" ? "예정 없음 (미확인)" : base + " (미확인)";
+    return base;
   }
 
   function renderToday() {
@@ -4430,15 +4479,17 @@
         '<p class="tv-sub">' + esc(v.sub) + '</p>';
       if (v.why) vb.setAttribute("title", v.why); else vb.removeAttribute("title");
     }
+    var st = dataSummaryState();
     var p = $("#todayPriceDate");
-    if (p) p.textContent = todayPriceText();
+    if (p) { p.textContent = todayPriceText(); p.setAttribute("data-state", st.key); }
     var e = $("#todayExam");
-    if (e) e.textContent = todayExamText();
+    if (e) { e.textContent = todayExamText(); e.setAttribute("data-state", st.key); }
     var n = $("#todayNext");
-    if (n) n.textContent = todayNextText();
+    if (n) { n.textContent = todayNextText(); n.setAttribute("data-state", st.key); }
     var lab = $("#todayStocksLabel");
     if (lab) lab.textContent = examResultInfo().linkLabel;
     renderDataStateChip();
+    lastStateKey = st.key;
     if (STATE_TICK !== null) { window.clearInterval(STATE_TICK); STATE_TICK = null; }
     STATE_TICK = window.setInterval(function () {
       if (!document.getElementById("app").classList.contains("on")) return;
@@ -4528,7 +4579,7 @@
     if (!box) return;
     st = st || dataSummaryState();
     var meta = D.meta || {};
-    var expTxt = todayNextText();
+    var expTxt = nextRunText();
     var expExpired = st.key === "expired";
     function row(k, v) { return '<tr><th style="color:var(--dim);font-weight:600;vertical-align:top">' + esc(k) + '</th><td class="tiny">' + v + '</td></tr>'; }
     var rows = [
@@ -4560,7 +4611,9 @@
     if (moreDetailEl()) moreDetailEl().hidden = false;
     setMorePanel(id);
     var t = $("#moreDetailTitle");
-    if (t) t.textContent = MORE_TITLES[id] || "";
+    if (t) t.textContent = (id === "compare") ? comparePicksInfo().label : (MORE_TITLES[id] || "");
+    var dn = $("#detailNotice");
+    if (dn) dn.hidden = !(id === "history" || id === "records");
     try { window.scrollTo(0, 0); } catch (e) {}
     if (opts.push) {
       try { history.pushState({ krxMoreDetail: id }, ""); MORE_STATE.pushed = true; } catch (e) { MORE_STATE.pushed = false; }
@@ -4722,16 +4775,18 @@
       document.getElementById("marketBox").innerHTML = '<div class="card"><div class="empty">데이터(data.js)를 읽지 못했습니다.</div></div>';
       renderToday();
       renderStocks();
+      renderCompareLabels();
       return;
     }
     // 스냅샷 불일치 가드 — 혼합본은 렌더하지 않고 경고·직전 정상본 유지
-    if (!snapshotGuard()) { renderToday(); renderStocks(); return; }
+    if (!snapshotGuard()) { renderToday(); renderStocks(); renderCompareLabels(); return; }
     renderAllInner();
   }
 
   function renderAllInner() {
     renderToday();
     renderStocks();
+    renderCompareLabels();
     renderHeader();
     renderModeStrip();
     renderOneLiner();

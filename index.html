@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=9998402e">
+<link rel="stylesheet" href="style.css?v=7d8c5bc0">
 </head>
 <body>
 
@@ -110,7 +110,10 @@
         <h2 class="view-title" id="stocksTitle">검사한 종목 5개 (모두 제외)</h2>
         <p class="stocks-intro" id="stocksIntro">사라는 뜻이 아니에요. 확인 못 한 종목은 제외했어요.</p>
         <ul class="stock-list" id="stockList"></ul>
-        <button type="button" class="more-link" id="stocksMore">비교 종목 5개 보기 ›</button>
+        <div class="compare-foot">
+          <p class="compare-note" id="stocksCompareNote">비교 관찰군 · 검사한 종목 5개와 다른 묶음</p>
+          <button type="button" class="more-link" id="stocksMore">비교 종목 5개 (모두 제외) 보기 ›</button>
+        </div>
       </div>
     </section>
 
@@ -170,8 +173,8 @@
           <li class="menu-item">
             <button type="button" class="menu-row" data-more="compare" id="moreBtn-compare">
               <span class="menu-txt">
-                <b class="menu-name">비교 종목 5개</b>
-                <span class="menu-sub">Track A 비교 관찰군 5종목</span>
+                <b class="menu-name" id="moreName-compare">비교 종목 5개 (모두 제외)</b>
+                <span class="menu-sub" id="moreSub-compare">비교 관찰군 · 검사한 종목 5개와 다른 묶음</span>
               </span>
               <svg class="menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
@@ -187,6 +190,9 @@
         </div>
 
         <div class="expert-main">
+
+          <!-- 상세 상단 1줄 고지 — 성적표 · 지난 검사 기록에서만 표시 -->
+          <p class="detail-notice" id="detailNotice" role="note" hidden>과거 결과는 앞으로의 수익을 보장하지 않아요 · 투자 자문 아님</p>
 
           <!-- 1) 성적표 -->
           <section class="more-panel" id="mpanel-history" data-panel="history" aria-label="성적표" hidden>
@@ -230,8 +236,8 @@
           <!-- 5) 비교 종목 5개 — Track A 비교 관찰군 + A/B 전문가 상세 -->
           <section class="more-panel" id="mpanel-compare" data-panel="compare" aria-label="비교 종목 5개" hidden>
             <div class="sec-head" id="compareHead">
-              <h3>비교 종목 5개 — Track A 비교 관찰군</h3>
-              <p>Track A(비교 관찰군)와 Track B(관찰 트랙)를 같은 체결 가정으로 나란히 봅니다. 아래에서 트랙을 바꿔 각 5종목의 카드·표를 펼칠 수 있어요.</p>
+              <h3 id="compareHeadTitle">비교 종목 5개 (모두 제외) — Track A 비교 관찰군</h3>
+              <p id="compareHeadSub">비교 관찰군 · 검사한 종목 5개와 다른 묶음. Track A(비교 관찰군)와 Track B(관찰 트랙)를 같은 체결 가정으로 나란히 봅니다.</p>
             </div>
             <div id="compareBox"></div>
             <form class="lookup" id="lookupForm" role="search" autocomplete="off">
@@ -307,6 +313,6 @@
 <div id="hintPop" class="hint-pop" role="tooltip" hidden></div>
 
 <script src="data.js?v=924d6bf7"></script>
-<script src="app.js?v=97bcf68f"></script>
+<script src="app.js?v=c3451272"></script>
 </body>
 </html>

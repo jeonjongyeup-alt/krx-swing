@@ -5,9 +5,11 @@
   · 상단 미니멀 헤더 1줄(스윙 보드 + [보통|크게]) · 하단 고정 4탭(오늘/종목/내 보유/자세히)
   · 오늘 탭: 중립 결론 카드(⏸ 오늘 새로 볼 종목은 없어요) + 필수 고지 2줄 + 4줄 리스트
              (가격 날짜 12/21(월) 종가 (확인됨) · 검사 결과 5개 모두 확인 못 해 제외 · 다음 확인 · 검사한 종목 5개 (모두 제외) ›)
-  · 종목 탭: 검사한 종목 5개 (모두 제외) — 순번 0 · 가나다순 · 아코디언(쉬운 이유 1줄 + 기준일) · 비교 종목 5개 보기 ›
+  · 종목 탭: 검사한 종목 5개 (모두 제외) — 순번 0 · 가나다순 · 아코디언(쉬운 이유 1줄 + 기준일) · 비교 종목 5개 (모두 제외) 보기 ›
   · 자세히 탭: 2중 탭 0 (내부 탭 3개 제거) → 같은 껍데기 메뉴 5줄 허브 + 상세(← 자세히 고정 · 스크롤 복원 · history 뒤로가기)
+  · 상세 상단 1줄 고지(성적표·지난 검사 기록): 과거 결과는 앞으로의 수익을 보장하지 않아요 · 투자 자문 아님
   · 데이터 상태 3분리: 확인 완료 / 만료(다음 확인 시각 경과) / 미확인(schemaVersion·dataVersion 불일치 · 구형 캐시)
+  · 4곳(가격 날짜·검사 결과·다음 확인·데이터 상태 꼬리표) 동시 전환 (17:54 / 18:00 / schemaVersion 불일치 / summary 누락 / 시계 되감김)
   · 기존 전문가 대시보드 전부 보존(성적표·지난 검사 기록·검사 기준·데이터 상태·비교 종목 5개)
   · 내 보유 탭: krx-holdings-v1 저장값 보존 · JSON 백업/복원(정상·손상 3종)
   · [보통/크게] 토글·저장·재실행 유지, 390px/1280px 가로 넘침·겹침·잘림 0
@@ -106,6 +108,18 @@ def detail_open(page, pid=None):
 
 def txt(page, sel):
     return " ".join(page.inner_text(sel).split())
+
+
+def four_state(page):
+    """4곳(가격 날짜·검사 결과·다음 확인·데이터 상태 꼬리표)의 텍스트와 data-state를 한 번에 읽는다."""
+    return page.evaluate("""() => {
+      const out = {};
+      ['todayPriceDate', 'todayExam', 'todayNext', 'dataStateChip'].forEach(id => {
+        const el = document.getElementById(id);
+        out[id] = el ? { text: (el.textContent || '').replace(/\\s+/g, ' ').trim(), state: el.getAttribute('data-state') } : null;
+      });
+      return out;
+    }""")
 
 
 def fnv1a32(s):
@@ -395,7 +409,9 @@ def main():
         check("stocks: 상태 한마디 '확인 못 해 제외'", stats.count("확인 못 해 제외") == 5, stats)
         check("stocks: 기본 접힘(aria-expanded=false)", page.locator('#stockList .stock-row[aria-expanded="false"]').count() == 5 and
               page.locator("#stockList .stock-body:visible").count() == 0)
-        check("stocks: 비교 종목 보기 링크", txt(page, "#stocksMore") == "비교 종목 5개 보기 ›", txt(page, "#stocksMore"))
+        check("stocks: 비교 종목 보기 링크", txt(page, "#stocksMore") == "비교 종목 5개 (모두 제외) 보기 ›", txt(page, "#stocksMore"))
+        check("stocks: 비교 종목 부제(다른 묶음)",
+              txt(page, "#stocksCompareNote") == "비교 관찰군 · 검사한 종목 5개와 다른 묶음", txt(page, "#stocksCompareNote"))
         ci = clipping_issues(page, "view-stocks")
         check("stocks(보통): 가로 넘침·잘림 0", len(ci) == 0, ci[:5])
         page.screenshot(path=os.path.join(DOWNLOADS, "swing-final-stocks.png"))
@@ -497,11 +513,15 @@ def main():
         check("today: '검사한 종목' 누르면 종목 탭으로 이동", view_on(page, "stocks") and
               page.get_attribute("#bn-stocks", "aria-selected") == "true")
 
-        # ---------- 종목 탭 '비교 종목 5개 보기 ›' → 자세히의 비교 종목 상세로 바로 ----------
+        # ---------- 종목 탭 '비교 종목 5개 (모두 제외) 보기 ›' → 자세히의 비교 종목 상세로 바로 ----------
         tap(page, "#stocksMore", 450)
-        check("stocks: '비교 종목 5개 보기 ›' → 자세히 탭 비교 종목 상세", view_on(page, "more") and
-              detail_open(page, "compare") and page.inner_text("#moreDetailTitle").strip() == "비교 종목 5개",
+        check("stocks: '비교 종목 5개 (모두 제외) 보기 ›' → 자세히 탭 비교 종목 상세", view_on(page, "more") and
+              detail_open(page, "compare") and page.inner_text("#moreDetailTitle").strip() == "비교 종목 5개 (모두 제외)",
               (view_on(page, "more"), detail_open(page), page.inner_text("#moreDetailTitle")))
+        check("compare: 상세 헤더·부제 = 비교 관찰군 · 검사한 종목 5개와 다른 묶음",
+              txt(page, "#compareHeadTitle") == "비교 종목 5개 (모두 제외) — Track A 비교 관찰군" and
+              "검사한 종목 5개와 다른 묶음" in txt(page, "#compareHeadSub"),
+              (txt(page, "#compareHeadTitle"), txt(page, "#compareHeadSub")))
         check("detail: 상단 뒤로가기 버튼 '← 자세히'", page.inner_text("#moreBack").strip() == "← 자세히" and page.is_visible("#moreBack"))
         # 하단 오늘 탭 1탭 복귀
         tap(page, "#bn-today", 300)
@@ -523,8 +543,10 @@ def main():
         check("more: 허브에 보조기술 탭 목록 0", page.locator("#moreHub [role='tablist'], #moreHub [role='tab']").count() == 0)
         check("more: 메뉴 5줄", page.locator("#moreMenu .menu-row").count() == 5)
         menu_names = [page.locator("#moreMenu .menu-name").nth(i).inner_text().strip() for i in range(5)]
-        check("more: 메뉴 이름(성적표·지난 검사 기록·검사 기준·데이터 상태·비교 종목 5개)",
-              menu_names == ["성적표", "지난 검사 기록", "검사 기준", "데이터 상태", "비교 종목 5개"], menu_names)
+        check("more: 메뉴 이름(성적표·지난 검사 기록·검사 기준·데이터 상태·비교 종목 5개 (모두 제외))",
+              menu_names == ["성적표", "지난 검사 기록", "검사 기준", "데이터 상태", "비교 종목 5개 (모두 제외)"], menu_names)
+        check("more: 비교 종목 부제 '비교 관찰군 · 검사한 종목 5개와 다른 묶음'",
+              txt(page, "#moreSub-compare") == "비교 관찰군 · 검사한 종목 5개와 다른 묶음", txt(page, "#moreSub-compare"))
         hub_txt = txt(page, "#moreHub")
         check("more: 허브에 EXP·OBS 코드 없음", "EXP-" not in hub_txt and "OBS-" not in hub_txt, hub_txt)
         check("more: 데이터 상태 꼬리표 '확인 완료'",
@@ -541,11 +563,26 @@ def main():
 
         # ---- 상세 열기/뒤로가기 · 고정 바 · 스크롤 복원 ----
         for pid, title in (("history", "성적표"), ("records", "지난 검사 기록"), ("criteria", "검사 기준"),
-                           ("status", "데이터 상태"), ("compare", "비교 종목 5개")):
+                           ("status", "데이터 상태"), ("compare", "비교 종목 5개 (모두 제외)")):
             tap(page, f"#moreBtn-{pid}", 380)
             check(f"detail[{pid}]: 상세 열림·허브 숨김", detail_open(page, pid) and not page.is_visible("#moreHub"))
             check(f"detail[{pid}]: 제목 '{title}'", page.inner_text("#moreDetailTitle").strip() == title,
                   page.inner_text("#moreDetailTitle"))
+            if pid in ("history", "records"):
+                check(f"detail[{pid}]: 상단 1줄 고지 표시", page.is_visible("#detailNotice") and
+                      page.inner_text("#detailNotice").strip() == "과거 결과는 앞으로의 수익을 보장하지 않아요 · 투자 자문 아님",
+                      page.inner_text("#detailNotice") if page.is_visible("#detailNotice") else "hidden")
+                geom = page.evaluate("""() => {
+                  const b = document.getElementById('detailBar').getBoundingClientRect();
+                  const n = document.getElementById('detailNotice').getBoundingClientRect();
+                  return {barBottom: b.bottom, noticeTop: n.top, noticeBottom: n.bottom};
+                }""")
+                check(f"detail[{pid}]: 고지 위치 = ← 자세히 바 바로 아래",
+                      geom["noticeTop"] >= geom["barBottom"] - 1 and geom["noticeTop"] <= geom["barBottom"] + 24, geom)
+                crd = contrast_of(page, "#detailNotice")
+                check(f"detail[{pid}]: 고지 대비 ≥4.5:1 (다크)", crd is not None and crd[0] >= 4.5, crd)
+            else:
+                check(f"detail[{pid}]: 고지 숨김(성적표·지난 검사 기록 외)", not page.is_visible("#detailNotice"))
             check(f"detail[{pid}]: 뒤로가기 '← 자세히' 고정(sticky)",
                   page.inner_text("#moreBack").strip() == "← 자세히" and
                   page.evaluate("() => getComputedStyle(document.getElementById('detailBar')).position") == "sticky")
@@ -594,6 +631,27 @@ def main():
         page.set_viewport_size({"width": 390, "height": 844})
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(200)
+
+        # 오늘 탭을 거치지 않고 자세히 → 성적표 / 지난 검사 기록으로 바로 진입해도 고지가 보인다
+        ctxd = browser.new_context(viewport={"width": 390, "height": 844})
+        pgd = ctxd.new_page()
+        attach_listeners(pgd, "direct_detail")
+        pgd.add_init_script(AUTH_SCRIPT + " try { sessionStorage.setItem('krx-view-v1', 'more'); } catch (e) {}")
+        pgd.goto(url, wait_until="domcontentloaded")
+        pgd.wait_for_selector("#app.on", timeout=8000)
+        pgd.wait_for_timeout(350)
+        check("direct: 자세히 탭으로 바로 열림", view_on(pgd, "more") and pgd.is_visible("#moreHub"))
+        tap(pgd, "#moreBtn-history", 400)
+        check("direct: 오늘 탭 거치지 않고 성적표 진입 → 상단 고지 표시",
+              detail_open(pgd, "history") and pgd.is_visible("#detailNotice") and
+              pgd.inner_text("#detailNotice").strip() == "과거 결과는 앞으로의 수익을 보장하지 않아요 · 투자 자문 아님",
+              pgd.inner_text("#detailNotice") if pgd.is_visible("#detailNotice") else "hidden")
+        tap(pgd, "#moreBack", 420)
+        tap(pgd, "#moreBtn-records", 400)
+        check("direct: 오늘 탭 거치지 않고 지난 검사 기록 진입 → 상단 고지 표시",
+              detail_open(pgd, "records") and pgd.is_visible("#detailNotice") and
+              pgd.inner_text("#detailNotice").strip() == "과거 결과는 앞으로의 수익을 보장하지 않아요 · 투자 자문 아님")
+        ctxd.close()
 
         # =====================================================================
         # 3) 전문가 대시보드 보존 — 패널별 실측
@@ -700,6 +758,10 @@ def main():
         go_view(page, "more")
         cr = contrast_of(page, "#dataStateChip")
         check("light: 데이터 상태 꼬리표 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
+        tap(page, "#moreBtn-history", 350)
+        cr = contrast_of(page, "#detailNotice")
+        check("light: 상세 상단 고지 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
+        tap(page, "#moreBack", 420)
         tap(page, "#moreBtn-status", 350)
         tap(page, "#themeBtn", 250)
         check("theme: 다크 복귀", page.evaluate("() => document.documentElement.getAttribute('data-theme')") == "dark")
@@ -1133,6 +1195,114 @@ def main():
                 ctxx.close()
             finally:
                 hx.shutdown()
+                shutil.rmtree(td, ignore_errors=True)
+
+        # =====================================================================
+        # 9b) 만료·버전 불일치 시 4곳(가격 날짜·검사 결과·다음 확인·데이터 상태 꼬리표)
+        #     동시 전환 통합 실측 — #116·#117
+        # =====================================================================
+        def mut_none(d):
+            pass
+
+        def mut_schema_bad(d):
+            d["summary"]["schemaVersion"] = 1
+
+        def mut_summary_missing(d):
+            d.pop("summary", None)
+
+        scenarios = [
+            ("17:54", "2026-12-22T17:54:00+09:00", mut_none, "ok", "확인 완료",
+             "12/21(월) 종가 (확인됨)", "5개 모두 확인 못 해 제외", "12/22(화) 17:55"),
+            ("18:00", "2026-12-22T18:00:00+09:00", mut_none, "expired", "만료",
+             "12/21(월) 종가 (만료)", "12/21(월) 기준 · 5개 모두 확인 못 해 제외", "12/22(화) 17:55 · 지남"),
+            ("schemaVersion 불일치", "2026-12-22T17:00:00+09:00", mut_schema_bad, "unknown", "미확인",
+             "12/21(월) 종가 (미확인)", "12/21(월) 기준 · 5개 모두 확인 못 해 제외", "12/22(화) 17:55 (미확인)"),
+            ("summary 누락", "2026-12-22T17:00:00+09:00", mut_summary_missing, "unknown", "미확인",
+             "12/21(월) 종가 (미확인)", "12/21(월) 기준 · 5개 모두 확인 못 해 제외", "12/22(화) 17:55 (미확인)"),
+            ("기기 시계 되감김(12/20)", "2026-12-20T12:00:00+09:00", mut_none, "unknown", "미확인",
+             "12/21(월) 종가 (미확인)", "12/21(월) 기준 · 5개 모두 확인 못 해 제외", "12/22(화) 17:55 (미확인)"),
+        ]
+        for label, clock, mut, exp_state, exp_chip, exp_price, exp_exam, exp_next in scenarios:
+            td, hz, urlz = make_data_dir(mut)
+            try:
+                ctxz = browser.new_context(viewport={"width": 390, "height": 844})
+                pgz = ctxz.new_page()
+                attach_listeners(pgz, "four_" + label)
+                pgz.add_init_script(AUTH_SCRIPT)
+                pgz.clock.install(time=clock)
+                pgz.goto(urlz, wait_until="domcontentloaded")
+                pgz.wait_for_selector("#app.on", timeout=8000)
+                pgz.wait_for_timeout(400)
+                s4 = four_state(pgz)
+                check(f"[{label}] 4곳 data-state 동시 = {exp_state}",
+                      all(s4[k] and s4[k]["state"] == exp_state
+                          for k in ("todayPriceDate", "todayExam", "todayNext", "dataStateChip")), s4)
+                check(f"[{label}] 가격 날짜 = {exp_price}", s4["todayPriceDate"]["text"] == exp_price, s4["todayPriceDate"])
+                check(f"[{label}] 검사 결과 = {exp_exam}", s4["todayExam"]["text"] == exp_exam, s4["todayExam"])
+                check(f"[{label}] 다음 확인 = {exp_next}", s4["todayNext"]["text"] == exp_next, s4["todayNext"])
+                check(f"[{label}] 데이터 상태 꼬리표 = {exp_chip}",
+                      s4["dataStateChip"]["text"] == exp_chip, s4["dataStateChip"])
+                go_view(pgz, "more", 350)
+                check(f"[{label}] 자세히 허브 꼬리표 일치",
+                      pgz.inner_text("#dataStateChip").strip() == exp_chip and
+                      pgz.get_attribute("#dataStateChip", "data-state") == exp_state,
+                      (pgz.inner_text("#dataStateChip"), pgz.get_attribute("#dataStateChip", "data-state")))
+                if exp_state == "expired":
+                    check("[18:00] 만료 시 오늘 탭 '확인 완료' 잔존 0건",
+                          "확인 완료" not in pgz.inner_text("#view-today"))
+                    check("[18:00] 만료 시 자세히 허브 '확인 완료' 잔존 0건",
+                          "확인 완료" not in pgz.inner_text("#view-more"))
+                    tap(pgz, "#moreBtn-status", 400)
+                    dsz = pgz.inner_text("#dataStateBox")
+                    check("[18:00] 만료 시 데이터 상태 상세: 만료·지남 표시 · '확인 완료' 잔존 0건",
+                          "만료" in dsz and "지남" in dsz and "확인 완료" not in dsz, dsz[:300])
+                pgz.screenshot(path=os.path.join(shots, "mobile_four_" + re.sub(r"[^0-9A-Za-z]", "_", label) + ".png"))
+                ctxz.close()
+            finally:
+                hz.shutdown()
+                shutil.rmtree(td, ignore_errors=True)
+
+        # =====================================================================
+        # 9c) 비교 종목 5개 상태 꼬리표 — 데이터 기반 동적 (모두 제외 / N개 제외 / 꼬리표 없음)
+        # =====================================================================
+        def mut_compare(n_excluded):
+            def f(d):
+                picks = d["tracks"]["A"]["picks"]
+                for i, p in enumerate(picks):
+                    if i < n_excluded:
+                        p["eligibility"] = {"status": "확인 불가", "reasons": []}
+                        p["eligibilityBlocked"] = True
+                        p["entryBlocked"] = True
+                    else:
+                        p["eligibility"] = {"status": "통과", "reasons": []}
+                        p["eligibilityBlocked"] = False
+                        p["entryBlocked"] = False
+            return f
+
+        for n_ex, exp_tag in ((5, "비교 종목 5개 (모두 제외)"), (2, "비교 종목 5개 (2개 제외)"), (0, "비교 종목 5개")):
+            td, hc, urlc = make_data_dir(mut_compare(n_ex))
+            try:
+                ctxc = browser.new_context(viewport={"width": 390, "height": 844})
+                pgc = ctxc.new_page()
+                attach_listeners(pgc, "compare_tag_" + str(n_ex))
+                open_app(pgc, urlc)
+                check(f"compare-tag[{n_ex}제외]: 메뉴 이름 = {exp_tag}",
+                      pgc.inner_text("#moreName-compare").strip() == exp_tag, pgc.inner_text("#moreName-compare"))
+                check(f"compare-tag[{n_ex}제외]: 메뉴 부제 = 다른 묶음",
+                      pgc.inner_text("#moreSub-compare").strip() == "비교 관찰군 · 검사한 종목 5개와 다른 묶음")
+                go_view(pgc, "stocks", 300)
+                check(f"compare-tag[{n_ex}제외]: 종목 탭 링크 = {exp_tag} 보기 ›",
+                      pgc.inner_text("#stocksMore").strip() == exp_tag + " 보기 ›", pgc.inner_text("#stocksMore"))
+                go_view(pgc, "more", 300)
+                tap(pgc, "#moreBtn-compare", 400)
+                check(f"compare-tag[{n_ex}제외]: 상세 제목 동일", pgc.inner_text("#moreDetailTitle").strip() == exp_tag,
+                      pgc.inner_text("#moreDetailTitle"))
+                check(f"compare-tag[{n_ex}제외]: 상세 헤더 동일",
+                      pgc.inner_text("#compareHeadTitle").strip() == exp_tag + " — Track A 비교 관찰군",
+                      pgc.inner_text("#compareHeadTitle"))
+                ctxc.close()
+            finally:
+                hc.shutdown()
                 shutil.rmtree(td, ignore_errors=True)
 
         # =====================================================================
