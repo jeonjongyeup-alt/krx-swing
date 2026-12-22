@@ -30,18 +30,18 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 13,
-  "snapshot_id": "20261223T073220-r13-ba9ca6",
-  "generatedAt": "2026-12-23T07:32:20+09:00",
+  "run_id": 15,
+  "snapshot_id": "20261223T083809-r15-33ded7",
+  "generatedAt": "2026-12-23T08:38:09+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-22",
   "baseDateLabel": "12/22(화) 종가 기준",
   "session": "close",
   "sessionLabel": "종가 확정",
   "sessionAsOf": "2026-12-22T15:30:00+09:00",
-  "updatedAt": "2026-12-23T07:32:20+09:00",
-  "status": "partial",
-  "partial": true,
+  "updatedAt": "2026-12-23T08:38:09+09:00",
+  "status": "ok",
+  "partial": false,
   "stale": false,
   "staleBusinessDays": 1,
   "staleThresholdBusinessDays": 2,
@@ -78,12 +78,7 @@
     "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
     "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
   ],
-  "warnings": [
-    "v4 일부 종목 미계산 1건 — 확인 불가 또는 직전 값 유지",
-    "A 사피엔반도체(452430) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.2배 · (고가−종가)/종가 2.7% · 확정 전 수치일 수 있음",
-    "A 인텔리안테크(189300) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.3배 · (고가−종가)/종가 3.3% · 확정 전 수치일 수 있음",
-    "A DSC인베스트먼트(241520) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 10.2배 · (고가−종가)/종가 7.2% · 확정 전 수치일 수 있음"
-  ],
+  "warnings": [],
   "coverage": {
     "total": 10,
     "overall": 100.0,
@@ -200,14 +195,7 @@
     },
     "missingQuotes": []
   },
-  "symbolErrors": [
-    {
-      "code": "445680",
-      "name": "큐리옥스바이오시스템즈",
-      "error": "일봉 무결성 오류 — 확인 불가(비정상 가격 2023-09-01 (시 0 · 고 0 · 저 0 · 종 30458) — 봉 제외; 비정상 가격 2023-09-05 (시 0 · 고 0 · 저 0 · 종 31808) — 봉 제외)",
-      "stage": "v4"
-    }
-  ],
+  "symbolErrors": [],
   "components": {
     "morning": {
       "checks": 0,
@@ -218,23 +206,16 @@
       "openTime": "09:00"
     },
     "charts": {
-      "skipped": false,
+      "skipped": true,
       "changed": 0,
       "failed": 0
     },
     "v4": {
-      "skipped": false,
-      "ok": true,
-      "eligibility": {
-        "passed": 10,
-        "excluded": 0,
-        "unverified": 0,
-        "removed": 0,
-        "entryBlocked": 0
-      }
+      "skipped": true,
+      "ok": null
     },
     "quotes": {
-      "changed": 10,
+      "changed": 0,
       "staleIgnored": 0,
       "outsideSessionIgnored": 0,
       "codes": 45
@@ -249,6 +230,12 @@
       "overall": 100.0,
       "total": 10
     },
+    "sensitivity": {
+      "changed": 1,
+      "computed": [
+        "2026-12-21"
+      ]
+    },
     "riskState": {
       "halt_state": "normal",
       "peak_equity": null,
@@ -258,7 +245,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261223T073220-r13-ba9ca6"
+      "snapshot_id": "20261223T083809-r15-33ded7"
     }
   },
   "validation": {
@@ -276,6 +263,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261223T073220-r13-ba9ca6"
+    "snapshot_id": "20261223T083809-r15-33ded7"
   }
 }

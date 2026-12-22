@@ -1168,6 +1168,15 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
   .score-tbl td, .score-tbl th { padding: 5px 4px; }
 }
 
+/* 성적표 민감도 진단 (2026-12-23 P1) */
+.sens-tbl td { word-break: keep-all; vertical-align: top; }
+.sens-tbl td:first-child { width: 32%; }
+.sens-tbl th .role-badge { margin-left: 3px; }
+@media (max-width: 480px) {
+  .sens-tbl { font-size: calc(10.5px * var(--fs-scale, 1)); }
+  .sens-tbl td, .sens-tbl th { padding: 5px 4px; }
+}
+
 /* 스냅샷 불일치 경고 배너 (2026-12-20) */
 .snap-warn {
   margin: 10px 12px 0;
@@ -1452,6 +1461,7 @@ html[data-theme="light"] .fs-btn[aria-pressed="true"] { color: #fff; }
 }
 .menu-chip[data-state="ok"] { color: var(--t-acc); border-color: color-mix(in srgb, var(--acc) 46%, var(--line)); background: color-mix(in srgb, var(--acc) 12%, var(--panel)); }
 .menu-chip[data-state="expired"] { color: var(--t-warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
+.menu-chip[data-state="delay"] { color: var(--t-warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
 .menu-chip[data-state="unknown"] { color: var(--t-up); border-color: color-mix(in srgb, var(--up) 46%, var(--line)); background: color-mix(in srgb, var(--up) 10%, var(--panel)); }
 .menu-chev { flex: 0 0 16px; width: 16px; height: 16px; color: var(--dim-2); }
 
@@ -1508,6 +1518,9 @@ html[data-theme="light"] .fs-btn[aria-pressed="true"] { color: #fff; }
 }
 .ds-pill[data-state="ok"] { color: var(--t-acc); border-color: color-mix(in srgb, var(--acc) 46%, var(--line)); background: color-mix(in srgb, var(--acc) 12%, var(--panel)); }
 .ds-pill[data-state="expired"] { color: var(--t-warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
+.ds-pill[data-state="delay"] { color: var(--t-warn); border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
+.tl-v[data-state="delay"] { color: var(--t-warn); }
+.tl-v[data-state="expired"] { color: var(--t-warn); }
 .ds-pill[data-state="unknown"] { color: var(--t-up); border-color: color-mix(in srgb, var(--up) 46%, var(--line)); background: color-mix(in srgb, var(--up) 10%, var(--panel)); }
 .expert-main > .more-panel > .card:first-child, .expert-main > .more-panel > #dataStateBox .card:first-child, .expert-main > .more-panel > #experimentsBox .card:first-child { margin-top: 0; }
 #view-more .topbar { border-bottom: 1px solid var(--line); }

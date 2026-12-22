@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)",
     "baseDate": "2026-12-22",
     "baseDateLabel": "12/22(화) 종가 기준",
-    "updatedAt": "2026-12-23T07:32:20+09:00",
-    "updatedLabel": "2026-12-23 07:32 갱신",
+    "updatedAt": "2026-12-23T08:38:09+09:00",
+    "updatedLabel": "2026-12-23 08:38 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -10301,7 +10301,11 @@ window.KRX_DATA = {
               "stop10": 20430,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.6
+              "atr": 4.6,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "entryBlockedSignal": true
             },
             {
               "rank": 2,
@@ -10317,7 +10321,11 @@ window.KRX_DATA = {
               "stop10": 46890,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 8.3
+              "atr": 8.3,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "entryBlockedSignal": true
             },
             {
               "rank": 3,
@@ -10333,7 +10341,11 @@ window.KRX_DATA = {
               "stop10": 22995,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 5.1
+              "atr": 5.1,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "entryBlockedSignal": true
             },
             {
               "rank": 4,
@@ -10349,7 +10361,11 @@ window.KRX_DATA = {
               "stop10": 4100,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.9
+              "atr": 4.9,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "entryBlockedSignal": true
             },
             {
               "rank": 5,
@@ -10365,7 +10381,11 @@ window.KRX_DATA = {
               "stop10": 64530,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 8.4
+              "atr": 8.4,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "entryBlockedSignal": true
             }
           ]
         },
@@ -10391,7 +10411,11 @@ window.KRX_DATA = {
               "stop10": 3398,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.6
+              "atr": 4.6,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "entryBlockedSignal": true
             },
             {
               "rank": 2,
@@ -10407,7 +10431,11 @@ window.KRX_DATA = {
               "stop10": 203400,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 3.8
+              "atr": 3.8,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "즉시·분할 가능",
+              "entryOverheated": false,
+              "entryBlockedSignal": true
             },
             {
               "rank": 3,
@@ -10423,7 +10451,11 @@ window.KRX_DATA = {
               "stop10": 22725,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.6
+              "atr": 4.6,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "즉시·분할 가능",
+              "entryOverheated": false,
+              "entryBlockedSignal": true
             },
             {
               "rank": 4,
@@ -10439,7 +10471,11 @@ window.KRX_DATA = {
               "stop10": 40725,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.8
+              "atr": 4.8,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "entryBlockedSignal": true
             },
             {
               "rank": 5,
@@ -10455,9 +10491,229 @@ window.KRX_DATA = {
               "stop10": 14454,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.5
+              "atr": 4.5,
+              "eligibilityStatus": "확인 불가",
+              "entryMode": "즉시·분할 가능",
+              "entryOverheated": false,
+              "entryBlockedSignal": true
             }
           ]
+        }
+      },
+      "evalDate": "2026-12-22",
+      "review": {
+        "A": {
+          "n": 5,
+          "hit": 0,
+          "stop": 1,
+          "avgRet": -4.15,
+          "returns": [
+            {
+              "code": "005500",
+              "name": "삼진제약",
+              "ret": -10.13,
+              "close": 20400
+            },
+            {
+              "code": "073490",
+              "name": "LIG아큐버",
+              "ret": -2.11,
+              "close": 51000
+            },
+            {
+              "code": "032190",
+              "name": "다우데이타",
+              "ret": -1.96,
+              "close": 25050
+            },
+            {
+              "code": "032620",
+              "name": "GC메디아이",
+              "ret": -4.72,
+              "close": 4340
+            },
+            {
+              "code": "181710",
+              "name": "NHN",
+              "ret": -1.81,
+              "close": 70400
+            }
+          ],
+          "note": "12/22 확정종가 기준(종가→종가, 비용 전 · 익일 시가 진입 미적용) 평균 -4.15%. 장중 -5% 터치 2종목(삼진제약·다우데이타), 종가 기준 손절 이탈은 삼진제약 1종목. 삼진제약(-10.13%) 1종목이 평균을 끌어내렸고, 제외 평균(ex-top1) -2.65% · 중앙값 -2.11%."
+        },
+        "B": {
+          "n": 5,
+          "hit": 0,
+          "stop": 0,
+          "avgRet": 0.46,
+          "returns": [
+            {
+              "code": "018880",
+              "name": "한온시스템",
+              "ret": -2.65,
+              "close": 3675
+            },
+            {
+              "code": "086280",
+              "name": "현대글로비스",
+              "ret": -0.22,
+              "close": 225500
+            },
+            {
+              "code": "004990",
+              "name": "롯데지주",
+              "ret": 6.73,
+              "close": 26950
+            },
+            {
+              "code": "001450",
+              "name": "현대해상",
+              "ret": -0.88,
+              "close": 44850
+            },
+            {
+              "code": "010140",
+              "name": "삼성중공업",
+              "ret": -0.68,
+              "close": 15950
+            }
+          ],
+          "note": "12/22 확정종가 기준(종가→종가, 비용 전 · 익일 시가 진입 미적용) 평균 +0.46%. 롯데지주(+6.73%) 1종목 의존 — 제외 평균(ex-top1) -1.11%(마이너스 전환) · 중앙값 -0.68%."
+        }
+      },
+      "sensitivity": {
+        "signalAt": "2026-12-21T15:30:00+09:00",
+        "evalAt": "2026-12-22T15:30:00+09:00",
+        "evalDate": "2026-12-22",
+        "priceBasis": "2026-12-21 확정종가 → 2026-12-22 확정종가 (종가→종가, 비용 전)",
+        "source": "morning.postReview (다음 거래일 확정 종가)",
+        "scope": "추천 종목 단순 평균(체결 규칙·손절 미적용, 종가→종가) — 민감도 진단용",
+        "costAssumption": {
+          "basePct": 0.3,
+          "altPct": 0.35,
+          "note": "왕복 거래비용 — 세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p"
+        },
+        "disclaimer": "ex-top1·중앙값은 민감도 진단용 — 실현 성적 대체값 아님.",
+        "topBasisNote": "최대 기여 = 평균 대비 |기여|가 가장 큰 1종목(± 모두 포함)",
+        "tracks": {
+          "A": {
+            "n": 5,
+            "avg": -4.15,
+            "median": -2.11,
+            "avgNet30": -4.45,
+            "avgNet35": -4.5,
+            "top": {
+              "name": "삼진제약",
+              "code": "005500",
+              "ret": -10.13,
+              "contribution": -5.98
+            },
+            "topBasis": "absContribution",
+            "exTop1": -2.65,
+            "exTop1Net30": -2.95,
+            "returns": [
+              {
+                "name": "삼진제약",
+                "code": "005500",
+                "ret": -10.13,
+                "close": 20400.0
+              },
+              {
+                "name": "LIG아큐버",
+                "code": "073490",
+                "ret": -2.11,
+                "close": 51000.0
+              },
+              {
+                "name": "다우데이타",
+                "code": "032190",
+                "ret": -1.96,
+                "close": 25050.0
+              },
+              {
+                "name": "GC메디아이",
+                "code": "032620",
+                "ret": -4.72,
+                "close": 4340.0
+              },
+              {
+                "name": "NHN",
+                "code": "181710",
+                "ret": -1.81,
+                "close": 70400.0
+              }
+            ],
+            "entryRule": "익일 시가 진입 · 시초가 +5% 이상 진입 금지(+2~5%는 1/3) · 목표 +10% · 손절 -5% · 보유 10거래일",
+            "entry": {
+              "eligibleN": 0,
+              "readyByFilterN": 0,
+              "waitN": 5,
+              "unverifiedN": 5,
+              "excludedN": 0,
+              "verificationOnly": true,
+              "knownSignalInfo": 5,
+              "note": "진입 가능 0 · 과열·눌림 대기 5 · 분류 확인 불가 5"
+            }
+          },
+          "B": {
+            "n": 5,
+            "avg": 0.46,
+            "median": -0.68,
+            "avgNet30": 0.16,
+            "avgNet35": 0.11,
+            "top": {
+              "name": "롯데지주",
+              "code": "004990",
+              "ret": 6.73,
+              "contribution": 6.27
+            },
+            "topBasis": "absContribution",
+            "exTop1": -1.11,
+            "exTop1Net30": -1.41,
+            "returns": [
+              {
+                "name": "한온시스템",
+                "code": "018880",
+                "ret": -2.65,
+                "close": 3675.0
+              },
+              {
+                "name": "현대글로비스",
+                "code": "086280",
+                "ret": -0.22,
+                "close": 225500.0
+              },
+              {
+                "name": "롯데지주",
+                "code": "004990",
+                "ret": 6.73,
+                "close": 26950.0
+              },
+              {
+                "name": "현대해상",
+                "code": "001450",
+                "ret": -0.88,
+                "close": 44850.0
+              },
+              {
+                "name": "삼성중공업",
+                "code": "010140",
+                "ret": -0.68,
+                "close": 15950.0
+              }
+            ],
+            "entryRule": "익일 시가 진입 · 시초가 +2% 이상 진입 금지 · 목표 +10% · 손절 -7% · 보유 15거래일",
+            "entry": {
+              "eligibleN": 0,
+              "readyByFilterN": 0,
+              "waitN": 2,
+              "unverifiedN": 5,
+              "excludedN": 0,
+              "verificationOnly": true,
+              "knownSignalInfo": 5,
+              "note": "진입 가능 0 · 과열·눌림 대기 2 · 분류 확인 불가 5"
+            }
+          }
         }
       }
     },
@@ -10489,7 +10745,11 @@ window.KRX_DATA = {
               "stop10": 12177,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 7.2
+              "atr": 7.2,
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             },
             {
               "rank": 2,
@@ -10505,7 +10765,11 @@ window.KRX_DATA = {
               "stop10": 30060,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 8.3
+              "atr": 8.3,
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             },
             {
               "rank": 3,
@@ -10521,7 +10785,11 @@ window.KRX_DATA = {
               "stop10": 52470,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 9.9
+              "atr": 9.9,
+              "entryMode": "즉시·분할 가능",
+              "entryOverheated": false,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             },
             {
               "rank": 4,
@@ -10537,7 +10805,11 @@ window.KRX_DATA = {
               "stop10": 65160,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 6.8
+              "atr": 6.8,
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             },
             {
               "rank": 5,
@@ -10553,7 +10825,11 @@ window.KRX_DATA = {
               "stop10": 7083,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 7.3
+              "atr": 7.3,
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             }
           ]
         },
@@ -10579,7 +10855,11 @@ window.KRX_DATA = {
               "stop10": 28035,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.2
+              "atr": 4.2,
+              "entryMode": "즉시·분할 가능",
+              "entryOverheated": false,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             },
             {
               "rank": 2,
@@ -10595,7 +10875,11 @@ window.KRX_DATA = {
               "stop10": 45180,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.8
+              "atr": 4.8,
+              "entryMode": "즉시·분할 가능",
+              "entryOverheated": false,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             },
             {
               "rank": 3,
@@ -10611,7 +10895,11 @@ window.KRX_DATA = {
               "stop10": 3308,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.7
+              "atr": 4.7,
+              "entryMode": "즉시·분할 가능",
+              "entryOverheated": false,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             },
             {
               "rank": 4,
@@ -10627,7 +10915,11 @@ window.KRX_DATA = {
               "stop10": 40365,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.8
+              "atr": 4.8,
+              "entryMode": "눌림 대기",
+              "entryOverheated": true,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             },
             {
               "rank": 5,
@@ -10643,7 +10935,11 @@ window.KRX_DATA = {
               "stop10": 79380,
               "holdA": "10거래일",
               "holdB": "15거래일",
-              "atr": 4.0
+              "atr": 4.0,
+              "entryMode": "즉시·분할 가능",
+              "entryOverheated": false,
+              "eligibilityStatus": "통과",
+              "entryBlockedSignal": false
             }
           ]
         }
@@ -11430,18 +11726,18 @@ window.KRX_DATA = {
   },
   "manifest": {
     "schemaVersion": 4,
-    "run_id": 13,
-    "snapshot_id": "20261223T073220-r13-ba9ca6",
-    "generatedAt": "2026-12-23T07:32:20+09:00",
+    "run_id": 15,
+    "snapshot_id": "20261223T083809-r15-33ded7",
+    "generatedAt": "2026-12-23T08:38:09+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-22",
     "baseDateLabel": "12/22(화) 종가 기준",
     "session": "close",
     "sessionLabel": "종가 확정",
     "sessionAsOf": "2026-12-22T15:30:00+09:00",
-    "updatedAt": "2026-12-23T07:32:20+09:00",
-    "status": "partial",
-    "partial": true,
+    "updatedAt": "2026-12-23T08:38:09+09:00",
+    "status": "ok",
+    "partial": false,
     "stale": false,
     "staleBusinessDays": 1,
     "staleThresholdBusinessDays": 2,
@@ -11478,12 +11774,7 @@ window.KRX_DATA = {
       "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
       "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
     ],
-    "warnings": [
-      "v4 일부 종목 미계산 1건 — 확인 불가 또는 직전 값 유지",
-      "A 사피엔반도체(452430) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.2배 · (고가−종가)/종가 2.7% · 확정 전 수치일 수 있음",
-      "A 인텔리안테크(189300) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.3배 · (고가−종가)/종가 3.3% · 확정 전 수치일 수 있음",
-      "A DSC인베스트먼트(241520) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 10.2배 · (고가−종가)/종가 7.2% · 확정 전 수치일 수 있음"
-    ],
+    "warnings": [],
     "coverage": {
       "total": 10,
       "overall": 100.0,
@@ -11600,14 +11891,7 @@ window.KRX_DATA = {
       },
       "missingQuotes": []
     },
-    "symbolErrors": [
-      {
-        "code": "445680",
-        "name": "큐리옥스바이오시스템즈",
-        "error": "일봉 무결성 오류 — 확인 불가(비정상 가격 2023-09-01 (시 0 · 고 0 · 저 0 · 종 30458) — 봉 제외; 비정상 가격 2023-09-05 (시 0 · 고 0 · 저 0 · 종 31808) — 봉 제외)",
-        "stage": "v4"
-      }
-    ],
+    "symbolErrors": [],
     "components": {
       "morning": {
         "checks": 0,
@@ -11618,23 +11902,16 @@ window.KRX_DATA = {
         "openTime": "09:00"
       },
       "charts": {
-        "skipped": false,
+        "skipped": true,
         "changed": 0,
         "failed": 0
       },
       "v4": {
-        "skipped": false,
-        "ok": true,
-        "eligibility": {
-          "passed": 10,
-          "excluded": 0,
-          "unverified": 0,
-          "removed": 0,
-          "entryBlocked": 0
-        }
+        "skipped": true,
+        "ok": null
       },
       "quotes": {
-        "changed": 10,
+        "changed": 0,
         "staleIgnored": 0,
         "outsideSessionIgnored": 0,
         "codes": 45
@@ -11649,6 +11926,12 @@ window.KRX_DATA = {
         "overall": 100.0,
         "total": 10
       },
+      "sensitivity": {
+        "changed": 1,
+        "computed": [
+          "2026-12-21"
+        ]
+      },
       "riskState": {
         "halt_state": "normal",
         "peak_equity": null,
@@ -11658,7 +11941,7 @@ window.KRX_DATA = {
         "resume_blocked": false,
         "resume_block_reason": null,
         "transitions": 0,
-        "snapshot_id": "20261223T073220-r13-ba9ca6"
+        "snapshot_id": "20261223T083809-r15-33ded7"
       }
     },
     "validation": {
@@ -11676,11 +11959,11 @@ window.KRX_DATA = {
       "halt_reason": null,
       "resumeCooldownDays": 10,
       "transitions": 0,
-      "snapshot_id": "20261223T073220-r13-ba9ca6"
+      "snapshot_id": "20261223T083809-r15-33ded7"
     }
   },
-  "snapshot_id": "20261223T073220-r13-ba9ca6",
-  "run_id": 13,
+  "snapshot_id": "20261223T083809-r15-33ded7",
+  "run_id": 15,
   "riskState": {
     "schemaVersion": 2,
     "model": "split-peak-hysteresis-v3",
@@ -11739,9 +12022,9 @@ window.KRX_DATA = {
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261223T073220-r13-ba9ca6",
+    "snapshot_id": "20261223T083809-r15-33ded7",
     "initialized_at": "2026-12-22T10:10:39+09:00",
-    "last_evaluated_at": "2026-12-23T07:32:20+09:00",
+    "last_evaluated_at": "2026-12-23T08:38:09+09:00",
     "last_evaluation_date": "2026-12-22",
     "evaluated_trades": 0,
     "resume_guard": {
@@ -11750,7 +12033,7 @@ window.KRX_DATA = {
       "required_date": null,
       "latest_observation_at": "2026-12-22T15:30:00+09:00",
       "latest_observation_date": "2026-12-22",
-      "checked_at": "2026-12-23T07:32:20+09:00"
+      "checked_at": "2026-12-23T08:38:09+09:00"
     },
     "transitions": []
   },
@@ -11837,9 +12120,23 @@ window.KRX_DATA = {
   },
   "summary": {
     "schemaVersion": 2,
-    "dataVersion": "20261223T073220-r13-ba9ca6",
+    "dataVersion": "20261223T083809-r15-33ded7",
     "asOf": "2026-12-22T15:30:00+09:00",
-    "expiresAt": "2026-12-23T08:52:00+09:00",
+    "nextUpdateAt": "2026-12-23T08:52:00+09:00",
+    "expiresAt": "2026-12-23T17:55:00+09:00",
+    "expiresRule": "만료 = 기준일 다음 KRX 거래일의 저녁 재분석 예정 시각 · 다음 갱신 예정보다 최소 60분 뒤",
+    "dataQuality": {
+      "status": "ok",
+      "checked": 5,
+      "total": 5,
+      "label": "데이터 검사 5/5 완료"
+    },
+    "eligibility": {
+      "status": "blocked",
+      "eligibleCount": 0,
+      "waitCount": 1,
+      "reason": "매수 금지 · 파이프라인 검증 전용"
+    },
     "status": "rejected",
     "reason": "EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용"
   },

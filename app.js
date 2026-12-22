@@ -3474,21 +3474,47 @@
     return list[0];
   }
 
+  function sensOf(entry) {
+    var s = entry && entry.sensitivity;
+    return (s && typeof s === "object" && s.tracks && typeof s.tracks === "object") ? s : null;
+  }
+
   function histRowsFor(entry, trackId) {
     var t = ((entry || {}).tracks || {})[trackId] || {};
+    var sens = sensOf(entry);
+    var sret = null, sclose = {}, evalDate = "";
+    if (sens && sens.tracks && sens.tracks[trackId] && Array.isArray(sens.tracks[trackId].returns)) {
+      sret = {};
+      sens.tracks[trackId].returns.forEach(function (x) {
+        if (x && x.code != null && typeof x.ret === "number") {
+          sret[String(x.code)] = x.ret;
+          if (typeof x.close === "number" && x.close > 0) sclose[String(x.code)] = x.close;
+        }
+      });
+      evalDate = String(sens.evalDate || "");
+    }
     return (t.picks || []).map(function (p) {
-      var q = quoteFor(p.code) || {};
+      var code = String(p.code || "");
+      var q = quoteFor(code) || {};
       var cur = Number(q.price) || 0;
       var base = Number(p.close) || 0;
       var stop = Number(trackId === "B" ? (p.stop7 || p.stop) : p.stop) || 0;
       var target = Number(p.target) || 0;
       var ret = (cur && base) ? (cur / base - 1) * 100 : null;
+      var qLabel = q.label || q.date || "";
+      /* 확정 종가 기준 민감도 진단이 있으면 그 수익률을 그대로 쓴다(다음 거래일 확정종가) */
+      if (sret && Object.prototype.hasOwnProperty.call(sret, code)) {
+        ret = sret[code];
+        if (sclose[code]) cur = sclose[code];
+        else if (base) cur = base * (1 + ret / 100);
+        qLabel = evalDate ? (evalDate.slice(5).replace("-", "/") + " 확정종가") : "확정종가";
+      }
       var verdict = "진행중";
       if (!cur) verdict = "시세 없음";
       else if (target && cur >= target) verdict = "목표 도달";
       else if (stop && cur <= stop) verdict = "손절";
       return { p: p, cur: cur, base: base, stop: stop, target: target, ret: ret,
-               verdict: verdict, qLabel: q.label || q.date || "" };
+               verdict: verdict, qLabel: qLabel };
     });
   }
 
@@ -3580,6 +3606,103 @@
     return bits.join(" · ");
   }
 
+  /* ---- 2026-12-23 P1: 성적표 민감도 진단 카드 ----------------------------------
+     평균·중앙값·최대 기여 1종목·ex-top1(그 종목 제외 평균)을 한눈에 — 1종목이 만든 착시를 걷어낸다.
+     ex-top1·중앙값은 민감도 진단용이며 실현 성적 대체값이 아니다. */
+  function sensTrackOneLiner(tk, t) {
+    if (!t || t.avg === null || t.avg === undefined) return "";
+    var s = "Track " + tk + " 평균 " + pct(t.avg);
+    if (t.top) {
+      s += " — " + t.top.name + "(" + pct(t.top.ret) + ") 한 종목을 빼면 " + pct(t.exTop1);
+      if (Number(t.avg) > 0 && Number(t.exTop1) < 0) s += " (플러스→마이너스 전환: 이 한 종목 몫)";
+      else if (Number(t.avg) < 0 && Number(t.exTop1) > 0) s += " (마이너스→플러스 전환: 이 한 종목 몫)";
+    }
+    return s;
+  }
+  function sensitivityCardHtml(sel, list) {
+    var sens = sensOf(sel);
+    var showing = sel;
+    var preNote = "";
+    if (!sens) {
+      var isCurrent = String((D.meta || {}).baseDate || "") === String(sel.date || "");
+      if (isCurrent) {
+        for (var i = 0; i < list.length; i++) {
+          if (sensOf(list[i])) { sens = sensOf(list[i]); showing = list[i]; break; }
+        }
+        if (sens) {
+          preNote = "선택한 " + sel.date + " 기준일은 아직 평가 전이에요(다음 거래일 종가가 나오면 계산). 아래는 가장 최근에 계산된 " +
+            showing.date + " → " + String(sens.evalDate || "") + " 성적이에요.";
+        }
+      }
+    }
+    var discTxt = "ex-top1·중앙값은 민감도 진단용 — 실현 성적 대체값 아님.";
+    if (sens && sens.disclaimer) discTxt = String(sens.disclaimer);
+    if (discTxt.indexOf("실현 성적 대체값 아님") < 0) discTxt = "ex-top1·중앙값은 민감도 진단용 — 실현 성적 대체값 아님.";
+    var head = '<div class="card-head"><h2>🎯 실제 성적 · 민감도 진단</h2><span class="aside">' +
+      esc(showing.date) + ' 신호 → 다음 거래일 종가</span></div>';
+    if (!sens) {
+      var msg = String((D.meta || {}).baseDate || "") === String(sel.date || "")
+        ? "다음 거래일 종가가 나오면 계산돼요 — 지금은 평가 전이에요."
+        : "이 기준일은 종목별 수익률 근거가 없어 민감도 진단을 계산하지 못했어요 — 미확인(—).";
+      return '<div class="card" id="sensCard" data-sens="none">' + head +
+        '<p class="tiny muted" style="margin:0 0 6px">' + esc(msg) + '</p>' +
+        '<div class="note"><b>' + esc(discTxt) + '</b> 평균 하나만 보면 1종목이 만든 결과를 전략 성적으로 오해할 수 있어요.</div>' +
+      '</div>';
+    }
+    var tA = sens.tracks.A || {}, tB = sens.tracks.B || {};
+    function topTxt(t) {
+      if (!t || !t.top) return "—";
+      return esc(t.top.name) + ' <span class="num ' + signCls(t.top.ret) + '">' + pct(t.top.ret) + '</span>';
+    }
+    function entryTxt(t) {
+      var e = (t && t.entry) || {};
+      if (e.eligibleN === null || e.eligibleN === undefined) return '<span class="muted">미확인</span>';
+      return esc(e.note || ("진입 가능 " + e.eligibleN));
+    }
+    function both(t, fn) {
+      return '<td class="r num">' + fn(tA) + '</td><td class="r num">' + fn(tB) + '</td>';
+    }
+    var rows = [];
+    function srow(label, a, b, raw) {
+      rows.push('<tr><td>' + esc(label) + '</td><td class="r num' + (raw ? '' : '') + '">' + a + '</td><td class="r num">' + b + '</td></tr>');
+    }
+    srow("평균 (비용 전)", pct(tA.avg), pct(tB.avg));
+    srow("중앙값 (median)", pct(tA.median), pct(tB.median));
+    srow("최대 기여 1종목", topTxt(tA), topTxt(tB), true);
+    srow("ex-top1 (그 1종목 제외 평균)", '<b>' + pct(tA.exTop1) + '</b>', '<b>' + pct(tB.exTop1) + '</b>');
+    srow("비용 후 평균 (0.30% / 0.35%)", pct(tA.avgNet30) + ' / ' + pct(tA.avgNet35), pct(tB.avgNet30) + ' / ' + pct(tB.avgNet35));
+    srow("진입 가능 N", entryTxt(tA), entryTxt(tB), true);
+    srow("진입 규칙", esc(tA.entryRule || "—"), esc(tB.entryRule || "—"), true);
+    var ca = sens.costAssumption || {};
+    var costTxt = "비용 가정: 왕복 " + Number(ca.basePct != null ? ca.basePct : COST_PCT).toFixed(2) + "% / " +
+      Number(ca.altPct != null ? ca.altPct : COST_PCT_ALT).toFixed(2) + "% 민감도" + (ca.note ? " · " + ca.note : "");
+    function returnsLine(tk, t) {
+      var rs = (t && Array.isArray(t.returns)) ? t.returns : [];
+      if (!rs.length) return "";
+      return '<div class="tiny muted" style="margin-top:4px;line-height:1.6"><b>Track ' + tk + ' 종목별</b> — ' +
+        rs.map(function (x) { return esc(x.name) + ' <span class="num ' + signCls(x.ret) + '">' + pct(x.ret) + '</span>'; }).join(" · ") + '</div>';
+    }
+    var oneA = sensTrackOneLiner("A", tA), oneB = sensTrackOneLiner("B", tB);
+    return '<div class="card" id="sensCard" data-sens="ok">' + head +
+      (preNote ? '<p class="tiny" style="margin:0 0 6px;color:var(--t-warn)">' + esc(preNote) + '</p>' : '') +
+      '<p class="tiny muted" style="margin:0 0 8px"><b>' + esc(sens.priceBasis || '') + '</b>' +
+        ' · 신호 시각 ' + esc(kstWhenLabel(sens.signalAt) || "—") +
+        ' · 평가 시각 ' + esc(kstWhenLabel(sens.evalAt) || "—") +
+        (sens.scope ? ' · ' + esc(sens.scope) : '') + '</p>' +
+      (oneA || oneB ? '<div class="note" style="margin:0 0 8px"><b>한눈에</b><br>' +
+        (oneA ? esc(oneA) + '<br>' : '') + (oneB ? esc(oneB) : '') + '</div>' : '') +
+      '<div class="tbl-wrap"><table class="min cmp sens-tbl"><thead><tr>' +
+        '<th>지표</th><th class="r">Track A ' + roleBadge("A", true) + '</th><th class="r">Track B ' + roleBadge("B", true) + '</th>' +
+      '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>' +
+      '<p class="tiny muted" style="margin:6px 0 0">' + esc(costTxt) + '</p>' +
+      returnsLine("A", tA) + returnsLine("B", tB) +
+      '<div class="note" style="margin-top:8px"><b>' + esc(discTxt) + '</b> ' +
+        esc(sens.topBasisNote || "최대 기여 = 평균 대비 |기여|가 가장 큰 1종목(± 모두 포함)") + '.' +
+        ' 평균 하나만 보면 1종목이 만든 결과를 전략 성적으로 오해할 수 있으므로 중앙값과 ex-top1을 같이 봅니다.</div>' +
+      '<p class="tiny muted" style="margin:6px 0 0">' + esc(sens.source ? ('계산 근거: ' + sens.source) : '') + '</p>' +
+    '</div>';
+  }
+
   function renderHistory() {
     var box = $("#historyBox");
     if (!box) return;
@@ -3620,7 +3743,7 @@
           '<td class="r num">' + (r.cur ? nf(r.cur) : "—") +
             '<div class="tiny ' + signCls(r.ret) + ' nw">' + (r.ret === null ? "—" : pct(r.ret)) + '</div>' +
             (r.ret === null ? '' : '<div class="tiny muted nw">비용후 ' + pct(r.ret - COST_PCT) + '</div>') +
-            '<div class="tiny muted nw">' + esc(mmdd(r.q && r.q.date ? r.q.date : "")) + '</div></td>' +
+            '<div class="tiny muted nw">' + esc(r.qLabel || (r.q && r.q.date ? r.q.date : "")) + '</div></td>' +
           '<td class="c">' + histPill(r.verdict) + '</td>' +
         '</tr>');
       });
@@ -3762,6 +3885,7 @@
         '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>' +
         '<p class="tiny muted" style="margin:8px 0 0">판정은 현재가를 목표가·손절가와 비교한 잠정치입니다. 저녁 재분석이 확정 판정(review)을 넣으면 그 값이 우선합니다.</p>' +
       '</div>' +
+      sensitivityCardHtml(sel, list) +
       '<div class="card scorecard" id="scorecardCard">' +
         '<div class="card-head"><h2>📊 Track A vs Track B 통일 성적표</h2><span class="aside">같은 체결 가정 · 2년 검증 + 실전 누적</span></div>' +
         '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선)으로 나란히 비교합니다. 2년 백테스트는 기존 기준 <b>왕복 0.23%</b> 차감값이며, 2026-12-22 개선판의 기본 가정은 <b>왕복 0.30%</b>(세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p)이고 <b>0.35% 민감도</b>를 병기합니다. 워크포워드(6개월×4구간 · 파라미터 고정)와 비용 스트레스(0.23 → 0.30 → 0.345 → 0.35 → 0.46%)는 2년 원본 데이터(1,166종목)로 실측한 값입니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다.</p>' +
@@ -4230,6 +4354,23 @@
     else s = s.replace(" ", "T") + "+09:00";
     return Date.parse(s);
   }
+  function kstWhenLabel(v) {
+    var ms = (typeof v === "number") ? v : parseKstMillis(v);
+    if (isNaN(ms)) return "";
+    var d = new Date(ms + 9 * 3600 * 1000);
+    var wd = ["일", "월", "화", "수", "목", "금", "토"][d.getUTCDay()];
+    var hh = String(d.getUTCHours()); if (hh.length < 2) hh = "0" + hh;
+    var mi = String(d.getUTCMinutes()); if (mi.length < 2) mi = "0" + mi;
+    return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "(" + wd + ") " + hh + ":" + mi;
+  }
+  function kstHhmm(v) {
+    var ms = (typeof v === "number") ? v : parseKstMillis(v);
+    if (isNaN(ms)) return "";
+    var d = new Date(ms + 9 * 3600 * 1000);
+    var hh = String(d.getUTCHours()); if (hh.length < 2) hh = "0" + hh;
+    var mi = String(d.getUTCMinutes()); if (mi.length < 2) mi = "0" + mi;
+    return hh + ":" + mi;
+  }
   function baseDayLabel() {
     var base = String(((D.meta || {}).baseDate) || "").slice(0, 10);
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(base);
@@ -4273,7 +4414,9 @@
     return { ok: true, why: "" };
   }
 
-  /* 상태 요약 — 확인 완료 / 만료 / 미확인 3분리 (요약 schemaVersion · dataVersion · expiresAt 가드) */
+  /* 상태 요약 — 확인 완료 / 갱신 지연 / 만료 / 미확인 4분리
+     · nextUpdateAt = 다음 갱신 예정 시각 · expiresAt = 데이터 신선도 만료 시각(둘을 분리해 저장)
+     · nextUpdateAt 만 지나고 expiresAt 전이면 '갱신 지연'(신선도 유지), expiresAt 도 지나면 '만료' */
   function dataSummaryState() {
     var meta = D.meta || {};
     var priceDate = String(meta.baseDateLabel || "").replace(/\s*기준\s*$/, "").trim()
@@ -4281,7 +4424,7 @@
     var res = {
       key: "unknown", label: "미확인", sub: "정보 확인 못 함", why: "",
       priceDate: priceDate, priceWord: "미확인", baseDay: baseDayLabel(),
-      expiresAt: null, asOf: null, dataVersion: "", schemaVersion: null, reason: ""
+      nextUpdateAt: null, expiresAt: null, expiresRule: "", asOf: null, dataVersion: "", schemaVersion: null, reason: ""
     };
     if (!meta.baseDate) { res.why = "기준 자료가 없습니다"; return res; }
     if (SNAP.blocked) { res.why = "자료가 서로 맞지 않아 표시를 멈췄습니다"; return res; }
@@ -4290,7 +4433,9 @@
     res.schemaVersion = s.schemaVersion;
     res.dataVersion = String(s.dataVersion || "");
     res.asOf = s.asOf || null;
+    res.nextUpdateAt = s.nextUpdateAt || null;
     res.expiresAt = s.expiresAt || null;
+    res.expiresRule = String(s.expiresRule || "");
     res.reason = String(s.reason || "");
     if (Number(s.schemaVersion) !== SUMMARY_SCHEMA_EXPECTED) {
       res.why = "화면과 자료 버전이 달라요 (화면 v" + SUMMARY_SCHEMA_EXPECTED + " · 자료 v" + String(s.schemaVersion) + ")";
@@ -4299,19 +4444,26 @@
     if (!s.dataVersion || (D.snapshot_id && String(s.dataVersion) !== String(D.snapshot_id))) {
       res.why = "자료 번호가 서로 맞지 않아요"; return res;
     }
-    if (!s.expiresAt) { res.why = "다음 확인 시각 정보가 없어요"; return res; }
+    if (!s.expiresAt) { res.why = "데이터 신선도 만료 시각 정보가 없어요"; return res; }
     var info = simpleDataInfo();
     if (!info.ok) { res.why = info.why; return res; }
     var exp = parseKstMillis(s.expiresAt);
-    if (isNaN(exp)) { res.why = "다음 확인 시각을 읽지 못했어요"; return res; }
+    if (isNaN(exp)) { res.why = "데이터 신선도 만료 시각을 읽지 못했어요"; return res; }
     /* 기기 시계가 자료 시각(asOf)보다 이르면 시각을 믿지 않는다 — 오래된 화면이 '확인 완료'로 보이지 않게 */
     var asOfMs = parseKstMillis(s.asOf);
     if (!isNaN(asOfMs) && Date.now() + 10 * 60 * 1000 < asOfMs) {
       res.why = "기기 시계가 자료 시각보다 이르러 시각을 확인하지 못했어요"; return res;
     }
-    if (Date.now() > exp) {
-      res.key = "expired"; res.label = "만료"; res.sub = "다음 확인 시각 경과"; res.priceWord = "만료";
-      res.why = "다음 확인 시각(" + (nextRunInfo() ? nextRunInfo().when : String(s.expiresAt)) + ")이 지났어요";
+    var nowMs = Date.now();
+    if (nowMs > exp) {
+      res.key = "expired"; res.label = "만료"; res.sub = "데이터 신선도 만료 시각 경과"; res.priceWord = "만료";
+      res.why = "데이터 신선도 만료 시각(" + kstWhenLabel(s.expiresAt) + ")이 지났어요";
+      return res;
+    }
+    var nxt = s.nextUpdateAt ? parseKstMillis(s.nextUpdateAt) : NaN;
+    if (!isNaN(nxt) && nowMs > nxt) {
+      res.key = "delay"; res.label = "갱신 지연"; res.sub = "갱신 예정 시각 경과 · 신선도 유지"; res.priceWord = "확인됨";
+      res.why = "다음 갱신 예정(" + kstWhenLabel(s.nextUpdateAt) + ")이 지났지만 데이터 신선도는 유지되고 있어요";
       return res;
     }
     res.key = "ok"; res.label = "확인 완료"; res.sub = ""; res.priceWord = "확인됨"; res.why = "";
@@ -4369,6 +4521,18 @@
     return "아직은 지켜보기만 하는 후보예요.";
   }
 
+  /* 두 축(데이터 검사 완료 · 진입 가능)에서 파생한 요약 — 진입 후보 0개일 때 '통과' 단독 문구 금지(2026-12-23 P1) */
+  function examTwoAxisText(n) {
+    var s = (D.summary && typeof D.summary === "object") ? D.summary : {};
+    var dq = (s.dataQuality && typeof s.dataQuality === "object") ? s.dataQuality : null;
+    var el = (s.eligibility && typeof s.eligibility === "object") ? s.eligibility : null;
+    var total = (dq && typeof dq.total === "number") ? dq.total : n;
+    var checked = (dq && typeof dq.checked === "number") ? dq.checked : n;
+    var dqWord = dq ? ("데이터 검사 " + checked + "/" + total + " 완료") : ("검사 " + n + "개 완료");
+    var cnt = (el && typeof el.eligibleCount === "number") ? el.eligibleCount : 0;
+    return dqWord + " · 진입 후보 " + cnt + "개";
+  }
+
   /* 검사 결과 요약 — 'N개 모두 확인 못 해 제외' 등 (결측 vs 기준 미달 구분) */
   function examResultInfo() {
     var list = watchedPicks();
@@ -4387,7 +4551,7 @@
     else if (nofail > 0) text = n + "개 중 " + nofail + "개 확인 못 해 제외";
     else if (excluded === n) text = n + "개 모두 제외";
     else if (excluded > 0) text = n + "개 중 " + excluded + "개 제외";
-    else text = n + "개 모두 통과";
+    else text = examTwoAxisText(n);
     var allOut = excluded === n;
     var linkLabel = "검사한 종목 " + n + "개" + (allOut ? " (모두 제외)" : (excluded ? " (제외 " + excluded + "개)" : ""));
     return { n: n, nofail: nofail, excluded: excluded, text: text, linkLabel: linkLabel, allExcluded: allOut };
@@ -4431,10 +4595,10 @@
     return c;
   }
 
-  /* 오늘 결론 — 딱 3가지 상태 (ok: 중립 문구 / unknown: 판단 불가 / expired: 판단 불가 + 시각 경과) */
+  /* 오늘 결론 — 딱 3가지 상태 (ok·delay: 중립 문구 / unknown: 판단 불가 / expired: 판단 불가 + 시각 경과) */
   function todayVerdictInfo() {
     var st = dataSummaryState();
-    if (st.key !== "ok") {
+    if (st.key !== "ok" && st.key !== "delay") {
       return { key: "unknown", icon: "❓", title: "판단할 수 없어요", sub: st.sub, why: st.why, state: st };
     }
     var watched = watchedPicks();
@@ -4453,7 +4617,7 @@
   function todayExamText() {
     var st = dataSummaryState();
     var ex = examResultInfo();
-    if (st.key === "ok") return ex.text;
+    if (st.key === "ok" || st.key === "delay") return ex.text;
     var day = st.baseDay || "";
     return (day ? day + " 기준 · " : "") + ex.text;
   }
@@ -4461,10 +4625,19 @@
     var info = nextRunInfo();
     return info ? info.when : "예정 없음";
   }
+  function nextUpdateLabel() {
+    var s = (D.summary && typeof D.summary === "object") ? D.summary : {};
+    if (s.nextUpdateAt) { var l = kstWhenLabel(s.nextUpdateAt); if (l) return l; }
+    return nextRunText();
+  }
   function todayNextText() {
     var st = dataSummaryState();
-    var base = nextRunText();
+    var base = nextUpdateLabel();
     if (st.key === "expired") return base === "예정 없음" ? "다음 확인 시각 지남" : base + " · 지남";
+    if (st.key === "delay") {
+      var hh = st.nextUpdateAt ? kstHhmm(st.nextUpdateAt) : "";
+      return (hh || base) + " · 갱신 지연(신선도 유지)";
+    }
     if (st.key === "unknown") return base === "예정 없음" ? "예정 없음 (미확인)" : base + " (미확인)";
     return base;
   }
@@ -4579,15 +4752,30 @@
     if (!box) return;
     st = st || dataSummaryState();
     var meta = D.meta || {};
-    var expTxt = nextRunText();
     var expExpired = st.key === "expired";
+    var expDelayed = st.key === "delay";
+    var s = (D.summary && typeof D.summary === "object") ? D.summary : {};
+    var dq = (s.dataQuality && typeof s.dataQuality === "object") ? s.dataQuality : null;
+    var el = (s.eligibility && typeof s.eligibility === "object") ? s.eligibility : null;
+    var nextTxt = nextUpdateLabel();
+    var expTxt = st.expiresAt ? kstWhenLabel(st.expiresAt) : "—";
+    var dqTxt = dq ? String(dq.label || ("데이터 검사 " + (dq.checked != null ? dq.checked : "—") + "/" + (dq.total != null ? dq.total : "—"))) : "미확인";
+    var elTxt = "—";
+    if (el) {
+      elTxt = "진입 후보 " + (el.eligibleCount != null ? el.eligibleCount : "—") + "개" + (el.reason ? " · " + el.reason : "");
+    }
     function row(k, v) { return '<tr><th style="color:var(--dim);font-weight:600;vertical-align:top">' + esc(k) + '</th><td class="tiny">' + v + '</td></tr>'; }
     var rows = [
       row("지금 상태", '<span class="ds-pill" data-state="' + st.key + '">' + esc(st.label) + '</span>' +
         (st.why ? ' <span class="tiny muted">' + esc(st.why) + '</span>' : "")),
       row("가격 날짜", esc(st.priceDate || "—") + ' <span class="tiny muted">(' + esc(st.priceWord) + ')</span>'),
-      row("다음 확인", esc(expTxt) + (expExpired ? ' <span class="pill sm up">지남</span>' : "") +
-        (st.expiresAt ? ' <span class="tiny muted">· ' + esc(String(st.expiresAt).replace("T", " ").slice(0, 16)) + ' (KST) 기준</span>' : "")),
+      row("다음 갱신 예정", esc(nextTxt) +
+        (expDelayed ? ' <span class="pill sm up">갱신 지연</span>' : (expExpired ? ' <span class="pill sm up">지남</span>' : "")) +
+        (st.nextUpdateAt ? ' <span class="tiny muted">· ' + esc(String(st.nextUpdateAt).replace("T", " ").slice(0, 16)) + ' (KST)</span>' : "")),
+      row("데이터 신선도 만료", esc(expTxt) + (expExpired ? ' <span class="pill sm up">지남</span>' : "") +
+        (st.expiresRule ? ' <span class="tiny muted">· ' + esc(st.expiresRule) + '</span>' : "")),
+      row("데이터 검사 (품질)", esc(dqTxt) + (dq && dq.status ? ' <span class="tiny muted">· ' + esc(String(dq.status)) + '</span>' : "")),
+      row("진입 가능 (자격)", esc(elTxt) + (el && el.status ? ' <span class="tiny muted">· ' + esc(String(el.status)) + '</span>' : "")),
       row("마지막 확인 시각", esc(String(st.asOf || meta.updatedAt || "—").replace("T", " ").slice(0, 16))),
       row("자료 버전", '<b>' + esc(st.dataVersion || D.snapshot_id || "—") + '</b>' +
         (st.schemaVersion != null ? ' <span class="tiny muted">· schema v' + esc(String(st.schemaVersion)) + ' (화면 기대 v' + SUMMARY_SCHEMA_EXPECTED + ')</span>' : "")),
@@ -4597,9 +4785,10 @@
       '<div class="card" id="dataStateCard">' +
         '<div class="card-head"><h2>데이터 상태</h2><span class="aside">요약 schema v' + SUMMARY_SCHEMA_EXPECTED + '</span></div>' +
         '<div class="tbl-wrap"><table class="min"><tbody>' + rows + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">화면과 자료 버전이 다르거나(구형 캐시 포함) 다음 확인 시각이 지나면, ' +
+        '<p class="tiny muted" style="margin:8px 0 0">화면과 자료 버전이 다르거나(구형 캐시 포함) 데이터 신선도 만료 시각이 지나면, ' +
           '결론을 <b>❓ 판단할 수 없어요</b>로 바꾸고 지난 검사 결과는 <b>기준일을 붙여 참고로</b> 남깁니다. ' +
-          '값 자체는 숨기지 않고 <b>마지막 확인 시각</b>과 <b>지금 확인 가능한지</b>를 나눠 보여 줍니다.</p>' +
+          '값 자체는 숨기지 않고 <b>마지막 확인 시각</b>과 <b>지금 확인 가능한지</b>를 나눠 보여 줍니다. ' +
+          '다음 갱신 예정 시각만 지나고 신선도 만료 전이면 <b>갱신 지연(신선도 유지)</b>으로 따로 표시합니다.</p>' +
       '</div>';
   }
 

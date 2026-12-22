@@ -833,6 +833,21 @@ def _md_label(date_str):
         return f"{date_str} 종가 기준"
 
 
+def _snap_entry_signals(p):
+    """신호 시점의 진입 가능 정보 — 성적표 민감도 진단의 '진입 가능 N' 근거(사후 정보 섞지 않음)."""
+    el = p.get("eligibility") if isinstance(p.get("eligibility"), dict) else {}
+    pb = p.get("pullbackEntry") if isinstance(p.get("pullbackEntry"), dict) else {}
+    st = str(el.get("status") or "")
+    out = {
+        "entryMode": (str(pb.get("mode") or "") or None),
+        "entryOverheated": (bool(pb.get("overheated")) if pb else None),
+        "eligibilityStatus": (st or None),
+        "entryBlockedSignal": bool(p.get("eligibilityBlocked") is True or p.get("entryBlocked") is True
+                                    or p.get("heatBlocked") is True or st in ("확인 불가", "제외")),
+    }
+    return out
+
+
 def snapshot_entry(data, date, label=None):
     """현재 tracks 의 TOP 5 를 history 항목으로 만듭니다."""
     entry = {"date": date, "label": label or _md_label(date), "status": "진행중", "asOf": date,
@@ -843,7 +858,11 @@ def snapshot_entry(data, date, label=None):
         for p in tr.get("picks") or []:
             if not isinstance(p, dict):
                 continue
-            picks.append({k: p.get(k) for k in SNAP_FIELDS if k in p})
+            snap = {k: p.get(k) for k in SNAP_FIELDS if k in p}
+            for k, v in _snap_entry_signals(p).items():
+                if v is not None:
+                    snap[k] = v
+            picks.append(snap)
         rule = dict(RULES[track])
         if isinstance(tr.get("rule"), dict):
             for k in ("target", "stop", "hold"):
@@ -889,6 +908,271 @@ def sort_history(data):
     hist = data.get("history")
     if isinstance(hist, list):
         data["history"] = sorted(hist, key=lambda h: str(h.get("date") or ""))
+
+
+# ------------------------------------------------------------------ 성적표 민감도 진단 (2026-12-23 P1)
+# 평균·중앙값·최대 기여 1종목·ex-top1 — 허수(1종목 의존)를 걷어내는 진단용 지표.
+# ex-top1은 민감도 진단용이며 실현 성적 대체값이 아니다.
+COST_ASSUMPTION = {"basePct": 0.30, "altPct": 0.35,
+                   "note": "왕복 거래비용 — 세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p"}
+SENS_DISCLAIMER = "ex-top1·중앙값은 민감도 진단용 — 실현 성적 대체값 아님."
+
+
+def _entry_rule_text(track, rule):
+    r = rule if isinstance(rule, dict) else {}
+    if track == "A":
+        return (f"익일 시가 진입 · 시초가 +5% 이상 진입 금지(+2~5%는 1/3) · 목표 +{r.get('target', 10)}% · "
+                f"손절 -{r.get('stop', 5)}% · 보유 {r.get('hold', 10)}거래일")
+    return (f"익일 시가 진입 · 시초가 +2% 이상 진입 금지 · 목표 +{r.get('target', 10)}% · "
+            f"손절 -{r.get('stop', 7)}% · 보유 {r.get('hold', 15)}거래일")
+
+
+def _cohort_entry_summary(picks, rejected):
+    """신호 시점 진입 가능 N — 과열·눌림 대기·분류 확인 불가·제외를 나눠 센다."""
+    if not picks:
+        return None
+    known = wait = unverified = excluded = ready = 0
+    for p in picks:
+        if not isinstance(p, dict):
+            continue
+        st = p.get("eligibilityStatus")
+        if st is None and "entryMode" not in p and "entryOverheated" not in p:
+            continue
+        known += 1
+        st = str(st or "")
+        mode = str(p.get("entryMode") or "")
+        wait_pick = (p.get("entryOverheated") is True) or bool(re.search(r"눌림|대기", mode))
+        if st == "확인 불가":
+            unverified += 1
+        elif st == "제외":
+            excluded += 1
+        if wait_pick:
+            wait += 1
+        atr = p.get("atr")
+        try:
+            atr_bad = atr is not None and float(atr) > 5
+        except (TypeError, ValueError):
+            atr_bad = False
+        if st == "통과" and p.get("entryBlockedSignal") is not True and not wait_pick and not atr_bad:
+            ready += 1
+    if known == 0:
+        return {"eligibleN": None, "waitN": None, "unverifiedN": None, "excludedN": None,
+                "readyByFilterN": None, "verificationOnly": bool(rejected),
+                "knownSignalInfo": 0, "note": "신호 시점 진입 가능 정보 미보존 — 미확인"}
+    eligible = 0 if rejected else ready
+    bits = [f"진입 가능 {eligible}" + ("(검증 전용)" if rejected and ready > 0 else "")]
+    bits.append(f"과열·눌림 대기 {wait}")
+    if unverified:
+        bits.append(f"분류 확인 불가 {unverified}")
+    if excluded:
+        bits.append(f"제외 분류 {excluded}")
+    if ready and rejected:
+        bits.append(f"필터 통과 {ready}")
+    return {"eligibleN": eligible, "readyByFilterN": ready, "waitN": wait,
+            "unverifiedN": unverified, "excludedN": excluded, "verificationOnly": bool(rejected),
+            "knownSignalInfo": known, "note": " · ".join(bits)}
+
+
+def _cohort_returns_from_postreview(entry, post):
+    """morning.postReview(다음 거래일 확정 종가) 중 이 코호트와 코드 집합이 정확히 맞는 것만 쓴다."""
+    if not isinstance(post, list) or not post:
+        return None
+    by_track = {}
+    for it in post:
+        if not isinstance(it, dict):
+            continue
+        tr = str(it.get("track") or "")
+        code = str(it.get("code") or "").strip()
+        ret = it.get("ret")
+        if tr not in ("A", "B") or not re.fullmatch(r"\d{6}", code):
+            continue
+        if not isinstance(ret, (int, float)) or isinstance(ret, bool):
+            return None
+        cl = it.get("close")
+        cl = float(cl) if isinstance(cl, (int, float)) and not isinstance(cl, bool) and cl > 0 else None
+        by_track.setdefault(tr, {})[code] = {"ret": float(ret), "close": cl}
+    out = {}
+    for tk in ("A", "B"):
+        picks = ((entry.get("tracks") or {}).get(tk) or {}).get("picks") or []
+        if not picks:
+            continue
+        m = by_track.get(tk) or {}
+        if set(m.keys()) != {str(p.get("code")) for p in picks}:
+            return None
+        out[tk] = [{"name": p.get("name"), "code": str(p.get("code")), "ret": round(m[str(p.get("code"))]["ret"], 2),
+                    "close": m[str(p.get("code"))]["close"]} for p in picks]
+    return out or None
+
+
+def _cohort_returns_from_review(entry):
+    """history 항목의 review[tk].returns(코드별 또는 숫자 배열)에서 종목별 수익률을 읽는다."""
+    out = {}
+    rv = entry.get("review") if isinstance(entry.get("review"), dict) else {}
+    for tk in ("A", "B"):
+        picks = ((entry.get("tracks") or {}).get(tk) or {}).get("picks") or []
+        if not picks:
+            continue
+        r = rv.get(tk) if isinstance(rv.get(tk), dict) else {}
+        rows = r.get("returns")
+        if not isinstance(rows, list) or not rows:
+            continue
+        codes = [str(p.get("code")) for p in picks]
+        if all(isinstance(x, dict) for x in rows):
+            m = {str(x.get("code")): x.get("ret") for x in rows}
+            if set(m.keys()) != set(codes) or not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                      for v in m.values()):
+                continue
+            out[tk] = [{"name": p.get("name"), "code": str(p.get("code")), "ret": round(float(m[str(p.get("code"))]), 2)}
+                       for p in picks]
+        elif len(rows) == len(picks) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in rows):
+            out[tk] = [{"name": p.get("name"), "code": str(p.get("code")), "ret": round(float(x), 2)}
+                       for p, x in zip(picks, rows)]
+    return out or None
+
+
+def _cohort_returns_from_quotes(data, entry):
+    """quotes 에 이 기준일보다 뒤의 같은 날 확정종가가 모든 픽에 있을 때만 종가→종가 수익률을 계산한다."""
+    d = str(entry.get("date") or "")[:10]
+    quotes = data.get("quotes") if isinstance(data.get("quotes"), dict) else {}
+    out = {}
+    eval_dates = set()
+    for tk in ("A", "B"):
+        picks = ((entry.get("tracks") or {}).get(tk) or {}).get("picks") or []
+        if not picks:
+            continue
+        rows = []
+        for p in picks:
+            q = quotes.get(str(p.get("code") or ""))
+            if not isinstance(q, dict):
+                return None, None
+            cd = str(q.get("close_date") or "")[:10]
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", cd) or cd <= d:
+                return None, None
+            try:
+                cp = float(q.get("close_price"))
+                base = float(p.get("close"))
+            except (TypeError, ValueError):
+                return None, None
+            if base <= 0 or cp <= 0:
+                return None, None
+            rows.append({"name": p.get("name"), "code": str(p.get("code")),
+                         "ret": round((cp / base - 1.0) * 100.0, 2)})
+            eval_dates.add(cd)
+        out[tk] = rows
+    if not out or len(eval_dates) != 1:
+        return None, None
+    return out, eval_dates.pop()
+
+
+def _median(vals):
+    s = sorted(vals)
+    n = len(s)
+    if not n:
+        return None
+    m = n // 2
+    return float(s[m]) if n % 2 else (float(s[m - 1]) + float(s[m])) / 2.0
+
+
+def _sens_stats(items):
+    """평균·중앙값·최대 기여(|기여| 최대 1종목)·ex-top1(그 종목 제외 평균) — 비용 전/후(0.30·0.35%)."""
+    rets = [float(x["ret"]) for x in items]
+    n = len(rets)
+    if not n:
+        return None
+    avg = sum(rets) / n
+    med = _median(rets)
+    contribs = [r - avg for r in rets]
+    idx = max(range(n), key=lambda i: abs(contribs[i]))
+    rest = [rets[i] for i in range(n) if i != idx]
+    ex = (sum(rest) / len(rest)) if rest else None
+    base_c, alt_c = COST_ASSUMPTION["basePct"], COST_ASSUMPTION["altPct"]
+    return {
+        "n": n,
+        "avg": round(avg, 2),
+        "median": round(med, 2),
+        "avgNet30": round(avg - base_c, 2),
+        "avgNet35": round(avg - alt_c, 2),
+        "top": {"name": items[idx]["name"], "code": items[idx]["code"],
+                "ret": round(rets[idx], 2), "contribution": round(contribs[idx], 2)},
+        "topBasis": "absContribution",
+        "exTop1": (round(ex, 2) if ex is not None else None),
+        "exTop1Net30": (round(ex - base_c, 2) if ex is not None else None),
+        "returns": [dict([("name", x["name"]), ("code", x["code"]), ("ret", round(float(x["ret"]), 2))] +
+                          ([("close", x["close"])] if x.get("close") is not None else [])) for x in items],
+    }
+
+
+def attach_cohort_sensitivity(data):
+    """history 각 기준일의 '신호 → 다음 거래일 종가' 민감도 진단을 계산한다.
+
+    근거가 있는 항목만 계산하고 근거가 없으면 기존 값을 그대로 둔다(화면은 '미확인' 표시 — 임의로 채우지 않음).
+    """
+    hist = data.get("history")
+    if not isinstance(hist, list):
+        return {"changed": 0, "computed": []}
+    meta = data.get("meta") or {}
+    base = str(meta.get("baseDate") or "")[:10]
+    post = ((data.get("morning") or {}).get("postReview")) if isinstance(data.get("morning"), dict) else None
+    rejected = str((data.get("verification") or {}).get("status") or "") == "rejected"
+    changed = 0
+    computed = []
+    for entry in hist:
+        if not isinstance(entry, dict):
+            continue
+        d = str(entry.get("date") or "")[:10]
+        prev = entry.get("sensitivity") if isinstance(entry.get("sensitivity"), dict) else None
+        raw = None
+        source = None
+        eval_date = None
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", base) and base > d:
+            raw = _cohort_returns_from_postreview(entry, post)
+            if raw:
+                source = "morning.postReview (다음 거래일 확정 종가)"
+                eval_date = base
+        if raw is None:
+            raw = _cohort_returns_from_review(entry)
+            if raw:
+                source = "history.review.returns"
+                eval_date = str(entry.get("evalDate") or "")[:10] or base or None
+        if raw is None:
+            raw, ed = _cohort_returns_from_quotes(data, entry)
+            if raw:
+                source = "quotes.close_price (확정 종가)"
+                eval_date = ed
+        if raw is None:
+            continue
+        tracks = {}
+        for tk in ("A", "B"):
+            if tk not in raw:
+                continue
+            picks = ((entry.get("tracks") or {}).get(tk) or {}).get("picks") or []
+            st = _sens_stats(raw[tk])
+            if st is None:
+                continue
+            rule = ((entry.get("tracks") or {}).get(tk) or {}).get("rule") or {}
+            st["entryRule"] = _entry_rule_text(tk, rule)
+            st["entry"] = _cohort_entry_summary(picks, rejected)
+            tracks[tk] = st
+        if not tracks:
+            continue
+        ev = eval_date or ""
+        sens = {
+            "signalAt": (d + "T15:30:00+09:00") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) else None,
+            "evalAt": (ev + "T15:30:00+09:00") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", ev) else None,
+            "evalDate": ev or None,
+            "priceBasis": f"{d} 확정종가 → {ev} 확정종가 (종가→종가, 비용 전)",
+            "source": source,
+            "scope": "추천 종목 단순 평균(체결 규칙·손절 미적용, 종가→종가) — 민감도 진단용",
+            "costAssumption": dict(COST_ASSUMPTION),
+            "disclaimer": SENS_DISCLAIMER,
+            "topBasisNote": "최대 기여 = 평균 대비 |기여|가 가장 큰 1종목(± 모두 포함)",
+            "tracks": tracks,
+        }
+        if prev != sens:
+            changed += 1
+        entry["sensitivity"] = sens
+        computed.append(d)
+    return {"changed": changed, "computed": computed}
 
 
 # ------------------------------------------------------------------ quotes
@@ -1763,8 +2047,145 @@ def _parse_next_when(when, ref_date):
     return dt
 
 
+FRESHNESS_GRACE_MIN = 60   # nextUpdateAt 보다 만료를 최소 이만큼 뒤로 둔다(갱신 실행 중 만료 방지)
+
+
+def _next_trading_day(date_str):
+    """YYYY-MM-DD 다음 KRX 매매거래일(date) — 주말·KRX_HOLIDAYS 제외. 해석 실패 시 None."""
+    try:
+        d = datetime.strptime(str(date_str)[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+    nd = d + timedelta(days=1)
+    for _ in range(21):
+        if _is_trading_day(nd):
+            return nd
+        nd += timedelta(days=1)
+    return None
+
+
+def _evening_clock(meta):
+    """meta.nextRuns 의 evening(저녁 재분석) 예정 시각 → (시, 분). 없으면 17:55."""
+    for r in (meta or {}).get("nextRuns") or []:
+        if isinstance(r, dict) and str(r.get("id") or "") == "evening":
+            m = re.search(r"(\d{1,2})\s*:\s*(\d{2})", str(r.get("when") or ""))
+            if m:
+                hh, mm = int(m.group(1)), int(m.group(2))
+                if 0 <= hh < 24 and 0 <= mm < 60:
+                    return hh, mm
+    return 17, 55
+
+
+def freshness_expiry(base_date, meta, next_update=None):
+    """데이터 신선도 만료 시각 — 기준일 다음 KRX 거래일의 저녁 재분석 예정 시각.
+
+    근거: 기준일 종가 데이터는 다음 거래일 장 마감(15:30)까지 신선하고, 그날 저녁 재분석(17:55)이
+    새 기준일로 갈아끼우므로 그 예정 시각을 만료로 닫는다. 아침 점검(08:52)이 한 번 실패해도
+    장중에 바로 만료로 뒤집히지 않는다. 단, 다음 갱신 예정(nextUpdateAt)보다는 최소 60분 뒤로 둔다.
+    """
+    nd = _next_trading_day(base_date)
+    if nd is None:
+        return None
+    hh, mm = _evening_clock(meta)
+    exp = datetime(nd.year, nd.month, nd.day, hh, mm, tzinfo=KST)
+    if next_update is not None and exp <= next_update:
+        exp = next_update + timedelta(minutes=FRESHNESS_GRACE_MIN)
+    return exp
+
+
+def _watched_picks(data):
+    """오늘 탭이 '검사한 종목'으로 보여 주는 Track B 관측 5종목 — 관망·차단이면 빈 목록.
+    app.js watchedPicks()/gateBlocked() 와 같은 규칙(지수 게이트 하회·entryBlocked·비노출)."""
+    B = (data.get("tracks") or {}).get("B") or {}
+    gate = ((data.get("market") or {}).get("kospiRegime") or B.get("gate"))
+    if not isinstance(gate, dict) or not gate:
+        return []
+    if not gate.get("above20Sma") or re.search(r"관망|보류|확인 불가", str(gate.get("status") or "")):
+        return []
+    if B.get("entryBlocked") is True or B.get("picksExposed") is False:
+        return []
+    picks = [p for p in (B.get("picks") or []) if isinstance(p, dict)]
+    return picks[:5]
+
+
+def _pick_entry_ready(p):
+    """제외 필터·과열/눌림 대기를 모두 통과한 '사전 필터상 즉시 가능' 후보인가."""
+    el = p.get("eligibility") if isinstance(p.get("eligibility"), dict) else {}
+    if str(el.get("status") or "") != "통과":
+        return False
+    if p.get("eligibilityBlocked") is True or p.get("entryBlocked") is True or p.get("heatBlocked") is True:
+        return False
+    atr = p.get("atr")
+    try:
+        if atr is not None and float(atr) > 5:
+            return False
+    except (TypeError, ValueError):
+        pass
+    pb = p.get("pullbackEntry") if isinstance(p.get("pullbackEntry"), dict) else {}
+    if pb.get("overheated") is True or re.search(r"눌림|대기", str(pb.get("mode") or "")):
+        return False
+    return True
+
+
+def build_data_quality(data):
+    """축 1 — 데이터 품질: 검사한 종목의 제외 분류 확인이 끝났는가(진입 가능 여부와 별개)."""
+    picks = _watched_picks(data)
+    total = len(picks)
+    if not total:
+        return {"status": "unknown", "checked": 0, "total": 0, "label": "검사한 종목 없음"}
+    checked = 0
+    for p in picks:
+        el = p.get("eligibility") if isinstance(p.get("eligibility"), dict) else {}
+        st = str(el.get("status") or "")
+        if st in ("통과", "제외") and p.get("eligibilityBlocked") is not True:
+            checked += 1
+    if checked == total:
+        status = "ok"
+    elif checked > 0:
+        status = "partial"
+    else:
+        status = "unknown"
+    label = f"데이터 검사 {checked}/{total} 완료" if checked > 0 else "데이터 검사 미완료"
+    return {"status": status, "checked": checked, "total": total, "label": label}
+
+
+def build_eligibility(data):
+    """축 2 — 진입 가능성: 검증 전용이면 후보 0(blocked), 아니면 필터 통과 수를 따로 센다."""
+    ver = data.get("verification") if isinstance(data.get("verification"), dict) else {}
+    rejected = str(ver.get("status") or VERIFY_STATUS) == "rejected"
+    picks = _watched_picks(data)
+    total = len(picks)
+    if not total:
+        return {"status": "blocked", "eligibleCount": 0, "waitCount": 0, "reason": "검사한 종목 없음(관망·비노출)"}
+    ready = sum(1 for p in picks if _pick_entry_ready(p))
+    wait = unverified = excluded = 0
+    for p in picks:
+        el = p.get("eligibility") if isinstance(p.get("eligibility"), dict) else {}
+        st = str(el.get("status") or "")
+        pb = p.get("pullbackEntry") if isinstance(p.get("pullbackEntry"), dict) else {}
+        if st == "확인 불가" or p.get("eligibilityBlocked") is True:
+            unverified += 1
+        elif st == "제외":
+            excluded += 1
+        if pb.get("overheated") is True or re.search(r"눌림|대기", str(pb.get("mode") or "")):
+            wait += 1
+    if rejected:
+        return {"status": "blocked", "eligibleCount": 0, "waitCount": wait,
+                "reason": "매수 금지 · 파이프라인 검증 전용"}
+    if ready > 0:
+        return {"status": "ok", "eligibleCount": ready, "waitCount": wait, "reason": f"진입 가능 {ready}개"}
+    if wait > 0:
+        return {"status": "wait", "eligibleCount": 0, "waitCount": wait, "reason": f"전원 과열·눌림 대기 {wait}개"}
+    if unverified:
+        return {"status": "blocked", "eligibleCount": 0, "waitCount": wait,
+                "reason": f"분류 확인 불가 {unverified}개"}
+    return {"status": "blocked", "eligibleCount": 0, "waitCount": wait,
+            "reason": (f"제외 분류 {excluded}개" if excluded else "진입 가능 종목 없음")}
+
+
 def build_summary(data, snapshot_id=None, manifest=None):
-    """화면 요약이 읽는 상태 계약 — schemaVersion · dataVersion · asOf · expiresAt · status · reason."""
+    """화면 요약이 읽는 상태 계약 — schemaVersion · dataVersion · asOf · nextUpdateAt · expiresAt ·
+    dataQuality(축 1) · eligibility(축 2) · status · reason."""
     meta = data.get("meta") or {}
     mf = manifest if isinstance(manifest, dict) else (data.get("manifest") or {})
     sid = snapshot_id or data.get("snapshot_id") or mf.get("snapshot_id") or ""
@@ -1781,6 +2202,8 @@ def build_summary(data, snapshot_id=None, manifest=None):
     runs = [r for r in (meta.get("nextRuns") or [])
             if isinstance(r, dict) and r.get("when") and r.get("status") != "done"]
     whens = sorted([d for d in (_parse_next_when(r.get("when"), ref) for r in runs) if d])
+    next_update = whens[0] if whens else None
+    exp = freshness_expiry(base, meta, next_update) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", base) else None
     ver = data.get("verification") if isinstance(data.get("verification"), dict) else {}
     status = str(ver.get("status") or VERIFY_STATUS)
     reason = ("EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용" if status == "rejected"
@@ -1789,7 +2212,12 @@ def build_summary(data, snapshot_id=None, manifest=None):
         "schemaVersion": SUMMARY_SCHEMA_VERSION,
         "dataVersion": str(sid),
         "asOf": as_of,
-        "expiresAt": iso_kst(whens[0]) if whens else None,
+        "nextUpdateAt": iso_kst(next_update) if next_update else None,
+        "expiresAt": iso_kst(exp) if exp else None,
+        "expiresRule": ("만료 = 기준일 다음 KRX 거래일의 저녁 재분석 예정 시각 · "
+                        f"다음 갱신 예정보다 최소 {FRESHNESS_GRACE_MIN}분 뒤"),
+        "dataQuality": build_data_quality(data),
+        "eligibility": build_eligibility(data),
         "status": status,
         "reason": reason,
     }
@@ -2337,6 +2765,15 @@ def main():
         if el_cov.get("unverified"):
             warnings.append(f"제외 분류 미수신·만료 {el_cov['unverified']}종목 — 후보 통과 금지(확인 불가·진입 차단)")
     components["coverage"] = {"overall": coverage.get("overall"), "total": coverage.get("total")}
+
+    # 6b-2) 성적표 민감도 진단(평균·중앙값·최대 기여·ex-top1) — 신호일 다음 거래일 확정종가 기준
+    try:
+        components["sensitivity"] = attach_cohort_sensitivity(data)
+        if components["sensitivity"].get("computed"):
+            print(f"  · 민감도 진단 계산 {','.join(components['sensitivity']['computed'])}")
+    except Exception as e:
+        warnings.append(f"민감도 진단 계산 실패: {type(e).__name__} — 직전 값 유지")
+        print(f"  ! 민감도 진단 계산 실패(계속, 직전 값 유지): {type(e).__name__}: {e}")
 
     # 6c) 규칙 상태 기계 · 전이 감사 — 고점 2개 분리 · 단계 비중 · 낡은 시세 재개 차단
     try:
