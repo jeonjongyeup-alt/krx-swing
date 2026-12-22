@@ -783,10 +783,13 @@ def main():
         check("history(P1): 카드 포함 가로 넘침 없음",
               page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"),
               page.evaluate("() => [document.documentElement.scrollWidth, window.innerWidth]"))
-        page.eval_on_selector("#sensCard", "el => el.scrollIntoView({block: 'start'})")
+        page.evaluate("""() => {
+          const el = document.getElementById('sensCard');
+          const hdr = document.getElementById('appHeader').getBoundingClientRect().height;
+          const bar = document.getElementById('detailBar').getBoundingClientRect().height;
+          window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - hdr - bar - 4));
+        }""")
         page.wait_for_timeout(150)
-        page.evaluate("() => window.scrollBy(0, -70)")
-        page.wait_for_timeout(120)
         page.screenshot(path=os.path.join(DOWNLOADS, "swing-p1-scorecard.png"))
         # 근거 없는 과거 기준일은 임의로 채우지 않고 '미확인'
         page.select_option("#histDate", "2026-12-07")

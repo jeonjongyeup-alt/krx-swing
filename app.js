@@ -3690,11 +3690,13 @@
         ' · 평가 시각 ' + esc(kstWhenLabel(sens.evalAt) || "—") +
         (sens.scope ? ' · ' + esc(sens.scope) : '') + '</p>' +
       (oneA || oneB ? '<div class="note" style="margin:0 0 8px"><b>한눈에</b><br>' +
-        (oneA ? esc(oneA) + '<br>' : '') + (oneB ? esc(oneB) : '') + '</div>' : '') +
+        (oneA ? esc(oneA) + '<br>' : '') + (oneB ? esc(oneB) : '') +
+        '<div class="tiny muted" style="margin-top:4px">※ ' + esc(discTxt) + '</div></div>' : '') +
       '<div class="tbl-wrap"><table class="min cmp sens-tbl"><thead><tr>' +
-        '<th>지표</th><th class="r">Track A ' + roleBadge("A", true) + '</th><th class="r">Track B ' + roleBadge("B", true) + '</th>' +
+        '<th>지표</th><th class="r">Track A</th><th class="r">Track B</th>' +
       '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>' +
-      '<p class="tiny muted" style="margin:6px 0 0">' + esc(costTxt) + '</p>' +
+      '<p class="tiny muted" style="margin:6px 0 0">Track A — 비교 관찰군 · Track B — 관찰 트랙 (EXP-001 기각)</p>' +
+      '<p class="tiny muted" style="margin:4px 0 0">' + esc(costTxt) + '</p>' +
       returnsLine("A", tA) + returnsLine("B", tB) +
       '<div class="note" style="margin-top:8px"><b>' + esc(discTxt) + '</b> ' +
         esc(sens.topBasisNote || "최대 기여 = 평균 대비 |기여|가 가장 큰 1종목(± 모두 포함)") + '.' +

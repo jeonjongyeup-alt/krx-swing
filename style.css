@@ -1171,7 +1171,8 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
 /* 성적표 민감도 진단 (2026-12-23 P1) */
 .sens-tbl td { word-break: keep-all; vertical-align: top; }
 .sens-tbl td:first-child { width: 32%; }
-.sens-tbl th .role-badge { margin-left: 3px; }
+.sens-tbl thead th { white-space: normal; }
+.sens-tbl th .role-badge { margin-left: 3px; display: inline-block; }
 @media (max-width: 480px) {
   .sens-tbl { font-size: calc(10.5px * var(--fs-scale, 1)); }
   .sens-tbl td, .sens-tbl th { padding: 5px 4px; }
