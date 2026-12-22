@@ -94,10 +94,10 @@ def build_app_js(src):
     # 6) 미니앱은 탭 이름을 <title>"스윙 보드"로 유지한다(동적 document.title 변경 안 함)
     t = t.replace('    document.title = (m.title || "KRX 스윙 퀀트") + " · " + (m.baseDateLabel || "");\n', "", 1)
     # 7) '이 대시보드의 데이터' 표의 잠금 안내 문구를 미니앱용으로
-    old_lock_row = ('\'<tr><th class="nw" style="color:var(--dim);font-weight:600">잠금</th>'
-                    '<td class="tiny">4자리 PIN(가림용). PIN 변경은 app.js 상단 PIN_SHA256 상수 교체</td></tr>\' +')
-    new_lock_row = ('\'<tr><th class="nw" style="color:var(--dim);font-weight:600">잠금</th>'
-                    '<td class="tiny">미니앱은 Pickle 앱 세션 안에서 열려 PIN 잠금 없이 바로 열립니다.</td></tr>\' +')
+    old_lock_row = ('\'<tr><th class="nw" style="color:var(--dim);font-weight:600">보안 · 잠금</th>'
+                    '<td class="tiny">4자리 PIN은 단순 UI 가림막(편의)일 뿐 실제 보안이 아닙니다 — 실제 보안이 필요하면 호스팅단 인증(예: Access·비밀번호)이 필요합니다. PIN 변경은 app.js 상단 PIN_SHA256 상수 교체 · 계좌·주문 기능 없음</td></tr>\' +')
+    new_lock_row = ('\'<tr><th class="nw" style="color:var(--dim);font-weight:600">보안 · 잠금</th>'
+                    '<td class="tiny">미니앱은 Pickle 앱 세션 안에서 열려 PIN 잠금 없이 바로 열립니다. (프론트엔드 PIN은 단순 UI 가림막이며 실제 보안은 호스팅단 인증이 필요합니다.) · 계좌·주문 기능 없음</td></tr>\' +')
     if old_lock_row not in t:
         raise SystemExit("잠금 안내 행을 찾지 못했습니다")
     t = t.replace(old_lock_row, new_lock_row, 1)

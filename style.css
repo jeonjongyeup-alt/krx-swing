@@ -895,6 +895,7 @@ a.mini[aria-disabled="true"] { opacity: .45; }
 .pb.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
 .pb.bad { color: var(--up); border-color: color-mix(in srgb, var(--up) 42%, transparent); background: color-mix(in srgb, var(--up) 11%, transparent); }
 .pb.neu { color: var(--dim); border-color: var(--line-2); background: var(--panel-2); }
+.pb.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 12%, transparent); }
 .min td .pb { margin-left: 3px; vertical-align: 1px; }
 
 .planbox {

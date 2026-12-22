@@ -54,24 +54,43 @@ WEEK = "월화수목금토일"
 RULES = {"A": {"target": 10, "stop": 5, "hold": 10}, "B": {"target": 10, "stop": 7, "hold": 15}}
 SNAP_FIELDS = ("rank", "name", "code", "market", "sector", "close", "change", "target",
                "stop", "stop7", "stop10", "holdA", "holdB", "atr")
-SNAP_SCHEMA_VERSION = 3
+SNAP_SCHEMA_VERSION = 4
 LOCK_NAME = ".snapshot.lock"
 SEQ_NAME = ".snapshot_run_id"
+SNAP_DIR_NAME = ".snapshots"
+ACTIVE_NAME = "ACTIVE.json"
+SNAP_FILES = ("data.json", "manifest.json", "data.js")   # 교체 순서: data.js 가 마지막 커밋 지점
+CLOSE_RULE = "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)"
+MISSING_POLICY = "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)"
+DATA_SOURCES = [
+    "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz → 없으면 네이버 금융 일별 API",
+    "재무 배지: 네이버 금융 분기/연간 확정치(isConsensus=N)만 · 조회 실패 시 확인 불가",
+    "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
+    "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)",
+]
 REQUIRED_PICK_FIELDS = ("rank", "name", "code", "close", "change", "target", "stop", "stop7",
                         "gapBanA", "gapBanB", "holdA", "holdB", "atr")
 STALE_BUSINESS_DAYS = 2
-# 규칙 상태 기계(riskState) — 2026-12-20 본안(고점 2개 분리 · 20% 정상 시작 히스테리시스 · 낡은 시세 재개 차단)
-RISK_STATE_SCHEMA = 1
-RISK_MODEL = "split-peak-hysteresis-v2"
+# 규칙 상태 기계(riskState) — 2026-12-22 개선판: -18% 냉각 10거래일 + 원인 분류·재검증·수동 재개 · Track B 단독 기준
+RISK_STATE_SCHEMA = 2
+RISK_MODEL = "split-peak-hysteresis-v3"
 RISK_FRAC_FULL, RISK_FRAC_LOW = "full", "low"
 RISK_RULES = {
     "operationalPeakResetOnStage1Resume": True,   # 1단계 재개 시 운영 고점을 현재 자산으로 리셋
     "globalPeakReset": False,                      # 전역 고점은 리셋하지 않음(2단계 최종 차단선)
-    "ddStage1Pct": -10.0, "ddStage2Pct": -18.0, "resumeCooldownDays": 5,
+    "ddStage1Pct": -10.0, "ddStage2Pct": -18.0, "resumeCooldownDays": 10,
+    "stage2MinCooldownDays": 10, "stage2RequiresHaltReason": True,
+    "stage2RequiresRevalidation": True, "stage2RequiresManualResume": True,
     "fracLowPct": 10.0, "fracHighPct": 20.0,
     "fracStartMode": "full", "fracStartPct": 20.0,   # 본안: 20% 정상 비중으로 시작(실전 PF<0.90 시 10% 전환)
     "expandPf": 1.10, "shrinkPf": 0.90, "minTrades": 20, "dwellDays": 10,
+    "appliesTo": "Track B 주력 후보 단독 기준 (Track A 모의 기록 분리 · 자동 주문 없음)",
+    "costPct": 0.30, "costSensitivityPct": [0.23, 0.35],
+    "breakevenAfterTp1": {"enabled": True, "tp1Pct": 5.0, "exitBasis": "close", "bufferPct": 0.0,
+                         "options": [0.0, -1.0]},
+    "stagedEntry": "2회 분할 50%+50% · 2차는 -3~4% 눌림·지지 확인 시(손절선 이탈 시 2차 진입 금지)",
 }
+STAGE2_REASON_CATEGORIES = ("시장 급락", "신호 실패", "체결·결측", "기타")
 MAX_RISK_TRANSITIONS = 40
 PWA_KEYS = ("name", "short_name", "description", "start_url", "scope", "display", "orientation",
             "background_color", "theme_color", "lang", "icons")
@@ -281,7 +300,16 @@ def snapshot_lock(data_path, timeout=60.0):
 
 
 def _read_published_ids(data_dir):
-    """공개된 manifest.json(우선) 또는 data.js 안의 manifest 에서 (run_id, snapshot_id)."""
+    """공개된 활성 포인터(ACTIVE.json) → manifest.json → data.js 순으로 (run_id, snapshot_id)."""
+    ap = os.path.join(data_dir, SNAP_DIR_NAME, ACTIVE_NAME)
+    try:
+        with open(ap, encoding="utf-8") as f:
+            m = json.load(f)
+        if isinstance(m, dict) and (m.get("run_id") is not None or m.get("snapshot_id")):
+            rid = int(m["run_id"]) if m.get("run_id") is not None else 0
+            return rid, m.get("snapshot_id")
+    except Exception:
+        pass
     mp = os.path.join(data_dir, "manifest.json")
     try:
         with open(mp, encoding="utf-8") as f:
@@ -439,6 +467,50 @@ def validate_snapshot(data, now=None):
                         errs.append(f"tracks.{tk}.picks[{i}]({p.get('name')}) 가격 순서 오류(stop<close<target)")
     if total_picks == 0:
         errs.append("전체 추천 종목이 0개입니다")
+    # 제외 분류(eligibility) — 있으면 형식 검사
+    if isinstance(tracks, dict):
+        for tk in ("A", "B"):
+            for i, p in enumerate(((tracks.get(tk) or {}).get("picks") or [])):
+                if not isinstance(p, dict) or "eligibility" not in p:
+                    continue
+                el = p.get("eligibility")
+                if not isinstance(el, dict) or el.get("status") not in ("통과", "제외", "확인 불가"):
+                    errs.append(f"tracks.{tk}.picks[{i}] eligibility 형식 오류")
+
+    mo = data.get("morning")
+    if isinstance(mo, dict):
+        # 08:52 예상체결가 로그(checks)와 09:02 확정 시초가 로그(open902)를 섞지 않는다
+        checks = mo.get("checks")
+        if checks is not None and not isinstance(checks, list):
+            errs.append("morning.checks 배열 아님")
+        if isinstance(checks, list):
+            for i, c in enumerate(checks):
+                if not isinstance(c, dict):
+                    errs.append(f"morning.checks[{i}] 객체 아님")
+                    continue
+                stt = c.get("preOpenStatus")
+                if stt == "unavailable":
+                    if c.get("preOpen") not in (None, 0, ""):
+                        errs.append(f"morning.checks[{i}] unavailable 인데 preOpen 값 존재(대체값 금지)")
+                    if str(c.get("verdictA") or "") != "확인 불가" or str(c.get("verdictB") or "") != "확인 불가":
+                        errs.append(f"morning.checks[{i}] unavailable 인데 판정이 확인 불가가 아님")
+                elif stt == "ok":
+                    if _price_num(c.get("preOpen")) is None:
+                        errs.append(f"morning.checks[{i}] preOpen 오류")
+                elif stt is not None:
+                    errs.append(f"morning.checks[{i}] preOpenStatus 오류: {stt!r}")
+        o902 = mo.get("open902")
+        if o902 is not None:
+            if not isinstance(o902, list):
+                errs.append("morning.open902 배열 아님")
+            else:
+                for i, c in enumerate(o902):
+                    if not isinstance(c, dict):
+                        errs.append(f"morning.open902[{i}] 객체 아님")
+                    elif c.get("kind") != "open_0902":
+                        errs.append(f"morning.open902[{i}] kind 는 open_0902 여야 합니다")
+                    elif _price_num(c.get("open")) is None:
+                        errs.append(f"morning.open902[{i}] open 오류")
 
     intr = data.get("intraday")
     if isinstance(intr, dict):
@@ -749,6 +821,93 @@ def rebuild_quotes(data):
     return rebuild_quotes_detail(data)["changed"]
 
 
+# ------------------------------------------------------------------ 08:52 동시호가 vs 09:02 시초가 분리
+def _hhmm_minutes(s):
+    m = re.search(r"(\d{1,2}):(\d{2})", str(s or ""))
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def _preopen_check(c):
+    """08:52 동시호가 예상체결가로 쓸 수 있는 항목인가 — (ok, reason, is_open902).
+
+    09:02 확정 시초가·전일 종가 같은 대체값은 08:52 예상체결가로 쓰지 않는다.
+    """
+    if not isinstance(c, dict):
+        return False, "형식 오류", False
+    kind = str(c.get("kind") or "").strip()
+    src = str(c.get("source") or c.get("preOpenSource") or "").strip()
+    at = str(c.get("preOpenObservedAt") or c.get("obsAt") or "").strip()
+    if kind in ("open_0902", "open_0902_confirm", "open", "시초가확정"):
+        return False, "09:02 확정 시초가 로그 — 08:52 예상체결가 아님", True
+    if "09:02" in at or re.search(r"확정\s*시초가|정규장\s*시초가|시초가", src):
+        return False, "09:02 확정 시초가 로그 — 08:52 예상체결가 아님", True
+    mins = _hhmm_minutes(at)
+    if mins is not None and mins >= 9 * 60:
+        return False, "관측 시각이 09시 이후 — 08:52 동시호가가 아님", False
+    if c.get("preOpenFallback") or c.get("fallbackFrom") or c.get("fallback") or c.get("replacedWith"):
+        return False, "대체값(전일 종가·09:02 시초가) 사용 금지", False
+    if _price_num(c.get("preOpen")) is None:
+        return False, "예상체결가 미수신", False
+    return True, None, False
+
+
+def normalize_morning(data, now=None):
+    """morning.checks 를 08:52 예상체결가 로그로 정규화한다.
+
+    · 예상체결가가 없거나 09시 이후 시초가로 보이면 preOpenStatus='unavailable' · preOpen=None · gapPct=None ·
+      판정 '확인 불가'로 남기고, 09:02 시초가·전일 종가로 대체하지 않는다.
+    · 09:02 확정 시초가 항목은 morning.open902 로 분리(합치지 않음).
+    """
+    mo = data.get("morning")
+    if not isinstance(mo, dict):
+        return {"checks": 0, "unavailable": 0, "open902": 0, "moved": 0}
+    checks = [c for c in (mo.get("checks") or []) if isinstance(c, dict)] if isinstance(mo.get("checks"), list) else []
+    open902 = [c for c in (mo.get("open902") or []) if isinstance(c, dict)] if isinstance(mo.get("open902"), list) else []
+    out, moved, unavail = [], 0, 0
+    for c in checks:
+        ok, why, is_0902 = _preopen_check(c)
+        if ok:
+            nc = dict(c)
+            nc["preOpenStatus"] = "ok"
+            if not nc.get("preOpenObservedAt") and not nc.get("obsAt"):
+                nc["preOpenObservedAt"] = "미기재"
+            nc.setdefault("source", "동시호가 예상체결")
+            nc["preOpen"] = _price_num(c.get("preOpen"))
+            out.append(nc)
+            continue
+        if is_0902:
+            moved += 1
+            prev = _price_num(c.get("prevClose"))
+            op = _price_num(c.get("open") or c.get("openPrice") or c.get("preOpen"))
+            o = {k: c.get(k) for k in ("name", "code", "verdictA", "verdictB", "note") if c.get(k) is not None}
+            o.update(kind="open_0902", source="확정 시초가(09:02)", openObservedAt="09:02",
+                     prevClose=prev, open=op, gapPct=(round((op / prev - 1) * 100, 2) if (op and prev) else None))
+            open902.append(o)
+        nc = dict(c)
+        nc["preOpenStatus"] = "unavailable"
+        nc["preOpen"] = None
+        nc["gapPct"] = None
+        nc["verdictA"] = "확인 불가"
+        nc["verdictB"] = "확인 불가"
+        base_note = str(c.get("note") or "").strip()
+        nc["note"] = ((base_note + " · ") if base_note else "") + \
+            f"08:52 예상체결가 미수신({why}) — 09:02 시초가·전일 종가로 대체하지 않음"
+        out.append(nc)
+        unavail += 1
+    mo["checks"] = out
+    if open902:
+        for o in open902:
+            o.setdefault("kind", "open_0902")
+            o.setdefault("source", "확정 시초가(09:02)")
+            o.setdefault("openObservedAt", "09:02")
+            if isinstance(o.get("open"), str):
+                o["open"] = _price_num(o.get("open"))
+        mo["open902"] = open902
+    elif "open902" in mo:
+        mo.pop("open902", None)
+    return {"checks": len(out), "unavailable": unavail, "open902": len(open902), "moved": moved}
+
+
 # ------------------------------------------------------------------ manifest · 원자적 공개
 def _manifest_session(data):
     """실제 데이터 관측 시각 기준 세션(close/gap/intraday)을 고른다."""
@@ -830,13 +989,15 @@ def default_risk_state(now=None, snapshot_id=None):
     return {
         "schemaVersion": RISK_STATE_SCHEMA,
         "model": RISK_MODEL,
-        "appliesTo": "Track B 주력 후보 (페이퍼 규칙 상태 · 자동 주문 없음)",
+        "appliesTo": "Track B 주력 후보 단독 기준 (Track A 모의 기록 분리 · 페이퍼 규칙 상태 · 자동 주문 없음)",
         "rules": dict(RISK_RULES),
         "peak_equity": None,      # 운영 고점 — 1단계(-10%) 기준 · 1단계 재개 시 현재 자산으로 리셋
         "global_peak": None,      # 전역 고점 — 2단계(-18%) 최종 차단선 · 리셋 없음
         "halt_state": "normal",   # normal | stage1 | stage2
         "halt_since": None,
         "halt_equity": None,
+        "halt_reason": None,      # 2단계 중단 원인 분류: 시장 급락 | 신호 실패 | 체결·결측 | 기타
+        "revalidation": None,     # 2단계 재개 전 재검증 기록 {passed, note, at}
         "resume_eligible_after": None,
         "peak_reset_count": 0,
         "last_peak_reset_at": None,
@@ -885,10 +1046,13 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
       · closedTrades: [{retPct: ...}] 새로 완료된 거래 수익률(%)
       · manualResume: 2단계(전역 고점 -18%)에서 주간 총평가가 수동 재개를 결정할 때
     전이 규칙(시뮬레이션 work/bt/sim_portfolio.py v2 + 2026-12-20 본안 비중 20% 정상 시작):
-      · 정상 → 1단계: 운영 고점 대비 dd ≤ -10% (신규 진입 중단, 5영업일 뒤 재개 가능)
-      · 정상/1단계 → 2단계: 전역 고점 대비 dd ≤ -18% (보유 전량 청산 · 수동 재개)
-      · 1단계 재개: 5영업일 경과 + **최신 관측이 asOf 이상으로 신선할 때만** 운영 고점을 현재 자산으로 리셋
+      · 정상 → 1단계: 운영 고점 대비 dd ≤ -10% (신규 진입 중단, 10영업일 뒤 재개 가능)
+      · 정상/1단계 → 2단계: 전역 고점 대비 dd ≤ -18% (보유 전량 청산 · **10영업일 냉각** +
+        중단 원인 분류(reasonCategory) · 재검증 통과(revalidation.passed) · 수동 해제(manualResume))
+      · 1단계 재개: 10영업일 경과 + **최신 관측이 asOf 이상으로 신선할 때만** 운영 고점을 현재 자산으로 리셋
         (낡은 시세면 재개·고점 리셋을 차단하고 resume_blocked 기록)
+      · 2단계 수동 재개: 냉각 10영업일 경과 · 원인 분류 · 재검증 통과 · 신선한 시세가 모두 맞아야 한다
+        (아니면 resume_blocked, reason = cooldown | halt_reason_missing | revalidation_required | stale_quotes)
       · 비중: 20% 정상 비중(full)으로 시작 → 완료 20건 이상 & PF < 0.90이면 10%(low) 축소
         / 이후 PF ≥ 1.10이면 20%(full) 복귀 · 모드 전환 뒤 10거래일 유지 · 중단 재개 시 20%·표본 리셋
     """
@@ -1014,13 +1178,19 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
                  note="운영 고점 대비 -10% — 신규 진입 중단, 기존 보유는 규칙대로 청산")
 
         def _to_stage2():
+            due = _add_business_days(as_of, RISK_RULES["stage2MinCooldownDays"])
+            rc = inc.get("reasonCategory")
+            rc = rc if rc in STAGE2_REASON_CATEGORIES else None
             rs["halt_state"] = "stage2"
             rs["halt_since"] = as_of
             rs["halt_equity"] = round(eq, 4)
-            rs["resume_eligible_after"] = None
+            rs["halt_reason"] = rc
+            rs["revalidation"] = None
+            rs["resume_eligible_after"] = due
             emit("stage2_trigger", ddOperationalPct=round(dd_op * 100, 2), ddGlobalPct=round(dd_g * 100, 2),
                  equity=round(eq, 4), peak_equity=rs["peak_equity"], global_peak=rs["global_peak"],
-                 note="전역 고점 대비 -18% — 전량 청산·중단, 주간 총평가에서 재개 결정")
+                 resume_eligible_after=due, halt_reason=rc,
+                 note="전역 고점 대비 -18% — 전량 청산·중단, 최소 10영업일 냉각 + 원인 분류·재검증 후 수동 재개")
 
         if state == "normal":
             if dd_g <= -0.18:
@@ -1052,22 +1222,40 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
                          peak_equity_after=rs["peak_equity"], global_peak=rs["global_peak"],
                          peak_reset_count=rs["peak_reset_count"], fracResetTo=float(RISK_RULES["fracStartPct"]),
                          latest_observation_at=fr["latestObservationAt"],
-                         note="5영업일 경과 + 신선한 시세 확인 — 운영 고점 리셋·20% 재개")
+                         note="10영업일 경과 + 신선한 시세 확인 — 운영 고점 리셋·20% 재개")
                 else:
                     guard_blocked, guard_reason, guard_required = True, fr["reason"], as_of
                     emit("resume_blocked", reason=fr["reason"], required_as_of=as_of,
                          latest_observation_at=fr["latestObservationAt"],
                          note="낡은 시세로는 자동 재개·운영 고점 리셋을 하지 않음")
         elif state == "stage2":
+            # 2단계 중단 원인 분류는 중단 뒤에도 제출되면 기록(분류 전에는 재개 불가)
+            rc_in = inc.get("reasonCategory")
+            if rc_in in STAGE2_REASON_CATEGORIES and not rs.get("halt_reason"):
+                rs["halt_reason"] = rc_in
             if inc.get("manualResume"):
-                fr = risk_state_freshness(data, as_of)
-                if fr["fresh"]:
+                due = rs.get("resume_eligible_after")
+                block = None
+                if not rs.get("halt_reason"):
+                    block = "halt_reason_missing"
+                elif due and as_of and as_of < str(due):
+                    block = "cooldown"
+                elif not isinstance(inc.get("revalidation"), dict) or inc["revalidation"].get("passed") is not True:
+                    block = "revalidation_required"
+                else:
+                    fr = risk_state_freshness(data, as_of)
+                    if not fr["fresh"]:
+                        block = fr["reason"] or "stale_quotes"
+                if block is None:
                     before = float(rs["peak_equity"])
                     g_peak = float(rs.get("global_peak") or eq)
                     rs["peak_equity"] = round(eq, 4)
                     rs["global_peak"] = round(max(g_peak, eq), 4)
                     rs["peak_reset_count"] = int(rs.get("peak_reset_count") or 0) + 1
                     rs["last_peak_reset_at"] = as_of
+                    rv = dict(inc["revalidation"])
+                    rv.setdefault("at", as_of)
+                    rs["revalidation"] = rv
                     rs["halt_state"] = "normal"
                     rs["halt_since"] = None
                     rs["halt_equity"] = None
@@ -1081,12 +1269,14 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
                          peak_equity_after=rs["peak_equity"], global_peak=rs["global_peak"],
                          fracResetTo=float(RISK_RULES["fracStartPct"]),
                          latest_observation_at=fr["latestObservationAt"],
-                         note="주간 총평가 수동 재개 + 신선한 시세 확인 — 운영 고점 리셋·20% 재개")
+                         halt_reason=rs.get("halt_reason"),
+                         note="냉각 10영업일 + 원인 분류 + 재검증 통과 + 수동 재개 — 운영 고점 리셋·20% 재개")
                 else:
-                    guard_blocked, guard_reason, guard_required = True, fr["reason"], as_of
-                    emit("resume_blocked", reason=fr["reason"], required_as_of=as_of,
-                         latest_observation_at=fr["latestObservationAt"],
-                         note="낡은 시세로는 수동 재개도 반영하지 않음")
+                    guard_blocked, guard_reason, guard_required = True, block, as_of
+                    emit("resume_blocked", reason=block, required_as_of=as_of,
+                         required_after=due,
+                         latest_observation_at=obs_iso,
+                         note="2단계 재개 조건 미충족(냉각 10영업일·원인 분류·재검증·신선한 시세·수동 해제)")
 
     rs["transitions"] = rs["transitions"][-MAX_RISK_TRANSITIONS:]
     rs["resume_guard"] = {
@@ -1101,6 +1291,7 @@ def evaluate_risk_state(data, incoming=None, now=None, snapshot_id=None):
     return {"halt_state": rs.get("halt_state"), "peak_equity": rs.get("peak_equity"),
             "global_peak": rs.get("global_peak"), "frac_pct": rs.get("frac_pct"),
             "frac_mode": rs.get("frac_mode"), "resume_blocked": bool(guard_blocked),
+            "resume_block_reason": guard_reason,
             "transitions": len(rs["transitions"]), "snapshot_id": rs.get("snapshot_id")}
 
 
@@ -1126,9 +1317,26 @@ def build_coverage(data):
                                    "stage": "quotes", "error": "시세 누락 — 종목 유지·직전 값 보존(0원 처리 안 함)"})
     v4_ok = sum(1 for _, p in picks if isinstance(p.get("pullbackEntry"), dict)
                 and isinstance(p.get("secondTakeProfit"), dict))
-    fin_ok = sum(1 for _, p in picks if p.get("profitStatus") and p.get("profitStatus") != "미확인")
+    fin_ok = sum(1 for _, p in picks if p.get("profitStatus") and p.get("profitStatus") not in ("미확인", "확인 불가"))
     win_ok = sum(1 for _, p in picks if isinstance(p.get("winRate1y"), dict)
                  and p["winRate1y"].get("status") == "ok")
+    elig = {"passed": 0, "excluded": 0, "unverified": 0, "items": []}
+    for tk, p in picks:
+        el = p.get("eligibility") if isinstance(p.get("eligibility"), dict) else None
+        if el is None:
+            elig["unverified"] += 1
+            elig["items"].append({"track": tk, "code": p.get("code"), "name": p.get("name"),
+                                  "status": "확인 불가", "reasons": [], "missing": ["eligibility 미계산"]})
+            continue
+        st = el.get("status")
+        if st == "통과":
+            elig["passed"] += 1
+        elif st == "제외":
+            elig["excluded"] += 1
+        else:
+            elig["unverified"] += 1
+        elig["items"].append({"track": tk, "code": p.get("code"), "name": p.get("name"),
+                              "status": st, "reasons": el.get("reasons") or [], "missing": el.get("missing") or []})
     pct = lambda n: round(100.0 * n / total, 1) if total else 0.0  # noqa: E731
     overall = round(100.0 * (chart_ok + quote_ok + v4_ok) / (3 * total), 1) if total else 0.0
     cov = {
@@ -1139,6 +1347,9 @@ def build_coverage(data):
         "v4": {"ok": v4_ok, "missing": total - v4_ok, "pct": pct(v4_ok)},
         "fin": {"ok": fin_ok, "pct": pct(fin_ok)},
         "winRate": {"ok": win_ok, "pct": pct(win_ok)},
+        "eligibility": {"passed": elig["passed"], "excluded": elig["excluded"],
+                        "unverified": elig["unverified"], "pct": pct(elig["passed"]),
+                        "items": elig["items"]},
         "missingQuotes": missing_quotes,
     }
     return cov
@@ -1172,6 +1383,9 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
         "staleBusinessDays": bdays,
         "staleThresholdBusinessDays": STALE_BUSINESS_DAYS,
         "latestObservationAt": iso_kst(obs) if obs else None,
+        "closeRule": CLOSE_RULE,
+        "missingPolicy": MISSING_POLICY,
+        "dataSources": list(DATA_SOURCES),
         "warnings": warnings,
         "coverage": coverage if coverage is not None else build_coverage(data),
         "symbolErrors": list(symbol_errors or []),
@@ -1187,6 +1401,9 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
             "frac_pct": rs.get("frac_pct"),
             "frac_mode": rs.get("frac_mode"),
             "resume_blocked": bool((rs.get("resume_guard") or {}).get("blocked")),
+            "resume_eligible_after": rs.get("resume_eligible_after"),
+            "halt_reason": rs.get("halt_reason"),
+            "resumeCooldownDays": (rs.get("rules") or {}).get("resumeCooldownDays"),
             "transitions": len(rs.get("transitions") or []),
             "snapshot_id": rs.get("snapshot_id"),
         }
@@ -1221,16 +1438,153 @@ def _atomic_tmp(path, text):
     return tmp
 
 
-def publish_snapshot(data, data_path, header, manifest, now=None):
-    """검증 통과 시에만 data.js·data.json·manifest.json 을 임시파일→원자적 교체로 공개.
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        h.update(f.read())
+    return h.hexdigest()
 
-    잠금 안에서 직전 공개본의 run_id 를 확인해 더 최신 run 이 이미 공개됐으면 StaleRunError 로 거부한다.
-    교체 도중 예외가 나면 이미 바꾼 파일을 백업 내용으로 되돌려 직전 정상본을 유지한다.
+
+def _sha256_text(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _snapshots_dir(data_dir):
+    return os.path.join(data_dir, SNAP_DIR_NAME)
+
+
+def _active_path(data_dir):
+    return os.path.join(_snapshots_dir(data_dir), ACTIVE_NAME)
+
+
+def _read_active(data_dir):
+    try:
+        with open(_active_path(data_dir), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else None
+    except Exception:
+        return None
+
+
+def _write_active(data_dir, doc):
+    p = _active_path(data_dir)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    tmp = _atomic_tmp(p, json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
+    os.replace(tmp, p)
+
+
+def _set_dir(data_dir, snapshot_id):
+    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", str(snapshot_id))
+    return os.path.join(_snapshots_dir(data_dir), safe)
+
+
+def _stage_snapshot_set(data_dir, snapshot_id, texts, now):
+    """버전 세트(.snapshots/{snapshot_id}/)를 먼저 통째로 쓰고 세 파일의 snapshot_id·run_id 일치를 검증."""
+    sd = _set_dir(data_dir, snapshot_id)
+    os.makedirs(sd, exist_ok=True)
+    hashes = {}
+    for nm in SNAP_FILES:
+        p = os.path.join(sd, nm)
+        tmp = _atomic_tmp(p, texts[nm])
+        if os.path.getsize(tmp) <= 0:
+            raise SnapshotError(f"임시 파일이 비었습니다: {nm}")
+        os.replace(tmp, p)
+        hashes[nm] = _sha256_file(p)
+    set_errs = check_snapshot_set(os.path.join(sd, "data.js"))
+    if set_errs:
+        raise SnapshotError("버전 세트 검증 실패: " + "; ".join(set_errs[:5]))
+    setdoc = {"snapshot_id": snapshot_id, "files": hashes, "stagedAt": iso_kst(now)}
+    st = _atomic_tmp(os.path.join(sd, "set.json"), json.dumps(setdoc, ensure_ascii=False, indent=1) + "\n")
+    os.replace(st, os.path.join(sd, "set.json"))
+    return sd, hashes
+
+
+def _prune_snapshots(data_dir, keep_ids=3):
+    """오래된 버전 세트 폴더 정리(최신 keep_ids 개 + 활성 유지)."""
+    base = _snapshots_dir(data_dir)
+    try:
+        names = [n for n in os.listdir(base) if os.path.isdir(os.path.join(base, n))]
+    except OSError:
+        return
+    act = _read_active(data_dir) or {}
+    keep = {re.sub(r"[^A-Za-z0-9_.-]", "_", str(act.get("snapshot_id")))} if act.get("snapshot_id") else set()
+    entries = []
+    for n in names:
+        p = os.path.join(base, n)
+        try:
+            entries.append((os.path.getmtime(p), n))
+        except OSError:
+            continue
+    entries.sort(reverse=True)
+    for _, n in entries[:keep_ids]:
+        keep.add(n)
+    for n in names:
+        if n in keep:
+            continue
+        try:
+            for f in os.listdir(os.path.join(base, n)):
+                os.remove(os.path.join(base, n, f))
+            os.rmdir(os.path.join(base, n))
+        except OSError:
+            pass
+
+
+def recover_snapshot(data_path):
+    """강제 종료 등으로 루트 세 파일이 섞였을 때 단일 활성 포인터(ACTIVE.json)의 세트로 복원한다.
+
+    반환: {recovered: bool, reason: str, snapshot_id, mismatch: [...]}.
+    """
+    dirn = os.path.dirname(os.path.abspath(data_path))
+    act = _read_active(dirn)
+    if not act or not act.get("snapshot_id"):
+        return {"recovered": False, "reason": "no_active_pointer", "snapshot_id": None}
+    sid = str(act["snapshot_id"])
+    hashes = act.get("files") or {}
+    sd = _set_dir(dirn, sid)
+    for nm in SNAP_FILES:
+        if not os.path.exists(os.path.join(sd, nm)):
+            return {"recovered": False, "reason": f"active_set_missing:{nm}", "snapshot_id": sid}
+    set_errs = check_snapshot_set(os.path.join(sd, "data.js"))
+    if set_errs:
+        return {"recovered": False, "reason": "active_set_invalid", "snapshot_id": sid,
+                "errors": set_errs[:5]}
+    mism = []
+    for nm in SNAP_FILES:
+        p = os.path.join(dirn, nm)
+        want = hashes.get(nm)
+        if not os.path.exists(p) or (want and _sha256_file(p) != want):
+            mism.append(nm)
+    if not mism and not check_snapshot_set(data_path):
+        return {"recovered": False, "reason": "consistent", "snapshot_id": sid}
+    try:
+        texts = {}
+        for nm in SNAP_FILES:
+            with open(os.path.join(sd, nm), encoding="utf-8") as f:
+                texts[nm] = f.read()
+        for nm in SNAP_FILES:           # data.json → manifest.json → data.js 순
+            p = os.path.join(dirn, nm)
+            tmp = _atomic_tmp(p, texts[nm])
+            os.replace(tmp, p)
+    except Exception as e:
+        return {"recovered": False, "reason": f"restore_failed:{type(e).__name__}", "snapshot_id": sid, "mismatch": mism}
+    after = check_snapshot_set(data_path)
+    return {"recovered": not after, "reason": "restored_from_active", "snapshot_id": sid,
+            "mismatch": mism, "errors": after[:5]}
+
+
+def publish_snapshot(data, data_path, header, manifest, now=None):
+    """검증 통과 시에만 data.js·data.json·manifest.json 을 공개한다(2026-12-22 버전 세트 + 단일 포인터).
+
+    순서: ① 버전 세트(.snapshots/{snapshot_id}/) 먼저 쓰고 세트 자체 검증 → ② 단일 활성 포인터(ACTIVE.json)
+    원자적 전환(커밋 지점) → ③ 루트 파일 교체(data.json → manifest.json → data.js) + 파일별 해시·세트 검증.
+    ③ 도중 실패하면 루트 파일 백업과 직전 활성 포인터를 되돌린다. 강제 종료되면 다음 실행·recover_snapshot()
+    이 활성 포인터의 세트로 루트를 복원해 섞인 스냅샷이 화면에 나가지 않는다.
     """
     now = now or datetime.now(KST)
     dirn = os.path.dirname(os.path.abspath(data_path))
     data_json_path = os.path.join(dirn, "data.json")
     manifest_path = os.path.join(dirn, "manifest.json")
+    root_paths = {"data.json": data_json_path, "manifest.json": manifest_path, "data.js": data_path}
 
     with snapshot_lock(data_path):
         manifest = dict(manifest)
@@ -1265,6 +1619,7 @@ def publish_snapshot(data, data_path, header, manifest, now=None):
         manifest_doc = dict(pwa)
         manifest_doc.update({k: v for k, v in manifest.items() if k not in PWA_KEYS})
         manifest_text = json.dumps(manifest_doc, ensure_ascii=False, indent=2) + "\n"
+        texts = {"data.js": js_text, "data.json": json_text, "manifest.json": manifest_text}
 
         # 쓰기 전에 생성 텍스트를 다시 파싱해 검증(임시 스냅샷 검증)
         try:
@@ -1279,59 +1634,72 @@ def publish_snapshot(data, data_path, header, manifest, now=None):
                 or json.loads(manifest_text).get("snapshot_id") != snap_id):
             raise SnapshotError("재파싱 snapshot_id 불일치")
 
-        # 직전 정상본 백업(교체 도중 중단되면 되돌린다)
-        targets = [data_json_path, manifest_path, data_path]
+        # ① 버전 세트 스테이징 + 세트 검증 (루트는 아직 안 건드림)
+        try:
+            _stage_snapshot_set(dirn, snap_id, texts, now)
+        except Exception as e:
+            if isinstance(e, SnapshotError):
+                raise SnapshotError(f"스테이징 실패 — 직전 정상본 유지: {e}")
+            raise SnapshotError(f"스테이징 실패 — 직전 정상본 유지: {type(e).__name__}: {e}")
+
+        # ② 단일 활성 포인터 전환 준비(직전 포인터·루트 파일 백업)
+        try:
+            with open(_active_path(dirn), "rb") as f:
+                prev_active_bytes = f.read()
+        except OSError:
+            prev_active_bytes = None
         backups = {}
-        for p in targets:
+        for nm in SNAP_FILES:
+            p = root_paths[nm]
             try:
                 with open(p, "rb") as f:
-                    backups[p] = f.read()
+                    backups[nm] = f.read()
             except OSError:
-                backups[p] = None
-        tmps = []
+                backups[nm] = None
+        pointer = {"snapshot_id": snap_id, "run_id": run_id,
+                   "files": {nm: _sha256_text(texts[nm]) for nm in SNAP_FILES},
+                   "publishedAt": iso_kst(now), "tradeDate": manifest.get("tradeDate"),
+                   "session": manifest.get("session")}
+
         replaced = []
         try:
-            t_js = _atomic_tmp(data_path, js_text)
-            tmps.append(t_js)
-            t_json = _atomic_tmp(data_json_path, json_text)
-            tmps.append(t_json)
-            t_man = _atomic_tmp(manifest_path, manifest_text)
-            tmps.append(t_man)
-            for t in tmps:
-                if os.path.getsize(t) <= 0:
-                    raise SnapshotError("임시 파일이 비었습니다")
-            # 원자적 교체 — data.json·manifest.json 먼저, 화면이 읽는 data.js 마지막(커밋 지점)
-            os.replace(t_json, data_json_path)
-            tmps.remove(t_json)
-            replaced.append(data_json_path)
-            os.replace(t_man, manifest_path)
-            tmps.remove(t_man)
-            replaced.append(manifest_path)
-            os.replace(t_js, data_path)
-            tmps.remove(t_js)
-            replaced.append(data_path)
+            _write_active(dirn, pointer)          # 커밋 지점 — 단일 포인터 원자적 교체
+            for nm in SNAP_FILES:                 # data.json → manifest.json → data.js
+                p = root_paths[nm]
+                tmp = _atomic_tmp(p, texts[nm])
+                os.replace(tmp, p)
+                replaced.append(nm)
+                if _sha256_file(p) != pointer["files"][nm]:
+                    raise SnapshotError(f"교체 후 해시 불일치: {nm}")
+            set_errs = check_snapshot_set(data_path)
+            if set_errs:
+                raise SnapshotError("교체 후 세트 검증 실패: " + "; ".join(set_errs[:5]))
         except Exception as e:
-            # 교체 도중 중단 — 이미 바꾼 파일을 직전 정상본으로 복원
-            for p in reversed(replaced):
-                old = backups.get(p)
+            # ③ 교체 도중 중단 — 루트 파일을 직전 정상본으로 되돌리고 포인터도 직전으로 복원
+            for nm in SNAP_FILES:
+                old = backups.get(nm)
                 try:
                     if old is None:
-                        if os.path.exists(p):
-                            os.remove(p)
+                        if os.path.exists(root_paths[nm]):
+                            os.remove(root_paths[nm])
                     else:
-                        bt = _atomic_tmp(p, old.decode("utf-8"))
-                        os.replace(bt, p)
+                        bt = _atomic_tmp(root_paths[nm], old.decode("utf-8"))
+                        os.replace(bt, root_paths[nm])
                 except Exception:
                     pass
+            try:
+                if prev_active_bytes is None:
+                    if os.path.exists(_active_path(dirn)):
+                        os.remove(_active_path(dirn))
+                else:
+                    bt = _atomic_tmp(_active_path(dirn), prev_active_bytes.decode("utf-8"))
+                    os.replace(bt, _active_path(dirn))
+            except Exception:
+                pass
             if isinstance(e, SnapshotError):
-                raise
+                raise SnapshotError(f"교체 중단 — 직전 정상본 복원: {e}")
             raise SnapshotError(f"교체 중단 — 직전 정상본 복원: {type(e).__name__}: {e}")
-        finally:
-            for t in tmps:
-                try:
-                    os.remove(t)
-                except OSError:
-                    pass
+        _prune_snapshots(dirn)
     return data_json_path, manifest_path
 
 
@@ -1404,6 +1772,16 @@ def main():
         print(f"[중단] payload 형식 오류: {e}")
         return 2
 
+    # payload.classification(관리·투자경고·투자위험·정리매매 확인값) 병합 — 있으면 classification.json 에 누적
+    if isinstance(payload.get("classification"), dict) and payload.get("classification"):
+        try:
+            import eligibility as _elig
+            n_cls = _elig.merge_classification(payload["classification"])
+            if n_cls:
+                print(f"  · 제외 분류 확인값 {n_cls}종목 병합")
+        except Exception as e:
+            print(f"  ! 제외 분류 병합 실패(계속): {type(e).__name__}: {e}")
+
     # 0) 이번 rebuild 의 run_id·snapshot_id 를 잠금 안에서 예약(병렬 실행에서도 고유·단조 증가)
     now_run = datetime.now(KST)
     try:
@@ -1412,6 +1790,15 @@ def main():
         print(f"[중단] run_id 발급 실패 — 직전 정상본 유지: {e}")
         return 3
     print(f"  · run_id {run_id} · snapshot_id {snapshot_id}")
+
+    # 0b) 강제 종료로 루트 세 파일이 섞였으면 활성 포인터(ACTIVE.json)의 세트로 복원
+    try:
+        rec = recover_snapshot(data_path)
+        if rec.get("recovered"):
+            print(f"  · 스냅샷 복원 — 활성 포인터 {rec.get('snapshot_id')} 세트로 루트 복원 "
+                  f"(불일치: {', '.join(rec.get('mismatch') or [])})")
+    except Exception as e:
+        print(f"  ! 스냅샷 복원 확인 실패(계속): {type(e).__name__}: {e}")
 
     header, data = load_data(data_path)
     old_base = (data.get("meta") or {}).get("baseDate")
@@ -1441,6 +1828,14 @@ def main():
     warnings = []
     components = {}
     symbol_errors = []
+
+    # 3b) 08:52 동시호가 예상체결가 로그 정규화 — 미수신은 unavailable(대체값 금지), 09:02 시초가는 open902 로 분리
+    morn_comp = normalize_morning(data, now=now)
+    components["morning"] = morn_comp
+    if morn_comp.get("unavailable"):
+        warnings.append(f"08:52 예상체결가 미수신 {morn_comp['unavailable']}종목 — 확인 불가(09:02 시초가·전일 종가로 대체하지 않음)")
+    if morn_comp.get("moved"):
+        warnings.append(f"09:02 확정 시초가로 보이는 항목 {morn_comp['moved']}건을 morning.open902 로 분리(08:52 로그와 섞지 않음)")
 
     # 4) 일봉 차트
     charts_comp = {"skipped": bool(no_charts), "changed": 0, "failed": 0}
@@ -1476,7 +1871,14 @@ def main():
                 ve["stage"] = "v4"
                 symbol_errors.append(ve)
             if stats.get("errors"):
-                warnings.append(f"v4 일부 종목 미계산 {len(stats['errors'])}건 — 직전 값 유지")
+                warnings.append(f"v4 일부 종목 미계산 {len(stats['errors'])}건 — 확인 불가 또는 직전 값 유지")
+            elig = stats.get("eligibility") or {}
+            if elig:
+                v4_comp["eligibility"] = {k: elig.get(k) for k in ("passed", "excluded", "unverified")}
+                if elig.get("excluded"):
+                    warnings.append(f"제외 분류 해당 {elig['excluded']}종목 — 후보 통과 금지(제외 대상)")
+                if elig.get("unverified"):
+                    warnings.append(f"제외 분류 미수신 {elig['unverified']}종목 — 후보 통과 금지(확인 불가)")
             b = stats.get("breadth") or {}
             if b:
                 print(f"  · v4 재계산 — 재무 {stats.get('fin')} · 승률 {stats.get('win')} · "
@@ -1518,7 +1920,7 @@ def main():
         rs_in = payload.get("riskState") if isinstance(payload.get("riskState"), dict) else None
         components["riskState"] = evaluate_risk_state(data, rs_in, now=now, snapshot_id=snapshot_id)
         if components["riskState"].get("resume_blocked"):
-            warnings.append("낡은 시세 — 규칙 상태 자동 재개·운영 고점 리셋 차단됨")
+            warnings.append(f"규칙 상태 재개 차단({components['riskState'].get('resume_block_reason') or 'stale_quotes'}) — 직전 상태 유지")
     except Exception as e:
         warnings.append(f"riskState 평가 실패: {type(e).__name__} — 직전 상태 유지")
         print(f"  ! riskState 평가 실패(계속): {type(e).__name__}: {e}")

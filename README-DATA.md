@@ -452,11 +452,17 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 - `market.breadth`: 일봉 200개 이상 있는 종목 전체(현재 1,202종목) 종가가 20/60/200일 단순이평 위인 비율. 🟢 20일선 60%↑ & 60일선 50%↑ / 🔴 20일선 35%↓·60일선 30%↓·200일선 25%↓ / 그 외 🟡.
 - 재무 조회가 실패하면 **직전 값을 유지**하고, 1년 시뮬레이션이 실패하면 직전 승률 값을 유지합니다(좋은 값을 `미확인`·`데이터 부족` 으로 덮지 않음).
 
-## 11) 스냅샷 검증 · manifest.json · 원자적 공개 (2026-12-20 · 2차 보강)
+## 11) 스냅샷 검증 · manifest.json · 원자적 공개 (2026-12-22: 스냅샷 세트·포인터 구조)
 
-`update_data.py` 는 병합·차트·v4·quotes 계산이 끝난 뒤 **임시 스냅샷을 검증**하고, 통과한 경우에만
-`data.js` · `data.json` · `manifest.json` 을 임시 파일 → `os.replace` 로 원자적 교체합니다.
+`update_data.py` 는 병합·차트·v4·quotes 계산이 끝난 뒤 **스냅샷 세트를 스테이징·검증**하고, 통과한 경우에만 공개합니다.
 검증에 실패하면 0이 아닌 코드(3)로 끝나고 **직전 정상본을 그대로 유지**합니다(payload 형식 오류는 코드 2).
+
+### 공개 순서(원자성 개런티 · 2026-12-22)
+1. `.snapshots/{snapshot_id}/` 에 `data.js` · `data.json` · `manifest.json` 세트를 쓰고 `check_snapshot_set` 로 세트 내부 `snapshot_id`·`run_id`·해시를 검증합니다.
+2. `.snapshots/ACTIVE.json` **단일 포인터**를 임시 파일 → `os.replace` 로 원자 전환합니다(커밋 지점). 포인터에는 세트 파일별 SHA-256 이 들어 있습니다.
+3. 루트 `data.json` → `manifest.json` → `data.js` 순서로 바꾸고 파일별 SHA-256·세트 검증을 다시 합니다. 하나라도 어곳나면 직전 백업과 포인터로 되돌립니다(`SnapshotError: 교체 중단 — 직전 정상본 복원`).
+4. 다음 `update_data.py` 실행은 맨 먼저 `recover_snapshot()`을 호출해, 강제 종료로 루트 세 파일이 섮여 있으면 `ACTIVE.json`의 세트로 복원합니다(섮인 스냅샷 0건).
+5. `_read_published_ids` · `allocate_run` 은 `.snapshots/ACTIVE.json`을 우선으로 읽습니다. 세트는 최근 3개까지 보관(`.snapshots/`는 `.gitignore`).
 
 ### 공통 스냅샷 ID · 동시 실행 방어
 - `data.js` 최상위 · `data.json` 최상위 · `manifest.json` 모두에 **`snapshot_id`** 와 **`run_id`** 가 들어가고, `data.js`/`data.json` 의 `manifest` 안에도 같은 값이 들어갑니다.
@@ -476,14 +482,14 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 - `history`: 날짜 형식·중복 금지·오름차순 정렬
 - `data` 와 내장 `manifest` 의 `snapshot_id`·`run_id` 일치
 
-### manifest.json (스키마 버전 3)
+### manifest.json (스키마 버전 4)
 기존 PWA manifest 필드(`name`·`icons`·`start_url`… )는 **그대로 보존**하고, 아래 스냅샷 필드를 함께 담습니다.
 같은 내용이 `data.js`/`data.json` 의 `manifest` 키에도 들어가 대시보드 ‘원칙·검증’ 탭 `📦 데이터 스냅샷 manifest` 카드와
 푸터에 표시됩니다.
 
 | 필드 | 뜻 |
 |---|---|
-| `schemaVersion` | 스냅샷 manifest 스키마 버전(현재 3) |
+| `schemaVersion` | 스냅샷 manifest 스키마 버전(현재 4) |
 | `run_id` · `snapshot_id` | 단조 증가 실행 번호 · 이 스냅샷 세트의 공통 식별자 |
 | `tradeDate` · `baseDateLabel` | 추천 기준일(종가 기준)과 표시 라벨 |
 | `session` · `sessionLabel` · `sessionAsOf` | 실제 관측 시각 기준 최신 세션 `close`(종가 확정) / `gap`(아침 갭) / `intraday`(장중 점검) |
@@ -494,30 +500,37 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 | `symbolErrors[]` | **종목별 오류**(`code`·`name`·`stage`=chart/quotes/v4·`error`) — `coverage` 와 분리 기록. 누락이어도 종목 삭제·0원 처리 없이 직전 값을 유지합니다 |
 | `stale` · `staleBusinessDays` · `staleThresholdBusinessDays` | 최신 관측 이후 경과 영업일. 기준 2영업일 이상이면 `stale: true` |
 | `latestObservationAt` | quotes·intraday·morning·종가 중 가장 늦은 관측 시각 |
-| `components` | `snapshot`(추천 수·quotes·history), `quotes`(갱신·무시 건수), `charts`, `v4`, `coverage` 상태 |
+| `closeRule` | `15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)` — 종가 기준 원칙 |
+| `missingPolicy` | `미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)` |
+| `dataSources[]` | 데이터 출처 목록(로컬 캐시 일봉·네이버 금융 분기/연간 확정치·장중 시세·유니버스 스냅샷 등) |
+| `components` | `snapshot` · `quotes` · `charts` · `v4`(eligibility 통과/제외/확인 불가 포함) · `morning`(checks/unavailable/open902/moved) · `coverage` · `riskState` · `recovery` 상태 |
+| `coverage.eligibility` | `{passed, excluded, unverified, pct, items[]}` — 제외 분류 통과/제외/확인 불가 수. `overall`(차트·시세·v4 평균)에는 넣지 않고 별도 표기 |
 | `validation` | 공개 전 검증 통과 여부 |
 
 ### 자동 테스트
 ```bash
-python3 tmp/stock-deploy/tests/test_pipeline.py -v
+python3 tmp/stock-deploy/tests/test_pipeline.py -v   # 47개 (2026-12-22 추가: 인스팅트 3대 안전장치 실패 주입 4종)
+python3 tmp/stock-deploy/tests/test_ui.py              # Playwright 53개 (모바일 390px · PC · 콘솔 에러 0 · JSON 백업/복원)
 ```
-① 같은 날 장중 갱신 ② 역순 재시도 응답(오래된 응답 재도착) ③ 부분 실패/검증 실패 시 직전 정상본 유지 ④ 장 마감 전후 전환 ⑤ 공통 snapshot_id·run_id / 교체 중단 복원 / 이전 run 덮어쓰기 방어 / 두 rebuild 동시 실행 / 일부 종목 누락(coverage·symbolErrors) / snapshot_id 불일치 ⑥ 동점 보조 정렬 고정(점수↓ → 20일 평균 거래대금↓ → 종목코드↑, 결측은 뒤) ⑦ 고점 2개 분리(운영 고점 재개 리셋 · 전역 고점 리셋 없음 · 2단계 -18%) ⑧ 규칙 상태 기계(낡은 시세 재개·고점 리셋 차단, 20% 정상 시작 히스테리시스(20%, PF < 0.90 시 10% 축소 · PF ≥ 1.10 복귀), 구버전 상태 이전, 결측·형식 검증)를 검증합니다.
+① 같은 날 장중 갱신 ② 역순 재시도 응답(오래된 응답 재도착) ③ 부분 실패/검증 실패 시 직전 정상본 유지 ④ 장 마감 전후 전환 ⑤ 공통 snapshot_id·run_id / 교체 중단 복원 / 이전 run 덮어쓰기 방어 / 두 rebuild 동시 실행 / 일부 종목 누락(coverage·symbolErrors) / snapshot_id 불일치 ⑥ 동점 보조 정렬 고정 ⑦ 고점 2개 분리 · 2단계 -18% 냉각 10거래일 ⑧ 규칙 상태 기계(낡은 시세 재개 차단, 히스테리시스, 구버전 상태 이전) ⑨ **실패 주입**: ① 오래된 재무 캐시 → `확인 불가` · `profitStale` · `profitAsOf` ② 누락된 제외 분류 → `확인 불가`(통과 금지) ③ 08:52 예상체결가 미수신 → `unavailable`·대체값 금지·`open902` 분리 ④ 루트 교체 중 강제 종료 → 활성 포인터 세트 복원·섮인 스냅샷 0건.
 
-## 12) 규칙 상태 기계 · 전이 감사 — `riskState` (2026-12-20 합의안)
+## 12) 규칙 상태 기계 · 전이 감사 — `riskState` (2026-12-22 개선판 · model `split-peak-hysteresis-v3`, schema 2)
 
-`tools/update_data.py`의 `evaluate_risk_state()`가 스냅샷을 만들 때마다 `data.riskState`를 갱신합니다(페이퍼 규칙 상태 · 자동 주문 없음).
+`tools/update_data.py`의 `evaluate_risk_state()`가 스냅샷을 만들 때마다 `data.riskState`를 갱신합니다(페이퍼 규칙 상태 · 자동 주문 없음). **Track B 주력 후보 단독 기준(Track A 모의 기록 분리)**을 `appliesTo`에 명시합니다.
 
 | 필드 | 뜻 |
 |---|---|
 | `peak_equity` | **운영 고점** — 1단계(-10%) 판정 기준. 1단계 재개 시 현재 자산으로 리셋(리셋 횟수 `peak_reset_count`). |
 | `global_peak` | **전역 고점** — 2단계(-18%) 최종 차단선 기준. **리셋하지 않음.** |
-| `halt_state` · `halt_since` · `halt_equity` · `resume_eligible_after` | `normal` / `stage1`(신규 진입 중단, 5영업일 뒤 재개 가능) / `stage2`(전량 중단, 주간 총평가 수동 재개). |
-| `frac_mode` · `frac_pct` · `segment_trades` · `segment_pf` | 단계 비중. **20% 정상 비중(`full`)으로 시작**해 완료(종료) 20건 이상 & PF < 0.90이면 10%(`low`)로 축소, 이후 PF ≥ 1.10이면 20%로 복귀(0.90~1.10 유지 · 전환 후 최소 10거래일 유지 · 재개 시 20% 리셋). 본안 = 리셋 O · 20% 고정 시작(실전 PF<0.90 시 10% 전환). |
+| `halt_state` · `halt_since` · `halt_equity` · `resume_eligible_after` | `normal` / `stage1`(신규 진입 중단, **10거래일** 냉각 뒤 재개 가능) / `stage2`(전량 청산·중단, **최소 10거래일** 냉각 + 원인 분류·재검증·수동 해제). |
+| `halt_reason` · `revalidation` | 2단계 중단 원인 분류(`시장 급락` / `신호 실패` / `체결·결측` / `기타`) · 재개 전 재검증 기록(`{passed, note, at}`) |
+| `rules.resumeCooldownDays` | `10` (1단계 재개·2단계 냉각 공통). `stage2MinCooldownDays: 10` · `stage2RequiresHaltReason/Revalidation/ManualResume: true` · `appliesTo` · `costPct: 0.30` · `costSensitivityPct:[0.23,0.35]` · `breakevenAfterTp1` · `stagedEntry` |
+| `frac_mode` · `frac_pct` · `segment_trades` · `segment_pf` | 단계 비중. **20% 정상 비중(`full`)으로 시작**해 완료(종료) 20건 이상 & PF < 0.90이면 10%(`low`)로 축소, 이후 PF ≥ 1.10이면 20%로 복귀(0.90~1.10 유지 · 전환 후 최소 10거래일 유지 · 재개 시 20% 리셋). |
 | `snapshot_id` | 이 상태가 속한 스냅샷 ID — `data.js` · `data.json` · `manifest.json` 공통 ID 와 같아야 하며 다르면 게시 검증에서 거부됩니다. |
-| `resume_guard` | `{blocked, reason, required_date, latest_observation_at}` — **최신 관측(observed_at)이 기준일보다 낡았으면 자동 재개·운영 고점 리셋을 차단**하고 `resume_blocked` 전이를 남깁니다. |
+| `resume_guard` | `{blocked, reason, required_date, latest_observation_at}` — 최신 관측이 기준일보다 낡았으면 재개·운영 고점 리셋을 차단하고 `resume_blocked` 전이를 남깁니다(`stale_quotes`). 2단계 재개는 `cooldown` · `halt_reason_missing` · `revalidation_required` · `stale_quotes` 중 미충족 사유를 기록합니다. |
 | `transitions[]` | 상태 전이 감사 로그(최근 40건): `state_init` · `stage1_trigger` · `stage1_resume` · `stage2_trigger` · `stage2_manual_resume` · `resume_blocked` · `frac_expand` · `frac_shrink`. |
 
-`payload.riskState`로 평가 입력을 넘길 수 있습니다(선택): `{asOf:"YYYY-MM-DD", equity:지수(시작 100), closedTrades:[{retPct}], manualResume:true}`. 없으면 심박 감사만 합니다. 현재는 2027-01-04 재개 전이라 고점은 `null`(미개시), `halt_state:"normal"`, `frac_mode:"full"` · `frac_pct:20`으로 초기 상태입니다(model `split-peak-hysteresis-v2`).
+`payload.riskState`로 평가 입력을 넘길 수 있습니다(선택): `{asOf:"YYYY-MM-DD", equity:지수(시작 100), closedTrades:[{retPct}], manualResume:true, reasonCategory:"시장 급락", revalidation:{passed:true, note:"..."}}`. 2단계 수동 재개는 **냉각 10거래일 경과 + `halt_reason` 분류 + `revalidation.passed===true` + 신선한 시세 + `manualResume`**을 모두 만족해야 반영됩니다. 현재는 2027-01-04 재개 전이라 고점은 `null`(미개시), `halt_state:"normal"`, `frac_mode:"full"` · `frac_pct:20`, `resumeCooldownDays:10`인 초기 상태입니다.
 
 ### `backtest.portfolioSim` — 2×2 · 민감도 · 동점 통계 (2026-12-20)
 
@@ -529,6 +542,32 @@ python3 tmp/stock-deploy/tools/sync_miniapp.py   # 배포본 → mini-apps/krx-s
 mini-app update <id> --file mini-apps/krx-swing/index.html --seen <marker>
 ```
 `update_data.py`가 data.js · data.json · manifest.json을 `mini-apps/krx-swing/`까지 같은 내용으로 복사합니다. 미니앱 플랫폼은 css/js/png/svg 등만 업로드하므로 data.json · manifest.json은 폴더 미러에만 있고 페이지는 `data.js`(내장 manifest 포함)를 읽습니다.
+
+## 13) 2026-12-22 개선판 — 필드 · payload 추가 사항
+
+### 비용 · 손절 · 냉각
+- `tools/v4_metrics.py`: `COST = 0.30` (세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p), `COST_SENSITIVITY = (0.23, 0.30, 0.35)`, `COST_BREAKDOWN`, `TP1_PCT = 5.0`, `BREAKEVEN_EXIT_BASIS = "close"`, `BREAKEVEN_BUFFER_PCT = 0.0`, `BREAKEVEN_BUFFER_OPTIONS = (0.0, -1.0)`. `winrate()`는 1차 +5% 절반 익절 → 잔여 종가 본절 이탈 버퍼 손절 규칙으로 계산합니다.
+- `backtest.costStress`에 `costPct 0.30`(A PF 0.909 · B PF 1.287 · ev B 0.923) · `0.35`(A PF 0.895 · B PF 1.269 · ev B 0.873) 행 추가. 2년 백테스트 표는 0.23% 기준값을 유지하고 라벨에 현행 가정을 병기합니다.
+
+### 픽 새 필드
+| 필드 | 뜻 |
+|---|---|
+| `firstTakeProfit.remainingStop` | `{mode:"breakeven_close", exitBasis:"close", bufferPct:0, price:계획가, options:[0,-1], note}` — 1차 +5% 절반 익절 후 잔여 절반 손절선(종가 본절 이탈) |
+| `stagedEntry` | `{legs:[{step:"1차",weight:"50%"}, {step:"2차",weight:"50%",when:"-3~4% 눌림·지지 확인, 손절선 이탈 시 금지"}], secondZoneLow:계획가×0.96, secondZoneHigh:계획가×0.97, forbidIf, rule}` |
+| `trackBSignal` | Track B 픽만: `{elapsedDays(1~20), elapsedBand("1~10일"/"11~20일"), accumBarsLast20[], rsi14, rsiGrade("A급(RSI<30)"/"관찰등급(RSI30~35)"/"기준 밖(RSI≥35)"), cmf20, cmfPositive, atr14Pct, tv20Eok, tv20Band("100억 미만(제외)"/"100~500억(우선)"/"500억 초과(허용)"), passed[], failed[], rule}` |
+| `eligibility` | `{status:"통과"|"제외"|"확인 불가", excluded, reasons[], missing[], checks{nameRule,endType,tradable,marketStatus,managed,investmentWarning,investmentRisk,delisting,universeAsOf}, asOf, source, rule}` |
+| `profitStale` · `profitAsOf` | 재무 조회 실패 시 `profitStatus:"확인 불가"` + 직전 확인일(`profitAsOf`) · 직전 출력을 현값처럼 다루지 않음을 표시 |
+
+### `classification.json` (선택) — 제외 분류 확인값
+`work/quant/data/classification.json`: `{"asOf":"YYYY-MM-DD","source":"...","items":{"005930":{"managed":false,"investmentWarning":false,"investmentRisk":false,"delisting":false,"asOf":"...","source":"..."}}}`. payload에 `classification` 객체를 넣어도 `update_data.eligibility.merge_classification()`이 누적합니다. 넣지 않으면 모든 후보가 `확인 불가`(통과 금지)로 표시되고 `manifest.warnings`·`coverage.eligibility.unverified`에 기록됩니다.
+
+### `morning` — 08:52 로그 정규화
+- `morning.checks[]`: `preOpenStatus`("ok"|"unavailable") · `preOpenObservedAt` · `source`. 예상체결가 없거나 09시 이후 값이면 `preOpen:null` · `gapPct:null` · `verdictA/B:"확인 불가"`. 대체값 필드를 가진 항목도 `unavailable` 처리.
+- `morning.open902[]`: `kind:"open_0902"` · `source:"확정 시초가(09:02)"` · `openObservedAt:"09:02"` · `open` · `gapPct` — 08:52 로그와 합치지 않음(화면 별도 카드).
+
+### 보유 JSON 백업/복원 (화면 전용 · 저장소 밖)
+- 백업 파일: `{app:"krx-swing-holdings", version:1, exportedAt, count, checksum:"fnv1a32:...", items:[{id,name,code,track,buyPrice,qty,buyDate,target,stop,manualPrice,addedAt}]}`. 체크섬은 `items`의 `JSON.stringify` 결과에 대한 FNV-1a 32bit(전용 구현 — 미니앱은 SHA-256 모듈을 상단과 함께 제거하므로 sha256 을 재사용하지 않음).
+- 복원: 버전·필수 필드(name·code 6자리·buyPrice>0·qty>0·buyDate)·count·체크섬 검증 → 통과 시에만 ‘복원 적용’ 버튼 표시(이미 적용 전 확인) → 기존 보유는 `krx-holdings-backup-v1`에 보관 후 교체. 손상·부분 손상이면 기존 `krx-holdings-v1` 유지.
 
 ## 되돌리기
 

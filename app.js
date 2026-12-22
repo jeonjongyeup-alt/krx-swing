@@ -26,6 +26,11 @@
   var TRACK_KEY = "krx-track-v1";
   var TRACK = "A";
   var PRICE_CAP = 250000;
+  // 2026-12-22 개선판: 왕복 거래비용 기본 0.30% (세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p)
+  var COST_PCT = 0.30;
+  var COST_PCT_ALT = 0.35;   // 민감도
+  var COST_NOTE = "세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p = 0.30% · 0.35% 민감도 병기 (MTS 0.12% 수수료면 명목비용만 0.44%)";
+  var BK_KEY = "krx-holdings-backup-v1";
 
   var D = window.KRX_DATA || {};
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -119,6 +124,107 @@
     var d = new Date();
     return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
   }
+
+  /* ---- 2026-12-22: 보유 JSON 백업/복원 — 버전·필수 필드·체크섬(fnv1a32) 검증. 손상·부분 손상 시 기존 상태 덮지 않음 ---- */
+  var BK_APP = "krx-swing-holdings";
+  var BK_VERSION = 1;
+  function fnv1a32(str) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return ("00000000" + h.toString(16)).slice(-8);
+  }
+  function holdingsChecksum(items) { return "fnv1a32:" + fnv1a32(JSON.stringify(items)); }
+  function buildHoldingsBackup() {
+    var items = loadHoldings().map(function (h) {
+      return { id: h.id, name: h.name, code: h.code, track: h.track, buyPrice: h.buyPrice, qty: h.qty,
+               buyDate: h.buyDate, target: h.target, stop: h.stop, manualPrice: h.manualPrice, addedAt: h.addedAt };
+    });
+    return { app: BK_APP, version: BK_VERSION, exportedAt: new Date().toISOString(),
+             count: items.length, checksum: holdingsChecksum(items), items: items };
+  }
+  function validateHoldingsBackup(obj) {
+    if (!obj || typeof obj !== "object") return { ok: false, error: "JSON 객체가 아닙니다" };
+    if (obj.app !== BK_APP) return { ok: false, error: "이 앱의 백업 파일이 아닙니다 (app=" + String(obj.app) + ")" };
+    if (Number(obj.version) !== BK_VERSION) return { ok: false, error: "지원하지 않는 백업 버전입니다: " + String(obj.version) };
+    if (!Array.isArray(obj.items)) return { ok: false, error: "items 배열이 없습니다" };
+    if (typeof obj.checksum !== "string" || obj.checksum.indexOf("fnv1a32:") !== 0) return { ok: false, error: "체크섬이 없습니다" };
+    if (obj.count !== undefined && Number(obj.count) !== obj.items.length) return { ok: false, error: "개수 불일치 (count=" + obj.count + ", items=" + obj.items.length + ")" };
+    if (holdingsChecksum(obj.items) !== obj.checksum) return { ok: false, error: "체크섬 불일치 — 손상되었거나 일부만 남은 파일" };
+    var norm = [];
+    for (var i = 0; i < obj.items.length; i++) {
+      var h = obj.items[i];
+      if (!h || typeof h !== "object") return { ok: false, error: "items[" + i + "] 형식 오류" };
+      if (!h.name || !h.code) return { ok: false, error: "items[" + i + "] 필수 필드(name·code) 누락" };
+      var code = String(h.code).replace(/\D/g, "");
+      if (!/^\d{6}$/.test(code)) return { ok: false, error: "items[" + i + "] 종목코드 오류" };
+      if (!(Number(h.buyPrice) > 0) || !(Number(h.qty) > 0)) return { ok: false, error: "items[" + i + "] 매수가·수량 오류" };
+      if (!parseISO(h.buyDate)) return { ok: false, error: "items[" + i + "] 매수일 오류" };
+      norm.push({ id: String(h.id || ("h" + i + Math.random().toString(36).slice(2, 7))), name: String(h.name), code: code,
+                  track: h.track === "B" ? "B" : "A", buyPrice: Number(h.buyPrice) || 0, qty: Number(h.qty) || 0,
+                  buyDate: String(h.buyDate), target: Number(h.target) || 0, stop: Number(h.stop) || 0,
+                  manualPrice: Number(h.manualPrice) || 0, addedAt: String(h.addedAt || "") });
+    }
+    return { ok: true, items: norm };
+  }
+  var pendingRestore = null;
+  function backupMsg(text, isErr) {
+    var el = $("#holdBackupMsg");
+    if (!el) { toast(text); return; }
+    el.textContent = text;
+    el.hidden = false;
+    el.style.color = isErr ? "var(--up)" : "var(--ok)";
+  }
+  function downloadHoldingsBackup() {
+    var bk = buildHoldingsBackup();
+    var txt = JSON.stringify(bk, null, 2);
+    var name = "krx-swing-holdings-" + todayISO() + ".json";
+    try {
+      var blob = new Blob([txt], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = name; a.style.display = "none";
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
+      backupMsg("JSON 백업 내려받기 시작 — " + name + " (" + bk.count + "종목, 체크섬 " + bk.checksum + ")", false);
+    } catch (e) {
+      backupMsg("복원 실패 — 백업 파일을 만들지 못했습니다: " + (e && e.name ? e.name : "오류"), true);
+    }
+  }
+  function readHoldingsBackupFile(file) {
+    pendingRestore = null;
+    var ap = $("#holdRestoreApply");
+    if (ap) { ap.hidden = true; ap.style.display = "none"; }
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var obj;
+      try { obj = JSON.parse(String(reader.result)); }
+      catch (e) { backupMsg("복원 실패 — JSON을 읽을 수 없습니다. 기존 보유는 그대로입니다.", true); return; }
+      var v = validateHoldingsBackup(obj);
+      if (!v.ok) { backupMsg("복원 실패 — " + v.error + ". 기존 보유는 그대로입니다.", true); return; }
+      pendingRestore = v.items;
+      backupMsg("검증 통과 · " + v.items.length + "종목 (버전 " + BK_VERSION + " · 체크섬 일치). ‘복원 적용’을 눌러야 기존 보유가 바뀝니다.", false);
+      if (ap) { ap.hidden = false; ap.style.display = ""; }
+    };
+    reader.onerror = function () { backupMsg("복원 실패 — 파일을 읽지 못했습니다. 기존 보유는 그대로입니다.", true); };
+    reader.readAsText(file, "utf-8");
+  }
+  function applyHoldingsRestore() {
+    if (!pendingRestore) return;
+    var before = loadHoldings();
+    try { lsSet(BK_KEY, { savedAt: new Date().toISOString(), items: before }); } catch (e) {}
+    saveHoldings(pendingRestore);
+    var n = pendingRestore.length;
+    pendingRestore = null;
+    var ap2 = $("#holdRestoreApply");
+    if (ap2) { ap2.hidden = true; ap2.style.display = "none"; }
+    toast("보유 " + n + "종목 복원 완료 (복원 전 상태는 백업 키에 보관)");
+    renderHoldings();
+    syncHoldButtons();
+  }
   function parseISO(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ""));
     if (!m) return null;
@@ -190,11 +296,25 @@
       { id: "cash", name: "현금 비중 하한", short: "현금 ≥20%", value: "20% 이상",
         desc: "항상 자본의 20% 이상은 현금으로 남깁니다. 4종목 × 20% = 최대 80% 투입.", status: "잠정 기준", scope: "Track B" },
       { id: "halt_stage1", name: "중단 1단계 · 운영 고점 대비 -10%", short: "1단계 운영 고점 -10% 신규 중단", value: "운영 고점 대비 -10%",
-        desc: "운영 고점(1단계 전용 · 재개 시 현재 자산으로 리셋) 대비 -10%에 닿으면 신규 진입만 멈추고 기존 보유는 규칙대로 청산합니다. 발동일로부터 5거래일 경과 후 재개하며, 재개 시 운영 고점을 현재 자산으로 리셋합니다.", status: "합의 반영", scope: "Track B" },
-      { id: "halt_stage2", name: "중단 2단계 · 전역 고점 대비 -18%", short: "2단계 전역 고점 -18% 전량 중단", value: "전역 고점 대비 -18%",
-        desc: "전역 고점(리셋 없음) 대비 -18%는 최종 차단선입니다. 1단계 재개로 운영 고점이 리셋돼도 이 선은 내려가지 않습니다. 발동 시 보유 전량을 그날 종가에 청산하고 중단하며, 주간 총평가에서 재개 여부를 정합니다.", status: "합의 반영", scope: "Track B" },
+        desc: "운영 고점(1단계 전용 · 재개 시 현재 자산으로 리셋) 대비 -10%에 닿으면 신규 진입만 멈추고 기존 보유는 규칙대로 청산합니다. 발동일부터 10거래일 경과 후 재개하며, 재개 시 운영 고점을 현재 자산으로 리셋합니다.", status: "합의 반영", scope: "Track B" },
+      { id: "halt_stage2", name: "중단 2단계 · 전역 고점 대비 -18%", short: "2단계 전역 고점 -18% · 냉각 10거래일", value: "전역 고점 대비 -18%",
+        desc: "전역 고점(리셋 없음) 대비 -18%는 최종 차단선입니다. 1단계 재개로 운영 고점이 리셋돼도 이 선은 내려가지 않습니다. 발동 시 보유 전량을 그날 종가에 청산하고 중단하며, 최소 10거래일 냉각 + 중단 원인 분류(시장 급락/신호 실패/체결·결측/기타) + 재검증 통과 + 수동 해제(manualResume)를 모두 만족해야 재개합니다.", status: "합의 반영", scope: "Track B" },
       { id: "staging", name: "단계적 비중 · 20% 정상 시작", short: "비중 20% 정상 (PF<0.90 & 20건↑ → 10% 축소 / PF≥1.10 → 20% 복귀)", value: "20% 정상 시작 · 종료 20건↑ & PF < 0.90 → 10% 축소 / PF ≥ 1.10 → 20% 복귀",
-        desc: "20% 정상 비중으로 시작합니다. 현재 구간 완료(종료) 거래 20건 이상에서 PF < 0.90이면 10%로 축소하고, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 20%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다. — 리셋 O · 2×2 실측 +71.47% / MDD -10.55% 본안.", status: "합의 반영", scope: "Track B" },
+        desc: "20% 정상 비중으로 시작합니다. 현재 구간 완료(종료) 거래 20건 이상에서 PF < 0.90이면 10%로 축소하고, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 0.90~1.10은 그대로 유지(완충), 모드 전환 뒤 최소 10거래일 유지, 중단 재개 시 20%·표본 리셋. 기존 'PF < 1.00 중단' 조건을 대체합니다. — 리셋 O · 2×2 실측 +71.47% / MDD -10.55% 본안 · Track B 주력 후보 단독 기준(Track A 모의 기록 분리).", status: "합의 반영", scope: "Track B" },
+      { id: "cost", name: "왕복 거래비용 0.30%", short: "비용 0.30% (0.35% 민감도)", value: "왕복 0.30% 차감 · 0.35% 민감도",
+        desc: "백테스트·1년 승률·실전 성적표 손익에서 왕복 거래비용 0.30%를 차감합니다 — 매도 세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p. 0.35% 민감도를 함께 기록합니다. MTS 수수료(0.12%×2)면 명목비용만 0.44%로 전제가 깨지므로 수수료 전제를 병기합니다.", status: "적용 중", scope: "공통" },
+      { id: "breakeven", name: "1차 +5% 절반 익절 후 잔여 본절 상향", short: "반익절 후 잔여 본절(종가)", value: "본절 0% (종가 기준) · -1% 버퍼 설정값",
+        desc: "1차 +5% 도달 시 절반을 익절하고, 잔여 절반의 손절선을 매수단가(본절)로 상향합니다. 장중 터치가 아니라 종가가 본절 아래로 내려가면 그 종가에 청산하며, 기본 버퍼 0%, -1% 버퍼를 설정값으로 둡니다. -7%를 그대로 두지 않는 이유: +5% 절반 익절 뒤 잔여를 -7%에 두면 합계가 -1%(비용 전)로 이긴 거래가 순손실로 끝날 수 있기 때문 — 실측(2026-12-22)에서도 본절 상향이 -7% 유지보다 PF·승률이 높았습니다.", status: "합의 반영", scope: "Track B" },
+      { id: "staged", name: "2회 분할 매수 50%+50%", short: "2차는 -3~4% 눌림 지지", value: "2차: -3~4% 눌림·지지 확인 시 · 손절선 이탈 시 금지",
+        desc: "1차 진입 뒤 -3~4% 눌림 또는 주요 지지 확인 시 2차 50%를 넣습니다. 종가가 손절선을 이탈하면 2차 진입 금지, 갭상승 추격 물타기 금지. 잔여 손절선은 1차 본절 상향 규칙을 따릅니다.", status: "합의 반영", scope: "공통" },
+      { id: "signal", name: "Track B 신호 정량 · 시차화", short: "매집봉 20일 이력(1~10/11~20일) · CMF20>0 · RSI<30(A급)/30~35(관찰)", value: "매집봉 경과일 1~10일 / 11~20일 태그 · RSI 30~35 관찰등급 분리",
+        desc: "매집봉 = 거래량 20일 평균 2.0배↑ · 양봉 · 종가가 고가 대비 상위 30% 이내. 당일 발생이 아니라 최근 20거래일 내 이력으로 보고 경과일(1~10일/11~20일)을 태그합니다. 현재 눌림에서 CMF(20)>0, RSI(14)<30은 A급, 30~35는 관찰등급으로 분리 집계합니다.", status: "적용 중", scope: "Track B" },
+      { id: "liquidity", name: "거래대금 하한 · 구간 태그", short: "100억 미만 제외 · 100~500억 우선 · 500억 초과 허용", value: "100억 미만 제외 · 100~500억 우선 · 500억 초과 허용(태그 분리)",
+        desc: "20일 평균 거래대금 100억 원 미만은 제외하고 100~500억 구간을 우선합니다. 500억 초과는 허용하되 구간 태그를 붙여 분리 집계합니다. 2026-12-22 실측: 이 조합은 2년 500거래일 중 98.0%가 후보 0건(총 11건)이라 후보 고갈을 별도 경고로 표시합니다.", status: "적용 중", scope: "Track B" },
+      { id: "eligibility", name: "공통 제외 필터", short: "ETF·ETN·스팩·리츠·우선주·관리·경고·정지 등 · 분류 미수신 통과 금지", value: "제외 분류 미수신 시 통과 금지(확인 불가)",
+        desc: "ETF·ETN·스팩·리츠·우선주, 관리종목·투자경고·투자위험·거래정지·정리매매는 후보에서 제외합니다. 제외 분류를 받지 못한 종목은 통과시키지 않고 ‘확인 불가’로 표시합니다.", status: "적용 중", scope: "공통" },
+      { id: "time", name: "시간 기준 분리", short: "08:52 예상체결 · 09:02 시초가 · 15:30 정규장 종가", value: "15:30 KRX 정규장 확정종가 고정",
+        desc: "08:52는 동시호가 예상체결가 기준 사전 판정(미수신은 unavailable, 09:02 시초가·전일 종가로 대체 금지), 09:02는 시초가 확정 재확인 로그로 분리합니다. 저녁 재분석은 15:30 KRX 정규장 확정 종가로 고정합니다.", status: "적용 중", scope: "공통" },
       { id: "tiebreak", name: "동점 보조 정렬 고정", short: "동점: 점수→거래대금→종목코드", value: "4축 점수↓ → 거래대금↓ → 종목코드↑",
         desc: "후보가 여럿이면 4축 점수 내림차순 → 20일 평균 거래대금 내림차순 → 종목코드 오름차순으로 고정합니다. 결측값은 항상 맨 뒤. 같은 입력이면 항상 같은 종목이 뽑히는 결정적 정렬입니다.", status: "합의 반영", scope: "Track B" }
     ];
@@ -215,7 +335,7 @@
             '<span class="pill sm ' + (/적용/.test(String(r.status || "")) ? "ok" : "warn") + '">' + esc(r.status || "잠정") + '</span>' +
             '<span class="ri-desc">' + esc(r.desc || "") + '</span></div>';
         }).join("") + '</div>' +
-        '<p class="tiny muted">Track B(주력 후보)에 적용합니다. 고점 2개 분리 — 1단계는 <b>운영 고점 대비 -10%</b>(신규 진입만 중단·기존 보유는 규칙대로 청산, 5거래일 뒤 재개하며 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 <b>전역 고점 대비 -18%</b>(보유 전량 청산·주간 총평가에서 재개 결정). 비중은 20% 정상 비중으로 시작해 완료(종료) 20건 이상 & PF &lt; 0.90이면 10%로 축소, 이후 PF ≥ 1.10이면 20%로 복귀합니다(0.90~1.10 유지 · 최소 10거래일 유지 · 재개 시 20% 리셋). 본안 = 리셋 O · 20% 고정 시작(실전 PF&lt;0.90 시 10% 전환) — 2×2 실측 +71.47% / MDD -10.55%. 동점이면 점수 → 거래대금 → 종목코드 순으로 고정합니다. ‘잠정 기준’은 2027-01-04 재개 전에 확정할 값입니다.</p>' +
+        '<p class="tiny muted">Track B(주력 후보) 단독 기준 · Track A는 모의 기록 분리. 고점 2개 분리 — 1단계는 <b>운영 고점 대비 -10%</b>(신규 진입만 중단·기존 보유는 규칙대로 청산, 10거래일 뒤 재개하며 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 <b>전역 고점 대비 -18%</b>(보유 전량 청산 · 최소 10거래일 냉각 + 원인 분류·재검증·수동 해제). 비중은 20% 정상 비중으로 시작해 완료(종료) 20건 이상 & PF &lt; 0.90이면 10%로 축소, 이후 PF ≥ 1.10이면 20%로 복귀합니다. 비용은 왕복 0.30% 차감(0.35% 민감도) · 1차 +5% 절반 익절 후 잔여는 본절(종가) 상향 · 2차 분할은 -3~4% 눌림 지지(손절선 이탈 시 금지). ‘잠정 기준’은 2027-01-04 재개 전에 확정할 값입니다.</p>' +
       '</details>';
   }
 
@@ -353,7 +473,7 @@
 
     { id: "maip", cat: "수급·모멘텀", term: "매집봉", en: "accumulation bar", label: "매집봉",
       short: "거래량이 크게 늘면서 몸통이 긴 양봉. 큰손이 물량을 모으는 흔적입니다.",
-      app: "Track B의 1순위 신호입니다. 발생 다음 날 시가 매수·15거래일 보유 규칙으로 2년 데이터를 검증했습니다." },
+      app: "정의(2026-12-22): 거래량이 직전 20거래일 평균의 2.0배 이상 · 양봉 · 종가가 당일 고가 대비 상위 30% 이내(고가−종가 ≤ 0.30×(고가−저가)). 당일 발생만 보지 않고 최근 20거래일 내 이력으로 보고 경과일(1~10일 / 11~20일)을 태그합니다." },
     { id: "cmf", cat: "수급·모멘텀", term: "CMF", en: "Chaikin Money Flow", label: "CMF>0",
       short: "종가가 그날 가격 범위의 위쪽에서 끝났는지로 매수·매도 압력을 누적한 지표(-1~+1)입니다.",
       app: "20일 CMF 가 0보다 크면 매수 우위. 매집봉과 CMF>0 이 함께 와야 Track B 후보로 인정합니다." },
@@ -384,7 +504,7 @@
       app: "원안 0.93은 무작위(0.93)와 사실상 같고, 개선안 1.31을 기준선으로 봅니다." },
     { id: "ev", cat: "백테스트·리스크", term: "기대값", en: "Expectancy", label: "기대값 +0.99%",
       short: "한 번 매매로 평균 얼마를 벌었는지(%): 이익×확률 − 손실×확률.",
-      app: "왕복 거래비용 0.23%를 뺀 뒤 +여야 채택합니다. 원안 -0.224%, 개선안 +0.993%입니다." },
+      app: "기본 가정은 왕복 거래비용 0.30%(세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p)를 뺀 값이며 0.35% 민감도를 병기합니다. 2년 백테스트 표는 기존 0.23% 기준값입니다(0.30%면 Track B PF 1.29 · 0.35%면 1.27)." },
     { id: "hit", cat: "백테스트·리스크", term: "적중률 (+10% 도달)", en: "hit rate", label: "적중률 39%",
       short: "매수 뒤 목표 +10%에 실제로 닿은 비율입니다.",
       app: "원안 27.4%, 개선안 39.4%입니다. 적중률이 낮아도 손실 폭이 작으면 기대값은 플러스가 될 수 있습니다." },
@@ -412,7 +532,16 @@
       app: "A는 기준가×1.05, B는 ×1.02. 넘으면 그날 진입을 포기합니다(추격 매수 금지)." },
     { id: "split", cat: "매매 원칙", term: "분할매수", en: "scaling in", label: "1/2 + 1/2",
       short: "한 번에 다 사지 않고 1차·2차로 나눠 사는 것입니다.",
-      app: "시초가 1/2 + 당일 눌림 1/2. 평단을 낮추려는 3차 물타기는 금지입니다(검증은 종목당 1회 진입 기준)." },
+      app: "2회 분할 50%+50%: 1차 진입 뒤 -3~4% 눌림 또는 주요 지지 확인 시 2차 50%를 넣습니다. 종가가 손절선을 이탈하면 2차 진입 금지 · 갭상승 추격 물타기 금지 · 3차 물타기 금지." },
+    { id: "breakeven", cat: "매매 원칙", term: "본절 상향(반익절 후)", en: "breakeven stop after half take-profit", label: "반익절 후 본절",
+      short: "1차 +5%에서 절반을 팔고 남은 절반의 손절선을 매수단가(본절)로 올리는 규칙입니다.",
+      app: "장중 터치가 아니라 종가가 본절 아래로 내려가면 그 종가에 청산합니다. 버퍼는 기본 0%, -1% 설정값. +5% 절반 뒤 잔여를 -7%에 그대로 두면 합계가 -1%(비용 전)가 될 수 있어, 실측(2026-12-22)에서도 본절 상향이 -7% 유지보다 PF·승률이 높았습니다." },
+    { id: "rsigrade", cat: "수급·모멘텀", term: "RSI 관찰등급", en: "RSI 30~35 watch grade", label: "RSI 30~35 관찰",
+      short: "과매도 경계 바로 위 구간을 A급(RSI<30)과 분리해 기록하는 등급입니다.",
+      app: "RSI(14)<30은 A급, 30~35는 관찰등급으로 후보 집계를 분리합니다. 실측: 2년 500거래일 A급·100억↑은 11건(98.0% 0건), 관찰등급 30~35·100억↑은 45건(91.8% 0건)입니다." },
+    { id: "elig", cat: "매매 원칙", term: "제외 분류(확인 불가)", en: "eligibility", label: "분류 미수신=확인 불가",
+      short: "ETF·ETN·스팩·리츠·우선주·관리·투자경고/위험·거래정지·정리매매는 후보에서 뺍니다.",
+      app: "제외 분류를 받지 못한 종목은 통과시키지 않고 ‘확인 불가’로 표시합니다(분류 미수신 시 후보 통과 금지)." },
     { id: "base", cat: "매매 원칙", term: "기준가", en: "base price", label: "기준가",
       short: "추천을 낸 날의 종가. 목표·손절·금지선을 모두 이 값에서 계산합니다.",
       app: "다음 거래일 이후 수익률도 이 기준가 대비로 봅니다. 장중 점검의 ‘추천가 대비’가 이 값 기준입니다." },
@@ -1517,17 +1646,51 @@
     return '<span class="heat" title="과열 주의 · ' + esc(flags.join(" / ")) + '">🔥 과열</span>';
   }
 
-  /* ---- v4: 재무 건전성 배지 (✅ 흑자 / ⚠️ 적자 / ⚪ 혼조 / 확인 안 되면 미표시) ---- */
+  /* ---- v4: 재무 건전성 배지 (✅ 흑자 / ⚠️ 적자 / ⚪ 혼조 / ⚠ 확인 불가 — 조회 실패는 직전 값을 현재값처럼 쓰지 않음) ---- */
   function profitBadge(p, compact) {
     var s = p && (p.profitStatus || (p.profit && p.profit.status));
     s = String(s || "").trim();
-    if (!s || /미확인|모름/.test(s)) return "";
+    if (!s || /^미확인$|모름/.test(s)) return "";
+    if (/확인 불가|조회 실패/.test(s)) {
+      var stale = !!(p && (p.profitStale || (p.profitDetail && p.profitDetail.stale)));
+      var asOf = p && (p.profitAsOf || (p.profitDetail && p.profitDetail.asOf));
+      var tt = [p && p.profitNote, stale && asOf ? "직전 확인 " + asOf : "", "조회 실패 — 직전 값을 현재값처럼 쓰지 않음"].filter(function (x) { return !!x; }).join(" · ");
+      return '<span class="pb warn' + (compact ? " only" : "") + '" title="' + esc(tt || "재무 확인 불가") + '">⚠' + (compact ? "" : " 확인 불가") + '</span>';
+    }
     var cls = /흑자/.test(s) ? "ok" : /적자/.test(s) ? "bad" : "neu";
     var ico = /흑자/.test(s) ? "✅" : /적자/.test(s) ? "⚠️" : "⚪";
     var txt = /흑자/.test(s) ? "흑자" : /적자/.test(s) ? "적자" : "혼조";
-    var title = [txt, p.profitNote, p.profitDetail && p.profitDetail.source].filter(function (x) { return !!x; }).join(" · ");
+    var title = [txt, p.profitNote, p.profitDetail && p.profitDetail.source, p.profitAsOf ? "기준 " + p.profitAsOf : ""].filter(function (x) { return !!x; }).join(" · ");
     return '<span class="pb ' + cls + (compact ? " only" : "") + '" title="' + esc(title) + '">' + ico +
       (compact ? "" : " " + txt) + '</span>';
+  }
+
+  /* ---- 2026-12-22: 제외 분류(eligibility) 배지 — 분류 미수신이면 통과 금지(확인 불가) ---- */
+  function eligBadge(p, compact) {
+    var e = p && p.eligibility;
+    if (!e || typeof e !== "object") return "";
+    var st = String(e.status || "");
+    if (st === "통과") return compact ? "" : '<span class="pb ok" title="제외 분류 확인 통과">✔ 분류 통과</span>';
+    var cls = st === "제외" ? "bad" : "warn";
+    var txt = st === "제외" ? "제외 대상" : "분류 확인 불가";
+    var tt = [(e.reasons || []).join(" / "), (e.missing || []).length ? "미수신: " + e.missing.join(", ") : "", e.rule || ""].filter(function (x) { return !!x; }).join(" · ");
+    return '<span class="pb ' + cls + (compact ? " only" : "") + '" title="' + esc(tt) + '">' + (st === "제외" ? "⛔" : "❔") + (compact ? "" : " " + txt) + '</span>';
+  }
+
+  /* ---- 2026-12-22: Track B 신호 태그(경과일·RSI 등급·CMF·거래대금 구간·ATR) ---- */
+  function trackBSignalHtml(p) {
+    var t = p && p.trackBSignal;
+    if (!t) return "";
+    var bits = [];
+    bits.push("매집봉 경과 " + (t.elapsedDays != null ? t.elapsedDays + "일(" + (t.elapsedBand || "") + ")" : "20일 내 없음"));
+    bits.push("CMF20 " + (t.cmf20 == null ? "—" : (t.cmf20 > 0 ? "+" : "") + Number(t.cmf20).toFixed(3)) + (t.cmfPositive ? " >0" : " ≤0"));
+    bits.push("RSI14 " + (t.rsi14 == null ? "—" : Number(t.rsi14).toFixed(1)) + " · " + (t.rsiGrade || "—"));
+    bits.push("거래대금 " + (t.tv20Eok == null ? "—" : nf(t.tv20Eok, 1) + "억") + " (" + (t.tv20Band || "—") + ")");
+    bits.push("ATR " + (t.atr14Pct == null ? "—" : Number(t.atr14Pct).toFixed(2) + "%"));
+    return '<div class="tb-sig tiny" style="margin-top:6px;line-height:1.55">' +
+      '<b>Track B 신호 태그</b> — ' + esc(bits.join(" · ")) +
+      ((t.failed || []).length ? '<div class="tiny" style="color:var(--warn)">미달: ' + esc(t.failed.join(", ")) + '</div>' : '') +
+      '<div class="tiny muted">' + esc(t.rule || "") + '</div></div>';
   }
 
   /* ---- v4: 매수 진입 구간(눌림 대기/즉시) + 1차·2차 익절 + 1년 승률 ---- */
@@ -1561,6 +1724,17 @@
     }
     if (tps.length) html += '<div class="tps">' + tps.join("") + '</div>';
     if (f && f.note) html += '<div class="tiny muted" style="margin-top:4px">' + esc(f.note) + '</div>';
+    if (f && f.remainingStop) {
+      var rs = f.remainingStop;
+      html += '<div class="tiny" style="margin-top:3px">🛡 <b>반익절 후 잔여 손절선 → 본절 ' + esc(rs.bufferPct || 0) + '% (' +
+        (rs.exitBasis === "close" ? "종가 기준" : "장중 기준") + ')</b> · ' + nf(rs.price) + '원 종가 이탈 시 청산 <span class="muted">(-7% 유지 아님 · 설정값 ' +
+        (rs.options || [0, -1]).join("/") + '%)</span></div>';
+    }
+    if (p.stagedEntry) {
+      var sg = p.stagedEntry;
+      html += '<div class="tiny" style="margin-top:2px">🪜 <b>2차 분할 진입(50%)</b> — -3~4% 눌림·지지 확인 시 ' +
+        nf(sg.secondZoneLow) + '~' + nf(sg.secondZoneHigh) + '원 · <b>손절선 이탈 시 2차 진입 금지</b></div>';
+    }
     if (w && w.status === "ok") {
       html += '<div class="win">' +
         '<span class="wk">📊 최근 1년 승률</span>' +
@@ -1639,7 +1813,7 @@
         '</span>' +
         '<span class="ph2">' +
           '<span class="jv ' + vd.cls + '">' + vd.label + '</span>' +
-          profitBadge(p) + heatPill(p, trackId) +
+          profitBadge(p) + heatPill(p, trackId) + eligBadge(p) +
         '</span>' +
         '<span class="ph3">' +
           '<span class="ps"><i>1차 +' + tp1p + '%</i><b class="num up">' + nf(tp1) + '</b></span>' +
@@ -1649,11 +1823,17 @@
         '<span class="ph4">' +
           '<span><i>시초가</i><b class="num">' + nf(gapCap) + '</b>↑ 금지 (+' + gapMax + '%)</span>' +
           entryChip +
+          (p.stagedEntry ? '<span><i>2차 눌림</i><b class="num">' + nf(p.stagedEntry.secondZoneLow) + '~' + nf(p.stagedEntry.secondZoneHigh) + '</b></span>' : '') +
         '</span>' +
         '<span class="ph5">' + (sec ? '<b>' + esc(sec) + '</b> · ' : '') + esc(why) + '</span>' +
       '</button>' +
       '<div class="pick-body">' +
         (p.summary ? '<p class="pick-sum">' + esc(plainTxt(p.summary)) + '</p>' : '') +
+        trackBSignalHtml(p) +
+        (p.eligibility && p.eligibility.status !== "통과"
+          ? '<div class="tiny" style="margin-top:4px;color:' + (p.eligibility.status === "제외" ? 'var(--up)' : 'var(--warn)') + '">' +
+            (p.eligibility.status === "제외" ? '⛔ 제외 분류 해당: ' : '❔ 제외 분류 미수신 — 후보 통과 보류(확인 불가): ') +
+            esc(((p.eligibility.reasons || []).join(' / ') || '') + ((p.eligibility.missing || []).length ? ' · 미수신: ' + p.eligibility.missing.join(', ') : '')) + '</div>' : '') +
         pickIssuesHtml(p) +
         planHtml(p) +
         '<div class="chart-head">' +
@@ -1685,6 +1865,10 @@
           '<tr><th>목표가 (+10%) ' + hint("target") + '</th><td class="r num up">' + won(p.target) + '</td></tr>' +
           (p.firstTakeProfit && p.firstTakeProfit.price
             ? '<tr><th>1차 절반 익절 (+5%)</th><td class="r num up">' + won(p.firstTakeProfit.price) + '</td></tr>' : '') +
+          (p.firstTakeProfit && p.firstTakeProfit.remainingStop
+            ? '<tr><th>반익절 후 잔여 손절 (본절 ' + esc(p.firstTakeProfit.remainingStop.bufferPct || 0) + '% · 종가)</th><td class="r num down">' + won(p.firstTakeProfit.remainingStop.price) + ' 아래 종가 이탈 시</td></tr>' : '') +
+          (p.stagedEntry
+            ? '<tr><th>2차 분할 진입 (50%)</th><td class="r num">' + won(p.stagedEntry.secondZoneLow) + ' ~ ' + won(p.stagedEntry.secondZoneHigh) + ' <span class="muted">-3~4% 눌림·지지</span></td></tr>' : '') +
           '<tr><th>손절가 ' + stopLbl + ' ' + hint("stop") + '</th><td class="r num down">' + won(stopVal) + '</td></tr>' +
           '<tr><th>' + refLbl + '</th><td class="r num muted">' + refVal + '</td></tr>' +
           '<tr><th>진입 금지 (시초가) ' + hint("ban") + '</th><td class="r num">' + won(isB ? p.gapBanB : p.gapBanA) + ' 이상</td></tr>' +
@@ -1948,7 +2132,9 @@
    * 7. 렌더 — 아침 갭 / 사후 분석
    * ------------------------------------------------------------------ */
   function verdictPill(v) {
-    if (!v) return '<span class="muted">—</span>';
+    if (!v || v === "—") return '<span class="muted">—</span>';
+    if (/확인 불가|unavailable/i.test(String(v)))
+      return '<span class="pill sm warn" title="08:52 예상체결가 미수신 — 09:02 시초가·전일 종가로 대체하지 않음">확인 불가</span>';
     var cls = /금지|손절/.test(v) ? "up" : /축소|부분|1\/3/.test(v) ? "warn" : /가능|진입|목표|보유/.test(v) ? "ok" : "";
     var short = v
       .replace(/진입 금지/g, "금지").replace(/진입 가능/g, "가능")
@@ -1971,7 +2157,8 @@
       gapRows = checks.map(function (c) {
         return '<tr>' +
           '<td><b>' + esc(c.name) + '</b><div class="tiny muted">' + esc(c.code || "") + '</div></td>' +
-          '<td class="r num">' + nf(c.preOpen) + '<div class="tiny muted nw">전일 ' + nf(c.prevClose) + '</div></td>' +
+          '<td class="r num">' + (c.preOpenStatus === "unavailable" ? '<span class="tiny warn">미수신</span>' : nf(c.preOpen)) +
+            '<div class="tiny muted nw">전일 ' + nf(c.prevClose) + '</div></td>' +
           '<td class="r num ' + signCls(c.gapPct) + '">' + pct(c.gapPct) + '</td>' +
           '<td class="c">' + verdictPill(c.verdictA) + '</td>' +
           '<td class="c">' + verdictPill(c.verdictB) + '</td>' +
@@ -1980,10 +2167,11 @@
       gapCards = checks.map(function (c) {
         return '<div class="m-card">' +
           '<div class="gc-top"><b>' + esc(c.name) + '</b><span class="tiny muted nw">' + esc(c.code || "") + '</span>' +
-            '<span class="gc-px num">' + nf(c.preOpen) + '</span></div>' +
+            '<span class="gc-px num">' + (c.preOpenStatus === "unavailable" ? '—' : nf(c.preOpen)) + '</span></div>' +
           '<div class="gc-bot"><span class="tiny muted nw">전일 ' + nf(c.prevClose) + ' · 갭</span>' +
             '<b class="num ' + signCls(c.gapPct) + '">' + pct(c.gapPct) + '</b>' +
             '<span class="gc-verd">' + verdictPill(c.verdictA) + verdictPill(c.verdictB) + '</span></div>' +
+          (c.preOpenStatus === "unavailable" ? '<div class="tiny warn">08:52 예상체결가 미수신 — 09:02 시초가·전일 종가로 대체하지 않음</div>' : '') +
         '</div>';
       }).join("");
     } else {
@@ -2035,6 +2223,22 @@
     }
 
     var rules = (m.gapRule || []).map(function (r) { return '<li>' + esc(r) + '</li>'; }).join("");
+    var o902 = Array.isArray(m.open902) ? m.open902 : [];
+    var o902Html = "";
+    if (o902.length) {
+      o902Html = '<div class="card" id="open902Card">' +
+        '<div class="card-head"><h2>09:02 시초가 확정 재확인</h2><span class="aside">08:52 사전 판정과 분리한 로그</span></div>' +
+        '<div class="tbl-wrap"><table class="min"><thead><tr><th>종목</th><th class="r">전일 종가</th><th class="r">확정 시초가</th><th class="r">갭</th><th class="c">A</th><th class="c">B</th></tr></thead><tbody>' +
+        o902.map(function (c) {
+          return '<tr><td><b>' + esc(c.name) + '</b><div class="tiny muted">' + esc(c.code || "") + '</div></td>' +
+            '<td class="r num">' + nf(c.prevClose) + '</td><td class="r num">' + nf(c.open) + '</td>' +
+            '<td class="r num ' + signCls(c.gapPct) + '">' + pct(c.gapPct) + '</td>' +
+            '<td class="c">' + verdictPill(c.verdictA) + '</td><td class="c">' + verdictPill(c.verdictB) + '</td></tr>';
+        }).join("") + '</tbody></table></div>' +
+        '<p class="tiny muted" style="margin:8px 0 0">09:02 시초가 확정값은 08:52 동시호가 예상체결가와 다른 시점·출처의 관측입니다 — 같은 표에 섞지 않고 따로 보관합니다.</p>' +
+      '</div>';
+    }
+    var unavail = checks.filter(function (c) { return c && c.preOpenStatus === "unavailable"; }).length;
 
     $("#morningBox").innerHTML =
       '<div class="card">' +
@@ -2045,11 +2249,13 @@
         hintsRow(["gap", "ban"]) +
       '</div>' +
       '<div class="card">' +
-        '<div class="card-head"><h2>갭 점검 대상 · 판정</h2><span class="aside">' + (checks.length ? esc(m.lastRun || "") : esc(mmdd(baseISO()) + " 종가 기준 금지선")) + '</span></div>' +
+        '<div class="card-head"><h2>갭 점검 대상 · 판정 <span class="tiny muted">08:52 동시호가</span></h2><span class="aside">' + (checks.length ? esc(m.lastRun || "") : esc(mmdd(baseISO()) + " 종가 기준 금지선")) + '</span></div>' +
         '<div class="tbl-wrap wide-only"><table class="min"><thead><tr>' + gapHead + '</tr></thead><tbody>' + gapRows + '</tbody></table></div>' +
         '<div class="mob-cards">' + gapCards + '</div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">08:52에 예상체결가를 받아 금지선과 비교한 뒤 ‘판정’이 진입 가능/축소/금지로 채워집니다.</p>' +
+        (unavail ? '<p class="tiny warn" style="margin:8px 0 0">08:52 예상체결가 미수신 ' + unavail + '종목 — 확인 불가로 두고 09:02 시초가·전일 종가로 대체하지 않았습니다.</p>' : '') +
+        '<p class="tiny muted" style="margin:8px 0 0">08:52 동시호가 예상체결가를 받아 금지선과 비교한 뒤 ‘판정’이 진입 가능/축소/금지로 채워집니다. 예상체결가가 제공되지 않으면 확인 불가로 남습니다.</p>' +
       '</div>' +
+      o902Html +
       '<div class="card">' +
         '<div class="card-head"><h2>직전 추천 사후 성적</h2><span class="aside">다음 거래일 종가 기준</span></div>' +
         postHtml +
@@ -2160,17 +2366,21 @@
     var st = stMap[rs.halt_state] || [String(rs.halt_state || "—"), "warn"];
     var guard = rs.resume_guard || {};
     var trans = Array.isArray(rs.transitions) ? rs.transitions : [];
+    var RR = rs.rules || {};
+    var cd = RR.resumeCooldownDays != null ? RR.resumeCooldownDays : 10;
     var TT = { state_init: "초기화", stage1_trigger: "1단계 발동 (운영 고점 -10%)", stage2_trigger: "2단계 발동 (전역 고점 -18%)",
                stage1_resume: "1단계 재개 · 운영 고점 리셋", stage2_manual_resume: "2단계 수동 재개 · 운영 고점 리셋",
-               resume_blocked: "재개 차단 (낡은 시세)", frac_expand: "비중 복귀 10→20%", frac_shrink: "비중 축소 20→10%" };
+               resume_blocked: "재개 차단", frac_expand: "비중 복귀 10→20%", frac_shrink: "비중 축소 20→10%" };
     function pnum(v) { return (v === null || v === undefined) ? "미개시" : nf(v, 2); }
     function pfTxt(v) { return (v === null || v === undefined) ? "—" : (v === "inf" ? "∞" : Number(v).toFixed(2)); }
     var snapOk = !!(rs.snapshot_id && D.snapshot_id && rs.snapshot_id === D.snapshot_id);
     var rows = [
+      ["기준 트랙", esc(rs.appliesTo || "Track B 주력 후보 단독 기준 (Track A 모의 기록 분리)")],
       ["중단 상태", '<span class="pill sm ' + st[1] + '">' + esc(st[0]) + '</span>' + (rs.halt_since ? ' <span class="tiny muted">' + esc(rs.halt_since) + ' 발동' + (rs.resume_eligible_after ? ' · 재개 가능일 ' + esc(rs.resume_eligible_after) : ' · 수동 재개 대기') + '</span>' : '')],
       ["운영 고점 (1단계 기준 · 재개 시 리셋)", '<b>' + esc(pnum(rs.peak_equity)) + '</b> <span class="tiny muted">리셋 ' + esc(rs.peak_reset_count || 0) + '회' + (rs.last_peak_reset_at ? ' · 최근 ' + esc(rs.last_peak_reset_at) : '') + '</span>'],
       ["전역 고점 (2단계 기준 · 리셋 없음)", '<b>' + esc(pnum(rs.global_peak)) + '</b> <span class="tiny muted">리셋하지 않음</span>'],
       ["비중 모드", '<b>' + esc(Number(rs.frac_pct || 0).toFixed(0)) + '%</b> <span class="tiny muted">(' + ((rs.frac_mode === "full" || rs.frac_mode === "high") ? '20% 정상' : '10% 축소') + ')</span> · 구간 표본 ' + esc(nf(rs.segment_trades || 0)) + '건 · PF ' + esc(pfTxt(rs.segment_pf))],
+      ["2단계 냉각 · 재개 조건", '<b>' + esc(cd) + '거래일</b> 냉각 <span class="tiny muted">+ 중단 원인 분류(' + esc((rs.halt_reason) || "미분류") + ') · 재검증 ' + (rs.revalidation && rs.revalidation.passed ? '통과' : '미통과') + ' · 수동 해제(manualResume) · 신선한 시세</span>'],
       ["낡은 시세 재개 차단", (guard.blocked ? '<span class="pill sm warn">차단됨</span> <span class="tiny muted">' + esc(guard.reason || "") + ' · 기준일 ' + esc(guard.required_date || "") + '</span>' : '<span class="pill sm ok">차단 없음</span>') + ' <span class="tiny muted">최신 관측 ' + esc(String(guard.latest_observation_at || "—").replace("T", " ").slice(0, 16)) + '</span>'],
       ["상태 스냅샷", (snapOk ? '<span class="pill sm ok">일치</span> ' : '<span class="pill sm up">불일치</span> ') + '<span class="tiny">' + esc(rs.snapshot_id || "—") + '</span>'],
       ["마지막 평가", esc(String(rs.last_evaluated_at || "—").replace("T", " ").slice(0, 16)) + (rs.last_evaluation_date ? ' <span class="tiny muted">기준일 ' + esc(rs.last_evaluation_date) + '</span>' : '')]
@@ -2186,6 +2396,8 @@
           if (e.trades !== undefined) bits.push("표본 " + e.trades + "건");
           if (e.peak_equity_after !== undefined) bits.push("운영 고점 " + nf(e.peak_equity_after, 2));
           if (e.global_peak !== undefined) bits.push("전역 고점 " + nf(e.global_peak, 2));
+          if (e.reason) bits.push("사유 " + e.reason);
+          if (e.halt_reason) bits.push("원인 " + e.halt_reason);
           return '<tr><td class="tiny nw">' + esc(String(e.at || "").replace("T", " ").slice(5, 16)) + '</td>' +
             '<td class="tiny"><b>' + esc(TT[e.type] || e.type || "") + '</b></td>' +
             '<td class="tiny muted">' + esc(bits.join(" · ") || e.note || "") + '</td></tr>';
@@ -2193,7 +2405,7 @@
       : '<p class="tiny muted" style="margin:6px 0 0">아직 전이 기록이 없습니다 — 2027-01-04 재개 후 첫 평가부터 누적됩니다.</p>';
     return '<div class="card" id="riskStateCard">' +
       '<div class="card-head"><h2>🧭 규칙 상태 기계 · 전이 감사</h2><span class="aside">riskState · model ' + esc(rs.model || "—") + '</span></div>' +
-      '<p class="tiny muted" style="margin:0 0 8px">고점 2개 분리(운영 고점 vs 전역 고점) · 히스테리시스(20% 정상 시작 ↔ 10% 축소) 규칙을 이 대시보드의 스냅샷마다 기록합니다. 자동 주문은 하지 않으며, <b>낡은 시세로는 자동 재개·운영 고점 리셋을 차단</b>합니다. 현재는 재개 전이라 고점·전이 기록이 비어 있을 수 있습니다.</p>' +
+      '<p class="tiny muted" style="margin:0 0 8px">Track B 주력 후보 단독 기준(Track A 모의 기록 분리) · 고점 2개 분리(운영 고점 vs 전역 고점) · 히스테리시스(20% 정상 시작 ↔ 10% 축소) · 냉각 10거래일 규칙을 이 대시보드의 스냅샷마다 기록합니다. 자동 주문은 하지 않으며, <b>낡은 시세로는 자동 재개·운영 고점 리셋을 차단</b>하고 2단계(-18%)는 <b>10거래일 냉각 + 원인 분류 + 재검증 통과 + 수동 해제</b>가 모두 맞아야 재개합니다. 현재는 재개 전이라 고점·전이 기록이 비어 있을 수 있습니다.</p>' +
       '<div class="tbl-wrap"><table class="min"><tbody>' + rows + '</tbody></table></div>' +
       '<div class="sec-title" style="margin-top:10px">전이 기록 ' + (trans.length ? '(' + trans.length + '건 · 최근 10건)' : '') + '</div>' + trHtml +
       '<p class="tiny muted" style="margin:8px 0 0">상태 스냅샷 ID는 data.js · data.json · manifest.json 의 공통 snapshot_id 와 같아야 하며, 다르면 게시 검증에서 거부됩니다.</p>' +
@@ -2250,7 +2462,7 @@
               '<div class="tiny muted" style="margin-top:2px;line-height:1.45">' + esc(r.desc || "") + '</div></td>' +
             '<td class="r nw"><b>' + esc(r.value || "—") + '</b></td></tr>';
         }).join("") + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">2026-12-20 본안 반영: <b>고점 2개 분리</b> — 1단계는 운영 고점 대비 -10%(재개 시 운영 고점을 현재 자산으로 리셋), 2단계는 리셋 없는 전역 고점 대비 -18% 최종 차단선입니다. <b>단계적 비중</b>은 20% 정상 비중으로 시작해 종료 20건 이상 &amp; PF &lt; 0.90이면 10% 축소, 이후 PF ≥ 1.10이면 20% 복귀(0.90~1.10 유지 · 전환 후 최소 10거래일 유지 · 재개 시 20% 리셋)이며 기존 PF &lt; 1.00 중단 조건을 대체합니다. 본안 = 리셋 O · 20% 고정 시작(실전 PF&lt;0.90 시 10% 전환) · 2×2 실측 +71.47% / MDD -10.55%. <b>동점 보조 정렬</b>은 4축 점수 → 거래대금 → 종목코드 순으로 고정합니다. ‘잠정 기준’은 2027-01-04 재개 전 확정할 값입니다.</p>' + psNote +
+        '<p class="tiny muted" style="margin:8px 0 0">2026-12-22 개선판 반영: <b>비용 0.30%</b>(세금 0.20 + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p · 0.35% 민감도) · <b>1차 +5% 절반 익절 후 잔여 본절 상향</b>(종가 기준, 버퍼 0% 기본·-1% 설정값) · <b>2회 분할 50%+50%</b>(2차 -3~4% 눌림 지지, 손절선 이탈 시 금지) · <b>고점 2개 분리</b>(1단계 운영 고점 -10% → 10거래일 뒤 재개·운영 고점 리셋 / 2단계 전역 고점 -18% → 최소 10거래일 냉각 + 원인 분류·재검증·수동 해제) · <b>단계적 비중</b>(20% 정상 시작, 종료 20건 이상 &amp; PF &lt; 0.90 → 10% 축소, PF ≥ 1.10 → 20% 복귀) · <b>Track B 신호 정량·시차화</b>(최근 20거래일 내 매집봉 경과일 1~10/11~20일 · CMF20&gt;0 · RSI14&lt;30 A급 / 30~35 관찰등급 · 거래대금 100억 미만 제외·100~500억 우선·500억 초과 허용 · ATR 5% 초과 제외) · <b>공통 제외 필터</b>(ETF·ETN·스팩·리츠·우선주·관리·투자경고/위험·거래정지·정리매매 — 분류 미수신은 통과 금지·확인 불가) · 동점이면 4축 점수 → 거래대금 → 종목코드 순으로 고정합니다. ‘잠정 기준’은 2027-01-04 재개 전 확정할 값입니다.</p>' + psNote +
       '</div>' +
       riskStateCardHtml();
 
@@ -2276,7 +2488,9 @@
           '<tr><th class="nw" style="color:var(--dim);font-weight:600">2년 백테스트</th><td class="tiny">downloads/krx-swing-2yr-backtest-2026-11-28.md · PDF 동봉</td></tr>' +
           '<tr><th class="nw" style="color:var(--dim);font-weight:600">자동 갱신</th><td class="tiny">평일 08:52 갭 점검 · 09:30/14:30 장중 현재가 점검 · 17:55 재분석 · 12/04 19:00 주간 총평가 → data.js 갱신 후 GitHub push</td></tr>' +
           '<tr><th class="nw" style="color:var(--dim);font-weight:600">차트·용어</th><td class="tiny">종목별 최근 60거래일 일봉(KRX 원본 캐시) + 20일선 + 거래량 · 용어 코멘터리 ' + GLOSSARY.length + '개(📖 용어) · 네이버 증권/M-able 바로가기</td></tr>' +
-          '<tr><th class="nw" style="color:var(--dim);font-weight:600">잠금</th><td class="tiny">4자리 PIN(가림용). PIN 변경은 app.js 상단 PIN_SHA256 상수 교체</td></tr>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600">데이터 출처</th><td class="tiny">일봉: 로컬 캐시(work/quant/data/hist) → 없으면 네이버 금융 일별 API · 재무 배지: 네이버 금융 분기/연간 확정치(isConsensus=N)만 · 장중 시세: 네이버 금융(09:30·12:10·14:30) · 확정 종가: 기준일 <b>15:30 KRX 정규장 종가 고정</b>(시간외 단일가·대체거래소 가격 혼입 금지) · 유니버스/제외 분류: 네이버 금융 시가총액 목록 스냅샷 + classification.json</td></tr>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600">시간 · 미수신 원칙</th><td class="tiny">08:52 동시호가 예상체결가 기준 사전 판정(미수신은 <b>확인 불가</b>, 09:02 시초가·전일 종가로 대체 금지) · 09:02 시초가 확정은 별도 로그로 분리 · 미수신·오류 수치는 추정하지 않고 <b>확인 불가</b>로 표기(직전 값을 현재값처럼 쓰지 않음)</td></tr>' +
+          '<tr><th class="nw" style="color:var(--dim);font-weight:600">보안 · 잠금</th><td class="tiny">4자리 PIN은 단순 UI 가림막(편의)일 뿐 실제 보안이 아닙니다 — 실제 보안이 필요하면 호스팅단 인증(예: Access·비밀번호)이 필요합니다. PIN 변경은 app.js 상단 PIN_SHA256 상수 교체 · 계좌·주문 기능 없음</td></tr>' +
         '</tbody></table></div>' +
         '<div class="note" style="margin-top:10px">' + esc((D.meta || {}).disclaimer || "") + '</div>' +
       '</div>';
@@ -2318,14 +2532,17 @@
         (comp.quotes.staleIgnored ? " · 오래된 응답 무시 " + comp.quotes.staleIgnored + "건" : ""));
     }
     if (comp.charts) compBits.push("charts 미해결 " + (comp.charts.failed || 0) + "건" + (comp.charts.skipped ? " (생략)" : ""));
-    if (comp.v4) compBits.push("v4 " + (comp.v4.skipped ? "생략" : (comp.v4.ok === false ? "실패(직전 값 유지)" : "정상")));
+    if (comp.v4) compBits.push("v4 " + (comp.v4.skipped ? "생략" : (comp.v4.ok === false ? "실패(직전 값 유지)" : "정상")) +
+      (comp.v4.eligibility ? " · 분류 통과 " + comp.v4.eligibility.passed + " / 제외 " + comp.v4.eligibility.excluded + " / 확인 불가 " + comp.v4.eligibility.unverified : ""));
+    if (comp.morning) compBits.push("08:52 갭 확인 " + (comp.morning.checks || 0) + "종목 (미수신 " + (comp.morning.unavailable || 0) + " · 09:02 분리 " + (comp.morning.open902 || 0) + ")");
     var cov = m.coverage || {};
     var covHtml = "—";
     if (cov.total) {
-      var cs = cov.charts || {}, cq = cov.quotes || {}, cv4 = cov.v4 || {};
+      var cs = cov.charts || {}, cq = cov.quotes || {}, cv4 = cov.v4 || {}, ce = cov.eligibility || {};
       covHtml = '<b>' + esc(cov.overall) + '%</b> <span class="tiny muted">(' + esc(cov.total) + '종목 기준 · 차트 ' +
         esc(cs.ok) + '/' + esc(cov.total) + ' · 시세 ' + esc(cq.ok) + '/' + esc(cov.total) +
-        ' · v4 ' + esc(cv4.ok) + '/' + esc(cov.total) + ')</span>';
+        ' · v4 ' + esc(cv4.ok) + '/' + esc(cov.total) + ') · 분류 통과 ' + esc(ce.passed == null ? "—" : ce.passed) +
+        ' / 제외 ' + esc(ce.excluded == null ? "—" : ce.excluded) + ' / 확인 불가 ' + esc(ce.unverified == null ? "—" : ce.unverified) + '</span>';
     }
     var symErrs = Array.isArray(m.symbolErrors) ? m.symbolErrors : [];
     var symHtml = symErrs.length
@@ -2356,7 +2573,10 @@
           '<tr><th>부분 실패</th><td>' + (m.partial ? '<b class="warn">있음</b>' : "없음") + ' — ' + warns + '</td></tr>' +
           '<tr><th>종목별 오류</th><td>' + symHtml + '</td></tr>' +
           '<tr><th>구성</th><td class="tiny">' + compBits.map(esc).join("<br>") + '</td></tr>' +
-          '<tr><th>공개 방식</th><td class="tiny muted">임시 스냅샷 검증(필수 필드·종목 수·중복·시각·snapshot_id) 통과 시에만 data.js · data.json · manifest.json 원자적 교체(교체 중단 시 직전 정상본 복원) · 더 최신 run_id 가 이미 공개됐으면 이전 run 결과는 버림</td></tr>' +
+          '<tr><th>종가 고정</th><td class="tiny">' + esc(m.closeRule || "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)") + '</td></tr>' +
+          '<tr><th>미수신 원칙</th><td class="tiny">' + esc(m.missingPolicy || "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)") + '</td></tr>' +
+          ((m.dataSources || []).length ? '<tr><th>데이터 출처</th><td class="tiny"><ul class="small" style="margin:0;padding-left:15px;line-height:1.5">' + m.dataSources.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join("") + '</ul></td></tr>' : '') +
+          '<tr><th>공개 방식</th><td class="tiny muted">스테이징한 버전 세트(.snapshots/{snapshot_id}/) 검증 → 단일 활성 포인터(ACTIVE.json) 원자 전환 → 루트 data.json → manifest.json → data.js 교체·파일별 SHA-256·세트 검증. 교체 중단 시 직전 정상본 복원, 강제 종료 시 다음 실행이 활성 포인터 세트로 복원(섞인 스냅샷 0건) · 더 최신 run_id 가 이미 공개됐으면 이전 run 결과는 버림</td></tr>' +
         '</tbody></table></div>' +
       '</div>';
   }
@@ -2844,8 +3064,13 @@
         kpi +
         '<div class="hold-tools">' +
           '<button type="button" class="mini primary" id="holdAddBtn">＋ 종목 추가</button>' +
+          '<button type="button" class="mini" id="holdBackupBtn" title="보유 내역을 JSON 파일로 내려받기 (외부 서버 전송 없음)">⬇ JSON 백업</button>' +
+          '<button type="button" class="mini" id="holdRestoreBtn" title="JSON 백업 파일에서 복원 — 버전·필수 필드·체크섬 검증 통과 시에만 적용">⬆ JSON 복원</button>' +
+          '<input type="file" id="holdRestoreFile" accept=".json,application/json" hidden aria-label="보유 백업 JSON 파일 선택">' +
           '<span class="tiny muted">현재가는 data.js 최신 시세(' + esc((D.meta || {}).baseDateLabel || baseISO()) + ')와 자동 매칭됩니다.</span>' +
         '</div>' +
+        '<p class="tiny" id="holdBackupMsg" role="status" aria-live="polite" hidden style="margin:6px 0 0"></p>' +
+        '<button type="button" class="mini primary" id="holdRestoreApply" hidden style="margin:4px 0 0">복원 적용 (기존 보유 교체)</button>' +
         holdFormHtml() +
         '<div id="holdList">' + body + '</div>' +
         '<p class="tiny muted" style="margin:10px 0 0">' +
@@ -2862,6 +3087,13 @@
       var t = ev.target;
       if (!t || !t.closest) return;
       if (t.closest("#holdAddBtn")) { openHoldForm(null); return; }
+      if (t.closest("#holdBackupBtn")) { downloadHoldingsBackup(); return; }
+      if (t.closest("#holdRestoreBtn")) {
+        var fi = $("#holdRestoreFile");
+        if (fi) { fi.value = ""; fi.click(); }
+        return;
+      }
+      if (t.closest("#holdRestoreApply")) { applyHoldingsRestore(); return; }
       var cp = t.closest(".copy-btn");
       if (cp) { copyText(cp, cp.getAttribute("data-copy") || ""); return; }
       var mb = t.closest(".mable-btn");
@@ -2880,6 +3112,12 @@
     box.addEventListener("submit", function (ev) {
       ev.preventDefault();
       saveHoldForm();
+    });
+    box.addEventListener("change", function (ev) {
+      var t = ev.target;
+      if (t && t.id === "holdRestoreFile") {
+        readHoldingsBackupFile(t.files && t.files[0] ? t.files[0] : null);
+      }
     });
     box.addEventListener("input", function (ev) {
       var t = ev.target;
@@ -3015,11 +3253,19 @@
     var out = {};
     ["A", "B"].forEach(function (tk) {
       var rows = histRowsFor(entry, tk);
-      var agg = { n: rows.length, hit: 0, stop: 0, sum: 0, cnt: 0, rows: rows, judged: false };
+      var agg = { n: rows.length, hit: 0, stop: 0, sum: 0, cnt: 0, rows: rows, judged: false,
+                  pos: 0, neg: 0, pos35: 0, neg35: 0, netWin: 0 };
       rows.forEach(function (r) {
         if (r.verdict === "목표 도달") agg.hit++;
         if (r.verdict === "손절") agg.stop++;
-        if (r.ret !== null) { agg.sum += r.ret; agg.cnt++; }
+        if (r.ret !== null) {
+          agg.sum += r.ret; agg.cnt++;
+          // 2026-12-22: 실전 성적표에도 왕복 거래비용 차감 후 수익률·PF 병기 (기본 0.30% · 0.35% 민감도)
+          var net = r.ret - COST_PCT, net35 = r.ret - COST_PCT_ALT;
+          r.net = net; r.net35 = net35;
+          if (net > 0) { agg.pos += net; agg.netWin++; } else { agg.neg += -net; }
+          if (net35 > 0) agg.pos35 += net35; else agg.neg35 += -net35;
+        }
       });
       var rv = ((entry || {}).review || {})[tk];
       if (rv && typeof rv === "object") {
@@ -3032,6 +3278,10 @@
         }
       }
       agg.avg = agg.cnt ? agg.sum / agg.cnt : null;
+      agg.avgNet = agg.avg === null ? null : agg.avg - COST_PCT;
+      agg.avgNet35 = agg.avg === null ? null : agg.avg - COST_PCT_ALT;
+      agg.pfNet = agg.neg > 0 ? agg.pos / agg.neg : null;
+      agg.pfNet35 = agg.neg35 > 0 ? agg.pos35 / agg.neg35 : null;
       out[tk] = agg;
     });
     return out;
@@ -3125,23 +3375,34 @@
           '<td class="r num">' + nf(r.base) + '</td>' +
           '<td class="r num">' + (r.cur ? nf(r.cur) : "—") +
             '<div class="tiny ' + signCls(r.ret) + ' nw">' + (r.ret === null ? "—" : pct(r.ret)) + '</div>' +
+            (r.ret === null ? '' : '<div class="tiny muted nw">비용후 ' + pct(r.ret - COST_PCT) + '</div>') +
             '<div class="tiny muted nw">' + esc(mmdd(r.q && r.q.date ? r.q.date : "")) + '</div></td>' +
           '<td class="c">' + histPill(r.verdict) + '</td>' +
         '</tr>');
       });
     });
 
-    var cum = { A: { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0 }, B: { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0 } };
+    var cum = { A: { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0, pos: 0, neg: 0, pos35: 0, neg35: 0 },
+                B: { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0, pos: 0, neg: 0, pos35: 0, neg35: 0 } };
     list.forEach(function (e) {
       var s = histStats(e);
       ["A", "B"].forEach(function (tk) {
         var c = cum[tk], x = s[tk];
         if (x.n) c.days++;
         c.n += x.n; c.hit += x.hit; c.stop += x.stop;
-        x.rows.forEach(function (r) { if (r.ret !== null) { c.sum += r.ret; c.cnt++; } });
+        x.rows.forEach(function (r) {
+          if (r.ret !== null) {
+            c.sum += r.ret; c.cnt++;
+            var net = r.ret - COST_PCT, net35 = r.ret - COST_PCT_ALT;
+            if (net > 0) c.pos += net; else c.neg += -net;
+            if (net35 > 0) c.pos35 += net35; else c.neg35 += -net35;
+          }
+        });
       });
     });
     function avgOf(c) { return c.cnt ? pct(c.sum / c.cnt) : "—"; }
+    function avgNetOf(c, alt) { return c.cnt ? pct(c.sum / c.cnt - (alt ? COST_PCT_ALT : COST_PCT)) : "—"; }
+    function pfCum(c, alt) { var pp = alt ? c.pos35 : c.pos, nn = alt ? c.neg35 : c.neg; return nn > 0 ? (pp / nn).toFixed(2) : "—"; }
     function rateOf(c) { return c.n ? (c.hit / c.n * 100).toFixed(1) + "%" : "—"; }
     var pa = btRow("plan") || {}, pb = btRow("improved") || {};
     function val(v, fn) { return (v === null || v === undefined || isNaN(v)) ? "—" : fn(v); }
@@ -3162,7 +3423,7 @@
     scoreRows.push(srow("승률", plainPct(pa.win), plainPct(pb.win)));
     scoreRows.push(srow("적중률 (+10% 도달)", plainPct(pa.hit), plainPct(pb.hit)));
     scoreRows.push(srow("손절률", plainPct(pa.stopRate), plainPct(pb.stopRate)));
-    scoreRows.push(srow("기대값 (왕복비용 0.23% 차감 후)", val(pa.ev, function (x) { return pct(x, 3); }), val(pb.ev, function (x) { return pct(x, 3); })));
+    scoreRows.push(srow("기대값 (2년 백테스트 · 왕복 0.23% 차감 후 · 현행 가정 0.30%)", val(pa.ev, function (x) { return pct(x, 3); }), val(pb.ev, function (x) { return pct(x, 3); })));
     scoreRows.push(srow("2년 누적 수익률", val(pa.cum, function (x) { return pct(x, 1); }), val(pb.cum, function (x) { return pct(x, 1); })));
     scoreRows.push(srow("MDD (최대 낙폭)", val(pa.mdd, function (x) { return pct(x, 1); }), val(pb.mdd, function (x) { return pct(x, 1); })));
     var aux = (D.backtest || {}).aux || {};
@@ -3175,7 +3436,7 @@
     scoreRows.push(srow("평균 보유일", missOr(aAux.avgHold, function (x) { return Number(x).toFixed(1) + "거래일"; }),
       missOr(bAux.avgHold, function (x) { return Number(x).toFixed(1) + "거래일"; }), aAux.avgHold == null, bAux.avgHold == null));
     scoreRows.push(srow("섹터 집중도", sectorConcText("A"), sectorConcText("B")));
-    scoreRows.push(srow("거래비용 (왕복 0.23%)", "반영(2년 백테스트)", "반영(2년 백테스트)"));
+    scoreRows.push(srow("거래비용 (2년 백테스트 기준 왕복 0.23% · 현행 가정 0.30%)", "반영(2년 백테스트)", "반영(2년 백테스트)"));
     scoreRows.push(srow("슬리피지", "미반영(기준표시)", "미반영(기준표시)", true, true));
     var wf = (D.backtest || {}).walkforward || null;
     var cstress = (D.backtest || {}).costStress || null;
@@ -3210,19 +3471,25 @@
     }
     var hasWf = !!(wf && Array.isArray(wf.windows) && wf.windows.length);
     var hasSt = !!(cstress && ((Array.isArray(cstress) && cstress.length) || (cstress.rows && cstress.rows.length)));
-    scoreRows.push(srow("비용 스트레스 PF (0.23 → 0.345 → 0.46%)", stressTxt("A"), stressTxt("B"), !hasSt, !hasSt));
+    var csRows = Array.isArray(cstress) ? cstress : ((cstress && cstress.rows) || []);
+    var csLabel = csRows.length ? csRows.map(function (r) { return Number(r.costPct).toFixed(2); }).join(" → ") + "%" : "0.23 → 0.345 → 0.46%";
+    scoreRows.push(srow("비용 스트레스 PF (" + csLabel + ")", stressTxt("A"), stressTxt("B"), !hasSt, !hasSt));
     scoreRows.push(srow("워크포워드 구간별 PF (6개월×" + (hasWf ? wf.windows.length : 4) + "구간)", wfChain("A"), wfChain("B"), !hasWf, !hasWf));
     scoreRows.push(srow("워크포워드 PF>1 구간 (과반 여부)", wfMajor("A"), wfMajor("B"), !hasWf, !hasWf));
     scoreRows.push(srow("구간별 · 워크포워드 검증", wfLatest("A"), wfLatest("B"), !hasWf, !hasWf));
     scoreRows.push(srow("표본 거래 수 (2년)", nTxt(pa.n), nTxt(pb.n)));
-    scoreRows.push(grp("실전 누적 · history " + list.length + "개 기준일 (현재가 기준 잠정 · 거래비용 미반영)"));
+    scoreRows.push(grp("실전 누적 · history " + list.length + "개 기준일 (현재가 기준 잠정 · 비용 전/후 병기)"));
     scoreRows.push(srow("수록 기준일", cum.A.days + "일", cum.B.days + "일"));
     scoreRows.push(srow("추천 종목", cum.A.n + "건", cum.B.n + "건"));
     scoreRows.push(srow("목표 도달 (+10%)", cum.A.hit + "건", cum.B.hit + "건"));
     scoreRows.push(srow("손절 터치", cum.A.stop + "건", cum.B.stop + "건"));
     scoreRows.push(srow("적중률 (목표 도달)", rateOf(cum.A), rateOf(cum.B)));
-    scoreRows.push(srow("평균 수익률 (현재가 기준)", avgOf(cum.A), avgOf(cum.B)));
-    scoreRows.push(srow("거래비용 · 슬리피지 반영", NOCOST, NOCOST, true, true));
+    scoreRows.push(srow("평균 수익률 (현재가 기준 · 비용 전)", avgOf(cum.A), avgOf(cum.B)));
+    scoreRows.push(srow("평균 수익률 (왕복 0.30% 차감 후)", avgNetOf(cum.A), avgNetOf(cum.B)));
+    scoreRows.push(srow("평균 수익률 (왕복 0.35% 민감도)", avgNetOf(cum.A, true), avgNetOf(cum.B, true)));
+    scoreRows.push(srow("PF (왕복 0.30% 차감 후)", pfCum(cum.A), pfCum(cum.B)));
+    scoreRows.push(srow("PF (왕복 0.35% 민감도)", pfCum(cum.A, true), pfCum(cum.B, true)));
+    scoreRows.push(srow("거래비용 · 슬리피지 반영", "왕복 0.30% 차감 후 기준 (0.35% 병기)", "왕복 0.30% 차감 후 기준 (0.35% 병기)"));
     scoreRows.push(srow("평균 손익비 · 최대 연속 손실 · MDD", MISS, MISS, true, true));
 
     var kA = st.A, kB = st.B;
@@ -3230,11 +3497,11 @@
       '<div class="kpi"><div class="k">Track A ' + roleBadge("A", true) + ' 적중률</div><div class="v num ok">' + rateOf(kA) + '</div>' +
         '<div class="s">' + kA.hit + '/' + kA.n + ' 목표 도달</div></div>' +
       '<div class="kpi"><div class="k">Track A ' + roleBadge("A", true) + ' 평균</div><div class="v num ' + signCls(kA.avg) + '">' +
-        (kA.avg === null ? "—" : pct(kA.avg)) + '</div><div class="s">현재가 기준</div></div>' +
+        (kA.avg === null ? "—" : pct(kA.avg)) + '</div><div class="s">현재가 기준 · 비용후 ' + (kA.avgNet === null ? "—" : pct(kA.avgNet)) + ' (0.30%)</div></div>' +
       '<div class="kpi"><div class="k">Track B ' + roleBadge("B", true) + ' 적중률</div><div class="v num ok">' + rateOf(kB) + '</div>' +
         '<div class="s">' + (kB.n ? kB.hit + '/' + kB.n + ' 목표 도달' : '추천 없음') + '</div></div>' +
       '<div class="kpi"><div class="k">Track B ' + roleBadge("B", true) + ' 평균</div><div class="v num ' + signCls(kB.avg) + '">' +
-        (kB.avg === null ? "—" : pct(kB.avg)) + '</div><div class="s">현재가 기준</div></div>';
+        (kB.avg === null ? "—" : pct(kB.avg)) + '</div><div class="s">현재가 기준 · 비용후 ' + (kB.avgNet === null ? "—" : pct(kB.avgNet)) + ' (0.30%)</div></div>';
 
     box.innerHTML =
       '<div class="card">' +
@@ -3252,12 +3519,12 @@
       '</div>' +
       '<div class="card scorecard" id="scorecardCard">' +
         '<div class="card-head"><h2>📊 Track A vs Track B 통일 성적표</h2><span class="aside">같은 체결 가정 · 2년 검증 + 실전 누적</span></div>' +
-        '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선 · 왕복비용 0.23% 차감)으로 나란히 비교합니다. 워크포워드(6개월×4구간 · 파라미터 고정)와 비용 스트레스(0.23% → 0.345% → 0.46%)는 2년 원본 데이터(1,166종목)로 실측한 값입니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다.</p>' +
+        '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선)으로 나란히 비교합니다. 2년 백테스트는 기존 기준 <b>왕복 0.23%</b> 차감값이며, 2026-12-22 개선판의 기본 가정은 <b>왕복 0.30%</b>(세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p)이고 <b>0.35% 민감도</b>를 병기합니다. 워크포워드(6개월×4구간 · 파라미터 고정)와 비용 스트레스(0.23 → 0.30 → 0.345 → 0.35 → 0.46%)는 2년 원본 데이터(1,166종목)로 실측한 값입니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다.</p>' +
         '<div class="tbl-wrap"><table class="min cmp score-tbl"><thead><tr>' +
           '<th>지표</th><th class="r">Track A ' + roleBadge("A", true) + '</th><th class="r">Track B ' + roleBadge("B", true) + '</th>' +
         '</tr></thead><tbody>' + scoreRows.join("") + '</tbody></table></div>' +
         '<div class="note" style="margin-top:8px"><b>Track A 4축 점수는 보조 참고 기록</b> — Track B 후보를 고르는 필터가 아닙니다. 2년 검증에서 4축 합산 점수는 무작위와 사실상 같았습니다(28개 지표 중 27위).</div>' +
-        '<p class="tiny muted" style="margin:6px 0 0">2년 백테스트는 ' + esc((D.backtest || {}).costLabel || "") + '. 실전 누적 평균 수익률은 추천 기준가 대비 현재가(최신 시세) 단순 평균이며 거래비용·슬리피지는 빼지 않았습니다.</p>' +
+        '<p class="tiny muted" style="margin:6px 0 0">2년 백테스트는 ' + esc((D.backtest || {}).costLabel || "") + '. 실전 누적은 추천 기준가 대비 현재가(최신 시세) 단순 평균을 비용 전으로 두고, <b>왕복 0.30% 차감 후</b> 평균 수익률·PF(0.35% 민감도 포함)를 함께 표기합니다 — ' + esc(COST_NOTE) + '.</p>' +
       '</div>' +
       portfolioSimCardHtml();
   }

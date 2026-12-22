@@ -29,23 +29,31 @@
       "purpose": "maskable"
     }
   ],
-  "schemaVersion": 3,
-  "run_id": 4,
-  "snapshot_id": "20261220T150737-r4-11ce07",
-  "generatedAt": "2026-12-20T15:07:37+09:00",
+  "schemaVersion": 4,
+  "run_id": 5,
+  "snapshot_id": "20261222T101039-r5-f587ed",
+  "generatedAt": "2026-12-22T10:10:39+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-07",
   "baseDateLabel": "12/7(월) 종가 기준",
   "session": "intraday",
   "sessionLabel": "장중 점검",
   "sessionAsOf": "2026-12-10T12:13:00+09:00",
-  "updatedAt": "2026-12-20T15:07:37+09:00",
+  "updatedAt": "2026-12-22T10:10:39+09:00",
   "status": "stale",
   "partial": false,
   "stale": true,
-  "staleBusinessDays": 6,
+  "staleBusinessDays": 8,
   "staleThresholdBusinessDays": 2,
   "latestObservationAt": "2026-12-10T12:13:00+09:00",
+  "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
+  "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
+  "dataSources": [
+    "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz → 없으면 네이버 금융 일별 API",
+    "재무 배지: 네이버 금융 분기/연간 확정치(isConsensus=N)만 · 조회 실패 시 확인 불가",
+    "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
+    "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
+  ],
   "warnings": [],
   "coverage": {
     "total": 9,
@@ -73,10 +81,141 @@
       "ok": 9,
       "pct": 100.0
     },
+    "eligibility": {
+      "passed": 0,
+      "excluded": 0,
+      "unverified": 9,
+      "pct": 0.0,
+      "items": [
+        {
+          "track": "A",
+          "code": "079160",
+          "name": "CJ CGV",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "A",
+          "code": "003490",
+          "name": "대한항공",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "A",
+          "code": "013580",
+          "name": "계룡건설",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "A",
+          "code": "280360",
+          "name": "롯데웰푸드",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "A",
+          "code": "002790",
+          "name": "아모레퍼시픽홀딩스",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "B",
+          "code": "024110",
+          "name": "기업은행",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "B",
+          "code": "003690",
+          "name": "코리안리",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "B",
+          "code": "005440",
+          "name": "현대지에프홀딩스",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        },
+        {
+          "track": "B",
+          "code": "079160",
+          "name": "CJ CGV",
+          "status": "확인 불가",
+          "reasons": [],
+          "missing": [
+            "delisting",
+            "investmentRisk",
+            "investmentWarning",
+            "managed"
+          ]
+        }
+      ]
+    },
     "missingQuotes": []
   },
   "symbolErrors": [],
   "components": {
+    "morning": {
+      "checks": 8,
+      "unavailable": 0,
+      "open902": 0,
+      "moved": 0
+    },
     "charts": {
       "skipped": true,
       "changed": 0,
@@ -108,8 +247,9 @@
       "frac_pct": 20.0,
       "frac_mode": "full",
       "resume_blocked": false,
+      "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261220T150737-r4-11ce07"
+      "snapshot_id": "20261222T101039-r5-f587ed"
     }
   },
   "validation": {
@@ -123,7 +263,10 @@
     "frac_pct": 20.0,
     "frac_mode": "full",
     "resume_blocked": false,
+    "resume_eligible_after": null,
+    "halt_reason": null,
+    "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261220T150737-r4-11ce07"
+    "snapshot_id": "20261222T101039-r5-f587ed"
   }
 }

@@ -282,7 +282,7 @@ class ValidationPublishTest(unittest.TestCase):
             before = {p: sha256_of(p) for p in paths}
             self.assertTrue(all(os.path.exists(p) for p in paths))
             man = read_json(paths[2])
-            self.assertEqual(man["schemaVersion"], 3)
+            self.assertEqual(man["schemaVersion"], 4)
             self.assertEqual(man["tradeDate"], "2026-12-07")
             self.assertIn("name", man)  # PWA manifest 필드 보존
             # 공통 snapshot_id · run_id 가 세 파일에 모두 들어간다
@@ -431,7 +431,8 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
 
         def flaky(src, dst):
             calls["n"] += 1
-            if calls["n"] == 2:        # data.json 교체 뒤 manifest.json 교체 시점에 중단
+            # 스테이징(4회) + 포인터(1회) 뒤, 루트 파일 교체 두 번째(manifest.json) 시점에 중단
+            if calls["n"] == 4 + 1 + 2:
                 raise OSError("디스크 중단 시뮬레이션")
             return orig(src, dst)
 
@@ -446,6 +447,11 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         self.assertEqual(before, after, "교체 중단 시 세 파일 모두 직전 정상본이어야 합니다")
         self.assertEqual(u.check_snapshot_set(self.data_path), [])
         self.assertEqual([f for f in os.listdir(self.td) if ".tmp-" in f], [])
+        # 활성 포인터도 직전 스냅샷으로 되돌아갔다
+        act = u._read_active(self.td)
+        self.assertEqual(act["snapshot_id"], "snap-good-1")
+        # 복구할 것이 없다(일관된 상태)
+        self.assertFalse(u.recover_snapshot(self.data_path)["recovered"])
 
     def test_interrupted_before_any_replace_keeps_previous_good_set(self):
         self._publish(run_id=self.b1, snapshot_id="snap-good-1")
@@ -755,24 +761,26 @@ class RiskStateMachineTest(unittest.TestCase):
 
     def test_split_peaks_and_stale_quote_resume_block(self):
         d = self._fixture()
-        now = u.parse_kst("2026-12-17T12:30:00+09:00")
+        now = u.parse_kst("2027-01-08T12:30:00+09:00")
         # 1) 초기화
         s = u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 100.0}, now=now, snapshot_id="snap-t1")
         self.assertEqual(s["halt_state"], "normal")
         self.assertEqual(d["riskState"]["peak_equity"], 100.0)
         self.assertEqual(d["riskState"]["global_peak"], 100.0)
-        # 본안: 20% 정상 비중(full)으로 시작
+        # 본안: 20% 정상 비중(full)으로 시작 · Track B 단독 기준 · 냉각 10거래일
         self.assertEqual(d["riskState"]["frac_pct"], 20.0)
         self.assertEqual(d["riskState"]["frac_mode"], "full")
-        self.assertEqual(d["riskState"]["model"], "split-peak-hysteresis-v2")
+        self.assertEqual(d["riskState"]["model"], "split-peak-hysteresis-v3")
+        self.assertEqual(d["riskState"]["rules"]["resumeCooldownDays"], 10)
+        self.assertIn("Track B", d["riskState"]["appliesTo"])
         self.assertEqual(d["riskState"]["snapshot_id"], "snap-t1")
-        # 2) 운영 고점 대비 -10.5% → 1단계 발동 (재개 가능일 = 5영업일 뒤 12-17)
+        # 2) 운영 고점 대비 -10.5% → 1단계 발동 (재개 가능일 = 10영업일 뒤 12-24)
         s = u.evaluate_risk_state(d, {"asOf": "2026-12-10", "equity": 89.5}, now=now, snapshot_id="snap-t2")
         rs = d["riskState"]
         self.assertEqual(rs["halt_state"], "stage1")
-        self.assertEqual(rs["resume_eligible_after"], "2026-12-17")
+        self.assertEqual(rs["resume_eligible_after"], "2026-12-24")
         # 3) 재개 예정일인데 시세가 12-10 에서 멈춰 있음(낡은 시세) → 재개·운영 고점 리셋 차단
-        s = u.evaluate_risk_state(d, {"asOf": "2026-12-17", "equity": 89.5}, now=now, snapshot_id="snap-t3")
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-24", "equity": 89.5}, now=now, snapshot_id="snap-t3")
         rs = d["riskState"]
         self.assertEqual(rs["halt_state"], "stage1")
         self.assertTrue(rs["resume_guard"]["blocked"])
@@ -780,42 +788,59 @@ class RiskStateMachineTest(unittest.TestCase):
         self.assertEqual(rs["peak_equity"], 100.0)
         self.assertEqual(rs["peak_reset_count"], 0)
         self.assertTrue(any(t["type"] == "resume_blocked" for t in rs["transitions"]))
-        # 4) 시세가 12-17 까지 신선해지면 재개: 운영 고점만 리셋, 전역 고점은 그대로
-        self._set_fresh_obs(d, "2026-12-17")
-        s = u.evaluate_risk_state(d, {"asOf": "2026-12-17", "equity": 89.5}, now=now, snapshot_id="snap-t4")
+        # 4) 시세가 12-24 까지 신선해지면 재개: 운영 고점만 리셋, 전역 고점은 그대로
+        self._set_fresh_obs(d, "2026-12-24")
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-24", "equity": 89.5}, now=now, snapshot_id="snap-t4")
         rs = d["riskState"]
         self.assertEqual(rs["halt_state"], "normal")
         self.assertEqual(rs["peak_equity"], 89.5)
         self.assertEqual(rs["global_peak"], 100.0)
         self.assertEqual(rs["peak_reset_count"], 1)
-        # 1단계 재개 시 운영 고점 리셋 + 20% 정상 비중 재개
         self.assertEqual(rs["frac_pct"], 20.0)
         self.assertEqual(rs["frac_mode"], "full")
         self.assertFalse(rs["resume_guard"]["blocked"])
-        # 5) 운영 고점 리셋 뒤에도 전역 고점 -18.1% 이면 2단계 최종 차단선이 걸린다
-        s = u.evaluate_risk_state(d, {"asOf": "2026-12-17", "equity": 81.9}, now=now, snapshot_id="snap-t5")
+        # 5) 운영 고점 리셋 뒤에도 전역 고점 -18.1% 이면 2단계 최종 차단선이 걸린다 · 냉각 10영업일(2027-01-07)
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-24", "equity": 81.9}, now=now, snapshot_id="snap-t5")
         rs = d["riskState"]
         self.assertEqual(rs["halt_state"], "stage2")
         self.assertEqual(rs["global_peak"], 100.0)
-        # 6) 2단계는 낡은 시세의 수동 재개도 차단
-        s = u.evaluate_risk_state(d, {"asOf": "2026-12-18", "equity": 81.9, "manualResume": True},
+        self.assertEqual(rs["resume_eligible_after"], "2027-01-07")
+        # 6) 2단계: 원인 분류 없이 수동 재개 → 차단(halt_reason_missing)
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-28", "equity": 81.9, "manualResume": True},
                                   now=now, snapshot_id="snap-t6")
         rs = d["riskState"]
         self.assertEqual(rs["halt_state"], "stage2")
         self.assertTrue(rs["resume_guard"]["blocked"])
-        # 7) 신선한 시세면 수동 재개 가능
-        self._set_fresh_obs(d, "2026-12-18")
-        s = u.evaluate_risk_state(d, {"asOf": "2026-12-18", "equity": 81.9, "manualResume": True},
-                                  now=now, snapshot_id="snap-t7")
+        self.assertEqual(rs["resume_guard"]["reason"], "halt_reason_missing")
+        # 7) 원인이 분류돼도 냉각 10영업일 전에는 재개 불가(cooldown)
+        s = u.evaluate_risk_state(d, {"asOf": "2026-12-28", "equity": 81.9, "manualResume": True,
+                                      "reasonCategory": "시장 급락"}, now=now, snapshot_id="snap-t7")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_reason"], "시장 급락")
+        self.assertEqual(rs["halt_state"], "stage2")
+        self.assertEqual(rs["resume_guard"]["reason"], "cooldown")
+        # 8) 냉각 후 + 신선한 시세지만 재검증 미통과 → 차단(revalidation_required)
+        self._set_fresh_obs(d, "2027-01-07")
+        s = u.evaluate_risk_state(d, {"asOf": "2027-01-07", "equity": 81.9, "manualResume": True,
+                                      "revalidation": {"passed": False, "note": "냉각 중 성적 미확인"}},
+                                  now=now, snapshot_id="snap-t8")
+        rs = d["riskState"]
+        self.assertEqual(rs["halt_state"], "stage2")
+        self.assertEqual(rs["resume_guard"]["reason"], "revalidation_required")
+        # 9) 냉각 10영업일 + 원인 분류 + 재검증 통과 + 수동 해제 → 재개
+        s = u.evaluate_risk_state(d, {"asOf": "2027-01-07", "equity": 81.9, "manualResume": True,
+                                      "revalidation": {"passed": True, "note": "냉각 중 모의 신호 정상 · 후보 수 회복"}},
+                                  now=now, snapshot_id="snap-t9")
         rs = d["riskState"]
         self.assertEqual(rs["halt_state"], "normal")
         self.assertEqual(rs["peak_equity"], 81.9)
         self.assertEqual(rs["global_peak"], 100.0)
         self.assertEqual(rs["frac_pct"], 20.0)
         self.assertEqual(rs["frac_mode"], "full")
+        self.assertTrue(rs["revalidation"]["passed"])
         self.assertTrue(any(t["type"] == "stage2_manual_resume" and t.get("fracResetTo") == 20.0
                             for t in rs["transitions"]))
-        self.assertEqual(rs["snapshot_id"], "snap-t7")
+        self.assertEqual(rs["snapshot_id"], "snap-t9")
 
     def test_hysteresis_shrink_and_expand_with_min_trades_and_dwell(self):
         d = self._fixture()
@@ -879,7 +904,7 @@ class RiskStateMachineTest(unittest.TestCase):
         now = u.parse_kst("2026-12-20T15:10:00+09:00")
         u.evaluate_risk_state(d, None, now=now, snapshot_id="new-snap")
         rs = d["riskState"]
-        self.assertEqual(rs["model"], "split-peak-hysteresis-v2")
+        self.assertEqual(rs["model"], "split-peak-hysteresis-v3")
         self.assertEqual(rs["frac_mode"], "full")
         self.assertEqual(rs["frac_pct"], 20.0)
         self.assertEqual(rs["rules"].get("fracStartMode"), "full")
@@ -921,6 +946,354 @@ class RiskStateMachineTest(unittest.TestCase):
             self.assertEqual(dj["riskState"]["snapshot_id"], man["snapshot_id"])
             self.assertEqual(man.get("riskState", {}).get("halt_state"), dj["riskState"]["halt_state"])
             self.assertEqual(u.check_snapshot_set(data_path), [])
+
+
+# ------------------------------------------------------------------
+# 인스팅트 3대 안전장치 — 실패 주입 테스트 4종 (2026-12-22)
+#   ① 오래된 재무 캐시  ② 누락된 제외 분류  ③ 08:52 예상체결가 미수신  ④ 교체 중 강제 종료
+# ------------------------------------------------------------------
+import v4_metrics as V  # noqa: E402
+import eligibility as ELIG  # noqa: E402
+
+
+class InstinctGuardTest(unittest.TestCase):
+    """① 오래된 재무 캐시 — 조회 실패 시 직전 값을 현재값처럼 쓰지 않고 '확인 불가'로 분리."""
+
+    def test_stale_financial_cache_becomes_unconfirmed_not_current(self):
+        old_day = "2026-12-19"
+        cache = {"024110": {"day": old_day, "status": "흑자", "note": "2026.3Q 영업이익 +1억",
+                             "detail": {"period": "2026.3Q", "op": 1, "net": 1, "source": "네이버 금융 분기 실적"}}}
+        orig_fetch, orig_cache = V._fetch_fin, V.FIN_CACHE
+        state = {"fails": 0, "ok": 0, "verbose": False}
+        try:
+            def boom(code):
+                raise TimeoutError("network down")
+            V._fetch_fin = boom
+            status, note, detail = V.profit("024110", cache, state)
+        finally:
+            V._fetch_fin = orig_fetch
+        self.assertEqual(status, "확인 불가")
+        self.assertTrue(detail["stale"])
+        self.assertEqual(detail["asOf"], old_day)
+        self.assertEqual(detail["previousStatus"], "흑자")
+        self.assertIn("직전 확인 2026-12-19: 흑자", note)
+        # 캐시는 지우거나 현재값으로 덮지 않는다(참고용 as-of 보존)
+        self.assertEqual(cache["024110"]["day"], old_day)
+        self.assertEqual(cache["024110"]["status"], "흑자")
+
+    def test_attach_marks_pick_unconfirmed_when_fetch_fails(self):
+        with tempfile.TemporaryDirectory() as td:
+            cache_path = os.path.join(td, "fin.json")
+            with open(cache_path, "w", encoding="utf-8") as f:
+                json.dump({"079160": {"day": "2026-12-19", "status": "흑자", "note": "직전", "detail": {}}}, f,
+                          ensure_ascii=False)
+            _, d = load_fixture()
+            # 테스트용 1종목만 남겨 빠르게
+            pick = copy.deepcopy(d["tracks"]["A"]["picks"][0])
+            pick["code"], pick["name"] = "079160", "CJ CGV"
+            d["tracks"]["A"]["picks"] = [pick]
+            d["tracks"]["B"]["picks"] = []
+            for k in ("profitStatus", "profitNote", "profitDetail", "profitStale", "profitAsOf"):
+                pick.pop(k, None)
+            orig = (V._fetch_fin, V.FIN_CACHE, V.breadth)
+            try:
+                V.FIN_CACHE = cache_path
+                V._fetch_fin = lambda code: (_ for _ in ()).throw(ConnectionError("no net"))
+                V.breadth = lambda *a, **k: None
+                stats = V.attach(d, base_date="2026-12-07", verbose=False)
+            finally:
+                V._fetch_fin, V.FIN_CACHE, V.breadth = orig
+            self.assertEqual(d["tracks"]["A"]["picks"][0]["profitStatus"], "확인 불가")
+            self.assertTrue(d["tracks"]["A"]["picks"][0]["profitStale"])
+            self.assertEqual(d["tracks"]["A"]["picks"][0]["profitAsOf"], "2026-12-19")
+            self.assertTrue(any("재무 조회 실패" in e.get("error", "") for e in stats["errors"]))
+            # 커버리지에서도 확인 불가를 ok 로 세지 않는다
+            cov = u.build_coverage(d)
+            self.assertEqual(cov["fin"]["ok"], 0)
+
+    def test_old_cache_same_day_is_used_only_if_fetched_today(self):
+        today = "2026-12-22"
+        cache = {"024110": {"day": today, "status": "흑자", "note": "오늘", "detail": {}}}
+        orig = V._fetch_fin
+        try:
+            V._fetch_fin = lambda code: (_ for _ in ()).throw(AssertionError("오늘 캐시면 재조회 안 함"))
+            st, note, det = V.profit("024110", cache, {"fails": 0, "ok": 0, "verbose": False})
+        finally:
+            V._fetch_fin = orig
+        self.assertEqual(st, "흑자")
+        self.assertFalse(det["stale"])
+        self.assertEqual(det["asOf"], today)
+
+
+class ExclusionClassificationTest(unittest.TestCase):
+    """② 누락된 제외 분류 — 미수신이면 통과 금지(확인 불가), 제외 분류는 제외."""
+
+    UNI = {"005930": {"endType": "stock", "tradable": "tradable", "status": "OPEN", "asOf": "2026-12-07"},
+           "069500": {"endType": "etf", "tradable": "tradable", "status": "CLOSE", "asOf": "2026-12-07"}}
+    OK = {"managed": False, "investmentWarning": False, "investmentRisk": False, "delisting": False,
+          "asOf": "2026-12-22", "source": "KRX/DART 확인"}
+
+    def test_missing_classification_never_passes(self):
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI, {})
+        self.assertEqual(r["status"], "확인 불가")
+        self.assertFalse(r["excluded"])
+        self.assertEqual(sorted(r["missing"]), sorted(list(ELIG.REQUIRED_EXTRA)))
+        # 분류가 일부만 있어도 통과 금지
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI,
+                               {"005930": {"managed": False, "investmentWarning": False}})
+        self.assertEqual(r["status"], "확인 불가")
+        self.assertIn("investmentRisk", r["missing"])
+        # 유니버스에 코드가 없어도 확인 불가
+        r = ELIG.classify_pick({"name": "신규주", "code": "999999"}, self.UNI, {"999999": dict(self.OK)})
+        self.assertEqual(r["status"], "확인 불가")
+        self.assertIn("endType", r["missing"])
+
+    def test_full_clean_classification_passes(self):
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI, {"005930": dict(self.OK)})
+        self.assertEqual(r["status"], "통과")
+        self.assertEqual(r["reasons"], [])
+
+    def test_excluded_classifications(self):
+        r = ELIG.classify_pick({"name": "삼성전자", "code": "005930"}, self.UNI,
+                               {"005930": dict(self.OK, managed=True)})
+        self.assertEqual(r["status"], "제외")
+        self.assertIn("관리종목", " ".join(r["reasons"]))
+        r = ELIG.classify_pick({"name": "KODEX 200", "code": "069500"}, self.UNI, {"069500": dict(self.OK)})
+        self.assertEqual(r["status"], "제외")
+        self.assertTrue(any("ETF" in x for x in r["reasons"]))
+        for nm in ("미래에셋스팩1호", "제이알글로벌리츠", "삼성화재우", "현대차2우B"):
+            r = ELIG.classify_pick({"name": nm, "code": "005930"}, self.UNI, {"005930": dict(self.OK)})
+            self.assertEqual(r["status"], "제외", nm)
+        u2 = {"001570": {"endType": "stock", "tradable": "halt", "status": "OPEN", "asOf": "2026-12-07"}}
+        r = ELIG.classify_pick({"name": "금양", "code": "001570"}, u2, {"001570": dict(self.OK)})
+        self.assertEqual(r["status"], "제외")
+        self.assertTrue(any("거래정지" in x for x in r["reasons"]))
+
+    def test_attach_eligibility_and_coverage_counts(self):
+        _, d = load_fixture()
+        pick = d["tracks"]["A"]["picks"][0]
+        code = str(pick["code"])
+        uni = {code: {"endType": "stock", "tradable": "tradable", "status": "OPEN", "asOf": "2026-12-07"}}
+        # 분류 미수신 → 확인 불가
+        s = ELIG.attach_eligibility(d, universe=uni, extra={})
+        self.assertEqual(pick["eligibility"]["status"], "확인 불가")
+        cov = u.build_coverage(d)
+        self.assertEqual(cov["eligibility"]["passed"], 0)
+        self.assertGreaterEqual(cov["eligibility"]["unverified"], 1)
+        # 한 종목만 확인값이 있으면 그 종목(트랙 중복 포함)만 통과
+        s2 = ELIG.attach_eligibility(d, universe=uni, extra={code: dict(self.OK)})
+        self.assertEqual(pick["eligibility"]["status"], "통과")
+        cov2 = u.build_coverage(d)
+        expect_pass = sum(1 for tk in ("A", "B")
+                          for p in (d["tracks"].get(tk) or {}).get("picks", []) if str(p.get("code")) == code)
+        self.assertEqual(cov2["eligibility"]["passed"], expect_pass)
+        # 분류가 확인된 종목이 아닌 다른 pick 은 확인 불가로 남는다
+        others = [p for tk in ("A", "B") for p in (d["tracks"].get(tk) or {}).get("picks", [])
+                  if str(p.get("code")) != code]
+        self.assertTrue(all(p["eligibility"]["status"] == "확인 불가" for p in others))
+        # manifest 에 제외/확인 불가 경고가 남는다(원문자료)
+        now = u.parse_kst("2026-12-22T12:00:00+09:00")
+        man = u.build_manifest(d, now=now, warnings=[f"제외 분류 미수신 {cov2['eligibility']['unverified']}종목 — 후보 통과 금지(확인 불가)"])
+        self.assertTrue(man["partial"])
+        self.assertEqual(man["coverage"]["eligibility"]["passed"], expect_pass)
+
+    def test_payload_classification_merge_is_merged_atomically(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "classification.json")
+            n = ELIG.merge_classification({"asOf": "2026-12-22", "source": "테스트",
+                                           "items": {"005930": {"managed": False}}}, p)
+            self.assertEqual(n, 1)
+            items, meta = ELIG.load_classification(p)
+            self.assertIn("005930", items)
+            self.assertEqual(meta["asOf"], "2026-12-22")
+            self.assertEqual([f for f in os.listdir(td) if ".tmp-" in f], [])
+
+
+class MorningAuctionSeparationTest(unittest.TestCase):
+    """③ 08:52 예상체결가 미수신 — 09:02 시초가·전일 종가로 대체하지 않고 unavailable, 로그 분리."""
+
+    def _data_with_checks(self):
+        _, d = load_fixture()
+        d["morning"] = {
+            "status": "done", "statusLabel": "12/22 08:52 점검 완료", "lastRun": "2026-12-22 08:52",
+            "checks": [
+                {"name": "A종목", "code": "005930", "prevClose": 10000, "preOpen": None, "gapPct": None,
+                 "verdictA": "진입 가능", "verdictB": "진입 가능", "obsAt": "08:52"},
+                {"name": "B종목", "code": "000660", "prevClose": 20000, "preOpen": 20200, "gapPct": 1.0,
+                 "verdictA": "진입 가능", "verdictB": "확인 불가", "source": "확정 시초가 09:02",
+                 "obsAt": "09:02"},
+                {"name": "C종목", "code": "035420", "prevClose": 30000, "preOpen": 30200, "gapPct": 0.67,
+                 "verdictA": "진입 가능", "verdictB": "진입 가능", "obsAt": "08:52", "source": "동시호가 예상체결"},
+                {"name": "D종목", "code": "035720", "prevClose": 40000, "preOpen": 40000, "gapPct": 0.0,
+                 "verdictA": "진입 가능", "verdictB": "진입 가능", "obsAt": "09:00"},
+            ],
+        }
+        return d
+
+    def test_unavailable_no_fallback_and_0902_separate(self):
+        d = self._data_with_checks()
+        comp = u.normalize_morning(d)
+        ch = d["morning"]["checks"]
+        self.assertEqual(ch[0]["preOpenStatus"], "unavailable")
+        self.assertIsNone(ch[0]["preOpen"])
+        self.assertIsNone(ch[0]["gapPct"])
+        self.assertEqual(ch[0]["verdictA"], "확인 불가")
+        self.assertEqual(ch[0]["verdictB"], "확인 불가")
+        self.assertIn("대체하지 않음", ch[0]["note"])
+        # 09:02 확정 시초가로 보이는 항목은 checks 에서 unavailable 로 내리고 open902 로 분리
+        self.assertEqual(ch[1]["preOpenStatus"], "unavailable")
+        self.assertIsNone(ch[1]["preOpen"])
+        o902 = d["morning"].get("open902") or []
+        self.assertEqual(len(o902), 1)
+        self.assertEqual(o902[0]["kind"], "open_0902")
+        self.assertEqual(o902[0]["name"], "B종목")
+        self.assertEqual(o902[0]["open"], 20200)
+        self.assertEqual(o902[0]["openObservedAt"], "09:02")
+        self.assertEqual(comp["open902"], 1)
+        self.assertEqual(comp["moved"], 1)
+        # 08:52 정상 항목은 유지
+        self.assertEqual(ch[2]["preOpenStatus"], "ok")
+        self.assertEqual(ch[2]["preOpen"], 30200)
+        # 09:00 관측값도 08:52 로 쓰지 않는다
+        self.assertEqual(ch[3]["preOpenStatus"], "unavailable")
+        self.assertIsNone(ch[3]["preOpen"])
+        self.assertEqual(comp["unavailable"], 3)
+        now = u.parse_kst("2026-12-22T12:00:00+09:00")
+        self.assertEqual(u.validate_snapshot(d, now=now), [])
+
+    def test_validate_rejects_unavailable_with_fallback_value(self):
+        d = self._data_with_checks()
+        u.normalize_morning(d)
+        d["morning"]["checks"][0]["preOpen"] = 10000   # 전일 종가로 몰래 대체
+        now = u.parse_kst("2026-12-22T12:00:00+09:00")
+        errs = u.validate_snapshot(d, now=now)
+        self.assertTrue(any("대체값 금지" in e for e in errs), errs)
+
+    def test_cli_normalizes_morning_and_records_manifest(self):
+        with tempfile.TemporaryDirectory() as td:
+            data_path = os.path.join(td, "data.js")
+            shutil.copyfile(os.path.join(REPO, "data.js"), data_path)
+            payload = os.path.join(td, "payload.json")
+            with open(payload, "w", encoding="utf-8") as f:
+                json.dump({"morning": {"status": "done", "checks": [
+                    {"name": "A종목", "code": "005930", "prevClose": 10000, "preOpen": None,
+                     "verdictA": "진입 가능", "verdictB": "진입 가능"}]}}, f, ensure_ascii=False)
+            r = subprocess.run([sys.executable, os.path.join(TOOLS, "update_data.py"), payload,
+                                "--no-push", "--no-charts", "--no-v4", "--data", data_path],
+                               text=True, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            dj = read_json(os.path.join(td, "data.json"))
+            man = read_json(os.path.join(td, "manifest.json"))
+            c = dj["morning"]["checks"][0]
+            self.assertEqual(c["preOpenStatus"], "unavailable")
+            self.assertIsNone(c["preOpen"])
+            self.assertEqual(c["verdictA"], "확인 불가")
+            self.assertEqual(man["components"]["morning"]["unavailable"], 1)
+            self.assertTrue(any("08:52 예상체결가 미수신" in w for w in man["warnings"]))
+            self.assertEqual(u.check_snapshot_set(data_path), [])
+
+
+class ForcedKillRecoveryTest(unittest.TestCase):
+    """④ 교체 중 강제 종료 — 활성 포인터의 세트로 복원되어 섞인 스냅샷·잘못된 후보 0건."""
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self.data_path = os.path.join(self.td, "data.js")
+        header, d = load_fixture()
+        self.header = header
+        with open(self.data_path, "w", encoding="utf-8") as f:
+            f.write(header + json.dumps(d, ensure_ascii=False, indent=2) + ";\n")
+        self.paths = [self.data_path, os.path.join(self.td, "data.json"), os.path.join(self.td, "manifest.json")]
+        self.base_run = u._read_published_ids(self.td)[0]
+
+    def tearDown(self):
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    def _snapshot(self, run_id, snapshot_id, one_liner="테스트"):
+        _, d = load_fixture()
+        d["market"]["oneLiner"] = one_liner
+        u.rebuild_quotes_detail(d)
+        now = u.parse_kst("2026-12-22T12:00:00+09:00")
+        man = u.build_manifest(d, now=now, run_id=run_id, snapshot_id=snapshot_id)
+        return d, man, now
+
+    def test_pointer_and_set_exist_after_publish(self):
+        d, man, now = self._snapshot(self.base_run + 1, "snap-A")
+        u.publish_snapshot(d, self.data_path, self.header, man, now=now)
+        act = u._read_active(self.td)
+        self.assertEqual(act["snapshot_id"], "snap-A")
+        for nm in u.SNAP_FILES:
+            self.assertEqual(u._sha256_file(os.path.join(self.td, nm)), act["files"][nm])
+        self.assertTrue(os.path.isdir(os.path.join(self.td, ".snapshots", "snap-A")))
+        self.assertFalse(u.recover_snapshot(self.data_path)["recovered"])
+
+    def test_hard_kill_mid_root_replace_is_recovered_to_consistent_set(self):
+        # 직전 정상본 1개
+        d, man, now = self._snapshot(self.base_run + 1, "snap-A", "이전 정상본")
+        u.publish_snapshot(d, self.data_path, self.header, man, now=now)
+        # 다음 스냅샷을 스테이징+포인터 전환까지 하고, 루트 교체 전에 '강제 종료'라고 가정
+        d2, man2, now2 = self._snapshot(self.base_run + 2, "snap-B", "새 스냅샷")
+        texts = {"data.js": self.header + json.dumps(d2, ensure_ascii=False, indent=2) + ";\n",
+                 "data.json": json.dumps(d2, ensure_ascii=False, indent=2) + "\n"}
+        # data.json 만 새 세트로 바뀐 '섞인' 루트 상태를 만든다(manifest·data.js 는 이전)
+        with open(self.paths[1], "w", encoding="utf-8") as f:
+            f.write(texts["data.json"])
+        self.assertNotEqual(u.check_snapshot_set(self.data_path), [])
+        # 활성 포인터를 새 세트로 옮겨 둔 상태(강제 종료 지점)
+        sd = u._set_dir(self.td, "snap-B")
+        os.makedirs(sd, exist_ok=True)
+        # 새 세트를 정식으로 스테이징한다
+        man_doc = dict(man2)
+        texts["manifest.json"] = json.dumps(man_doc, ensure_ascii=False, indent=2) + "\n"
+        # 세 파일의 snapshot_id 를 맞춘다(검증 통과용)
+        d2["snapshot_id"], d2["run_id"] = "snap-B", man2.get("run_id") or self.base_run + 2
+        d2["manifest"] = man_doc
+        texts["data.js"] = self.header + json.dumps(d2, ensure_ascii=False, indent=2) + ";\n"
+        texts["data.json"] = json.dumps(d2, ensure_ascii=False, indent=2) + "\n"
+        sd, hashes = u._stage_snapshot_set(self.td, "snap-B", texts, now2)
+        u._write_active(self.td, {"snapshot_id": "snap-B", "run_id": d2["run_id"], "files": hashes,
+                                   "publishedAt": u.iso_kst(now2)})
+        # 루트는 여전히 섞인 상태(새 data.json + 옛 manifest/data.js)
+        self.assertNotEqual(u.check_snapshot_set(self.data_path), [])
+        rec = u.recover_snapshot(self.data_path)
+        self.assertTrue(rec["recovered"])
+        self.assertEqual(u.check_snapshot_set(self.data_path), [])
+        _, djs = u.load_data(self.data_path)
+        djson = read_json(self.paths[1])
+        man_root = read_json(self.paths[2])
+        self.assertEqual(djs["snapshot_id"], "snap-B")
+        self.assertEqual(djson["snapshot_id"], "snap-B")
+        self.assertEqual(man_root["snapshot_id"], "snap-B")
+        self.assertEqual(djs["market"]["oneLiner"], "새 스냅샷")
+        # 혼합 스냅샷 0건 · 모든 후보는 새 세트의 picks 그대로
+        self.assertEqual(len(djs["tracks"]["A"]["picks"]), len(d2["tracks"]["A"]["picks"]))
+        for p in djs["tracks"]["A"]["picks"]:
+            self.assertTrue(p["code"].isdigit() and len(p["code"]) == 6)
+
+    def test_kill_before_pointer_switch_keeps_previous_set(self):
+        d, man, now = self._snapshot(self.base_run + 1, "snap-A", "이전 정상본")
+        u.publish_snapshot(d, self.data_path, self.header, man, now=now)
+        before = {p: sha256_of(p) for p in self.paths}
+        # 스테이징 도중 실패(포인터 전환 전) — 루트는 그대로
+        d2, man2, now2 = self._snapshot(self.base_run + 2, "snap-B", "새 스냅샷")
+        orig = u.os.replace
+        calls = {"n": 0}
+
+        def flaky(src, dst):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise OSError("강제 종료 시뮬레이션")
+            return orig(src, dst)
+        u.os.replace = flaky
+        try:
+            with self.assertRaises(u.SnapshotError):
+                u.publish_snapshot(d2, self.data_path, self.header, man2, now=now2)
+        finally:
+            u.os.replace = orig
+        self.assertEqual(before, {p: sha256_of(p) for p in self.paths})
+        self.assertEqual(u.check_snapshot_set(self.data_path), [])
+        self.assertEqual(u._read_active(self.td)["snapshot_id"], "snap-A")
+        self.assertFalse(u.recover_snapshot(self.data_path)["recovered"])
 
 
 if __name__ == "__main__":

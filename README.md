@@ -6,7 +6,7 @@
 - 주소: https://jeonjongyeup-alt.github.io/krx-swing/
 - 구성: `index.html` + `style.css` + `app.js` + `data.js` (빌드 도구 없음, 외부 CDN 없음)
 - 계좌·주문 기능 없음. 매매를 실행하지 않습니다.
-- 4자리 PIN은 화면 가림용입니다(소스는 공개). 계좌·개인정보는 담지 않습니다.
+- 4자리 PIN은 **단순 UI 가림막(편의)**이며 실제 보안이 아닙니다 — 실제 보안은 호스팅단 인증이 필요합니다. 계좌·개인정보는 담지 않습니다.
 
 ## 화면 구조 (v4 심플·직관형)
 
@@ -61,7 +61,35 @@
   - 비용 스트레스 PF — Track A: 0.93 → 0.90 → 0.86 / Track B: 1.31 → 1.27 → 1.23.
   - 평균 손익비 · 최대 연속 손실 · 평균 보유일도 2년 거래에서 실측했습니다(Track A 1.63 · 44거래 · 4.2거래일 / Track B 1.33 · 21거래 · 7.7거래일). 실전 체결·슬리피지처럼 측정할 수 없는 항목만 `미집계`로 남겼습니다.
 
-데이터 갱신 규약은 `README-DATA.md`, 갱신 도구는 `tools/update_data.py`·`tools/add_charts.py`·`tools/v4_metrics.py` 참고.
+### 2026-12-22 개선판 (비용 0.30% · 본절 상향 · 냉각 10일 · 신호 태그 · 제외 필터 · 3대 안전장치)
+
+셋톡 스윙방 회의 결론(뮤즈 #55 · 인스팅트 #56)을 반영한 개선판입니다. 실측 보고서는 `documents/krx-swing/improvement-2026-12-22.md`(워크스페이스 문서, 저장소 밖).
+
+| 항목 | 반영 내용 |
+|---|---|
+| 왕복 거래비용 0.30% | 기본값 `COST = 0.30`%(세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p). `0.35%` 민감도 병기, MTS 0.12%×2면 명목비용 0.44%로 전제가 깨진다는 수수료 전제 명시. 실전 성적표(`history`)도 비용 전·왕복 0.30% 차감 후·0.35% 민감도의 평균 수익률과 PF를 함께 표시합니다. 2년 백테스트 표는 기존 0.23% 기준값에 `costStress` 0.30%/0.35% 행을 추가했습니다. |
+| 1차 +5% 절반 익절 후 잔여 본절 상향 | `firstTakeProfit.remainingStop` = `{mode:"breakeven_close", exitBasis:"close", bufferPct:0, price:계획가, options:[0,-1]}`. 장중 터치가 아닌 **종가 기준**, 기본 버퍼 0%·-1% 설정값. -7% 유지를 대체합니다. |
+| 2회 분할 매수 50%+50% | `stagedEntry` — 1차 50% + **-3~4% 눌림·지지 확인 시** 2차 50%, 종가가 손절선 이탈하면 2차 진입 금지(갭상승 추격 물타기 금지). 카드·규칙·계산기에 표시. |
+| 2단계(-18%) 냉각 10거래일 | `riskState` model `split-peak-hysteresis-v3` (schema 2). `resumeCooldownDays: 10`, 2단계는 **10거래일 냉각 + 원인 분류(시장 급락/신호 실패/체결·결측/기타) + 재검증 통과 + 수동 해제(manualResume) + 신선한 시세**가 모두 맞아야 재개. Track B 단독 기준(Track A 모의 기록 분리)을 UI·문서에 명시. |
+| Track B 신호 정량·시차화 | `trackBSignal` — 최근 20거래일 내 매집봉(거래량 직전 20일 평균 2.0배↑ · 양봉 · (고가−종가) ≤ 0.30×(고가−저가)) **경과일 1~10일 / 11~20일** 태그 · CMF(20)>0 · RSI(14)<30 A급 / 30~35 관찰등급 분리 · 20일 평균 거래대금 100억 미만 제외 · 100~500억 우선 · 500억 초과 허용(구간 태그 분리). |
+| 공통 제외 필터 | `eligibility` — ETF·ETN·스팩·리츠·우선주(이름 규칙), 관리·투자경고·투자위험·정리매매·거래정지(`classification.json` + 유니버스 스냅샷). **분류 미수신이면 통과 금지 → `확인 불가`**(현재 네이버 시세·시총 API에는 관리/경고 분류가 없어 `classification.json`을 넣기 전까지는 확인 불가). |
+| 08:52 vs 09:02 분리 | `morning.checks`는 08:52 동시호가 예상체결가만. 없거나 09시 이후 값이면 `preOpenStatus:"unavailable"` · `preOpen:null` · `gapPct:null` · 판정 `확인 불가`(대체값 금지). 09:02 확정 시초가는 `morning.open902[]`(`kind:"open_0902"`)로 분리 저장·표시. |
+| 복원 원자성 · 스냅샷 포인터 | `update_data.py`가 `.snapshots/{snapshot_id}/` 버전 세트를 스테이징·검증 → `.snapshots/ACTIVE.json` 단일 포인터 원자 전환 → 루트 data.json → manifest.json → data.js 교체(파일별 SHA-256 + 세트 검증) → 실패 시 직전 정상본 롤백. 강제 종료로 섞였으면 다음 실행이 `recover_snapshot()`으로 활성 세트를 복원. |
+| 보유 JSON 백업/복원 | `내 보유` 탭에 `⬇ JSON 백업`(앱: krx-swing-holdings · version 1 · count · `fnv1a32` 체크섬 · items)과 `⬆ JSON 복원`. 버전·필수 필드(name·code 6자리·buyPrice>0·qty>0·buyDate)·체크섬을 검증해 통과할 때만 ‘복원 적용’ 버튼이 나타나며, 손상·부분 손상이면 기존 `krx-holdings-v1`을 건드리지 않고 실패 처리. 복원 전 상태는 `krx-holdings-backup-v1`에 보관. 외부 전송 없음. |
+| 시간·출처 안내 | `manifest.closeRule`(15:30 KRX 정규장 확정종가 고정) · `manifest.missingPolicy`(미수신은 추정하지 않고 확인 불가) · `manifest.dataSources`를 manifest 표에 표시. |
+
+#### 인스팅트 3대 안전장치 요약
+
+1. **조회 실패 · 제외 상태 분리** — 재무 조회 실패 시 직전 캐시를 현재값으로 덮지 않고 `profitStatus:"확인 불가"` + `profitStale:true` + `profitAsOf`(직전 확인일)를 남깁니다(`v4_metrics.profit`). 제외 분류 미수신은 `eligibility.status:"확인 불가"`로 통과 금지.
+2. **08:52 vs 09:02 분리** — `normalize_morning()`이 예상체결가 로그를 검증하고, 09:02 확정 시초가는 `morning.open902[]`로 옮깁니다. `manifest.components.morning`에 checks/unavailable/open902/moved 건수 기록, 경고 문구 자동 추가.
+3. **복원 원자성 & 스냅샷 포인터** — 스테이징 세트 + `ACTIVE.json` 포인터 + `recover_snapshot()` + 프론트 JSON 체크섬 검증.
+
+#### 검증
+
+- `python3 tmp/stock-deploy/tests/test_pipeline.py` — 47개(기존 33 + 실패 주입 4종 ① 오래된 재무 캐시 ② 누락된 제외 분류 ③ 08:52 예상체결가 미수신 ④ 교체 중 강제 종료/복구 + 새 규칙 상태·분류 커버리지 등).
+- `python3 tmp/stock-deploy/tests/test_ui.py` — Playwright 53개(모바일 390px · PC 1280px · 콘솔 에러 0건 · JSON 백업/복원 정상·손상 3종 · 08:52 미수신/09:02 분리 렌더).
+
+데이터 갱신 규약은 `README-DATA.md`, 갱신 도구는 `tools/update_data.py`·`tools/add_charts.py`·`tools/v4_metrics.py`·`tools/eligibility.py`·`tools/sync_miniapp.py`·`tools/migrate_1222.py` 참고.
 `data.js` 구조(payload 스키마)는 v4에서도 그대로입니다.
 
 > 정보 제공 목적의 리서치이며 투자 권유가 아닙니다. 판단과 손실은 투자자 본인에게 있습니다.
