@@ -15,15 +15,15 @@ window.KRX_DATA = {
     "subtitle": "Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)",
     "baseDate": "2026-12-22",
     "baseDateLabel": "12/22(화) 종가 기준",
-    "updatedAt": "2026-12-23T08:38:09+09:00",
-    "updatedLabel": "2026-12-23 08:38 갱신",
+    "updatedAt": "2026-12-23T09:04:00+09:00",
+    "updatedLabel": "2026-12-23 09:04 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
         "id": "morning",
         "label": "아침 시초가 갭 점검",
         "when": "12/23(수) 08:52",
-        "status": "pending"
+        "status": "done"
       },
       {
         "id": "evening",
@@ -7394,16 +7394,157 @@ window.KRX_DATA = {
     }
   },
   "morning": {
-    "status": "pending",
-    "statusLabel": "",
-    "lastRun": null,
+    "status": "done",
+    "statusLabel": "12/23(수) 08:52 점검 완료",
+    "lastRun": "2026-12-23 08:52",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "12/23(수) 08:52 시초가 갭 점검 예정 — 12/22 종가 기준 TOP 5(매수 금지·검증 전용).",
+    "note": "[매수 금지 · 파이프라인 검증 전용] 08:52 동시호가 예상체결가 10종목 전원 미수신(확인 불가 · 대체값 미사용). 09:02 확정 시초가 갭 — A: AP위성 +2.66%, 사피엔 -1.20%, 큐리옥스 -1.89%, 인텔리안테크 -2.07%, DSC -10.04% / B: 현대제철 0.00%, DL이앤씨 -0.20%, 한온시스템 +0.54%, 현대해상 +0.56%, SK바이오팜 -0.57%.",
     "gapRule": [
       "Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할",
       "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"
     ],
-    "checks": [],
+    "checks": [
+      {
+        "name": "AP위성",
+        "code": "211270",
+        "track": "A",
+        "prevClose": 13530,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "사피엔반도체",
+        "code": "452430",
+        "track": "A",
+        "prevClose": 33400,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "큐리옥스바이오시스템즈",
+        "code": "445680",
+        "track": "A",
+        "prevClose": 58300,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "인텔리안테크",
+        "code": "189300",
+        "track": "A",
+        "prevClose": 72400,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "DSC인베스트먼트",
+        "code": "241520",
+        "track": "A",
+        "prevClose": 7870,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "현대제철",
+        "code": "004020",
+        "track": "B",
+        "prevClose": 31150,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "DL이앤씨",
+        "code": "375500",
+        "track": "B",
+        "prevClose": 50200,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "한온시스템",
+        "code": "018880",
+        "track": "B",
+        "prevClose": 3675,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "현대해상",
+        "code": "001450",
+        "track": "B",
+        "prevClose": 44850,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      },
+      {
+        "name": "SK바이오팜",
+        "code": "326030",
+        "track": "B",
+        "prevClose": 88200,
+        "preOpen": null,
+        "preOpenObservedAt": "08:54",
+        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
+        "gapPct": null,
+        "verdictA": "확인 불가",
+        "verdictB": "확인 불가",
+        "note": "네이버 폴링·다음 시세 API 모두 동시호가 예상체결 미제공 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "preOpenStatus": "unavailable"
+      }
+    ],
     "postReview": [
       {
         "name": "[A] 삼진제약",
@@ -7534,6 +7675,158 @@ window.KRX_DATA = {
         "ret": -0.68,
         "verdict": "보유 중",
         "reason": "시초 +0.3% 뒤 -0.68% 마감. 외국인 -52.1억·기관 +93.8억. 4축 점수 14점(9위)으로 TOP 5(17점 이상) 밖."
+      }
+    ],
+    "open902": [
+      {
+        "name": "AP위성",
+        "code": "211270",
+        "track": "A",
+        "kind": "open_0902",
+        "prevClose": 13530,
+        "open": 13890,
+        "gapPct": 2.66,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "1/3 비중 구간(+2~5%)",
+        "verdictB": "—",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "사피엔반도체",
+        "code": "452430",
+        "track": "A",
+        "kind": "open_0902",
+        "prevClose": 33400,
+        "open": 33000,
+        "gapPct": -1.2,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "+2% 미만 분할 구간",
+        "verdictB": "—",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "큐리옥스바이오시스템즈",
+        "code": "445680",
+        "track": "A",
+        "kind": "open_0902",
+        "prevClose": 58300,
+        "open": 57200,
+        "gapPct": -1.89,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "+2% 미만 분할 구간",
+        "verdictB": "—",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "인텔리안테크",
+        "code": "189300",
+        "track": "A",
+        "kind": "open_0902",
+        "prevClose": 72400,
+        "open": 70900,
+        "gapPct": -2.07,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "+2% 미만 분할 구간",
+        "verdictB": "—",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "DSC인베스트먼트",
+        "code": "241520",
+        "track": "A",
+        "kind": "open_0902",
+        "prevClose": 7870,
+        "open": 7080,
+        "gapPct": -10.04,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "+2% 미만 분할 구간 · 급락(-10%) 주의",
+        "verdictB": "—",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "현대제철",
+        "code": "004020",
+        "track": "B",
+        "kind": "open_0902",
+        "prevClose": 31150,
+        "open": 31150,
+        "gapPct": 0.0,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "—",
+        "verdictB": "-2~0% 우선 구간",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "DL이앤씨",
+        "code": "375500",
+        "track": "B",
+        "kind": "open_0902",
+        "prevClose": 50200,
+        "open": 50100,
+        "gapPct": -0.2,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "—",
+        "verdictB": "-2~0% 우선 구간",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "한온시스템",
+        "code": "018880",
+        "track": "B",
+        "kind": "open_0902",
+        "prevClose": 3675,
+        "open": 3695,
+        "gapPct": 0.54,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "—",
+        "verdictB": "0~+2% (금지 아님 · 우선 구간 아님)",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "현대해상",
+        "code": "001450",
+        "track": "B",
+        "kind": "open_0902",
+        "prevClose": 44850,
+        "open": 45100,
+        "gapPct": 0.56,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "—",
+        "verdictB": "0~+2% (금지 아님 · 우선 구간 아님)",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
+      },
+      {
+        "name": "SK바이오팜",
+        "code": "326030",
+        "track": "B",
+        "kind": "open_0902",
+        "prevClose": 88200,
+        "open": 87700,
+        "gapPct": -0.57,
+        "openObservedAt": "09:02",
+        "source": "확정 시초가(09:02)",
+        "verdictA": "—",
+        "verdictB": "-2~0% 우선 구간",
+        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "openTime": "09:00"
       }
     ]
   },
@@ -11726,20 +12019,20 @@ window.KRX_DATA = {
   },
   "manifest": {
     "schemaVersion": 4,
-    "run_id": 15,
-    "snapshot_id": "20261223T083809-r15-33ded7",
-    "generatedAt": "2026-12-23T08:38:09+09:00",
+    "run_id": 16,
+    "snapshot_id": "20261223T090400-r16-109140",
+    "generatedAt": "2026-12-23T09:04:00+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-22",
     "baseDateLabel": "12/22(화) 종가 기준",
-    "session": "close",
-    "sessionLabel": "종가 확정",
-    "sessionAsOf": "2026-12-22T15:30:00+09:00",
-    "updatedAt": "2026-12-23T08:38:09+09:00",
-    "status": "ok",
-    "partial": false,
+    "session": "gap",
+    "sessionLabel": "아침 갭",
+    "sessionAsOf": "2026-12-23T08:52:00+09:00",
+    "updatedAt": "2026-12-23T09:04:00+09:00",
+    "status": "partial",
+    "partial": true,
     "stale": false,
-    "staleBusinessDays": 1,
+    "staleBusinessDays": 0,
     "staleThresholdBusinessDays": 2,
     "krxCalendarVersion": "krx-2026-2027-v1",
     "krxSpecialOpen": {
@@ -11765,7 +12058,7 @@ window.KRX_DATA = {
       "trackBLabel": "관찰 트랙 (EXP-001 기각)",
       "asOf": "2026-12-22"
     },
-    "latestObservationAt": "2026-12-22T15:30:00+09:00",
+    "latestObservationAt": "2026-12-23T08:52:00+09:00",
     "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
     "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
     "dataSources": [
@@ -11774,7 +12067,13 @@ window.KRX_DATA = {
       "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
       "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
     ],
-    "warnings": [],
+    "warnings": [
+      "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
+      "v4 일부 종목 미계산 1건 — 확인 불가 또는 직전 값 유지",
+      "A 사피엔반도체(452430) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.2배 · (고가−종가)/종가 2.7% · 확정 전 수치일 수 있음",
+      "A 인텔리안테크(189300) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.3배 · (고가−종가)/종가 3.3% · 확정 전 수치일 수 있음",
+      "A DSC인베스트먼트(241520) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 10.2배 · (고가−종가)/종가 7.2% · 확정 전 수치일 수 있음"
+    ],
     "coverage": {
       "total": 10,
       "overall": 100.0,
@@ -11891,24 +12190,38 @@ window.KRX_DATA = {
       },
       "missingQuotes": []
     },
-    "symbolErrors": [],
+    "symbolErrors": [
+      {
+        "code": "445680",
+        "name": "큐리옥스바이오시스템즈",
+        "error": "일봉 무결성 오류 — 확인 불가(비정상 가격 2023-09-01 (시 0 · 고 0 · 저 0 · 종 30458) — 봉 제외; 비정상 가격 2023-09-05 (시 0 · 고 0 · 저 0 · 종 31808) — 봉 제외)",
+        "stage": "v4"
+      }
+    ],
     "components": {
       "morning": {
-        "checks": 0,
-        "unavailable": 0,
-        "open902": 0,
+        "checks": 10,
+        "unavailable": 10,
+        "open902": 10,
         "moved": 0,
         "sessionDate": "2026-12-23",
         "openTime": "09:00"
       },
       "charts": {
-        "skipped": true,
+        "skipped": false,
         "changed": 0,
         "failed": 0
       },
       "v4": {
-        "skipped": true,
-        "ok": null
+        "skipped": false,
+        "ok": true,
+        "eligibility": {
+          "passed": 10,
+          "excluded": 0,
+          "unverified": 0,
+          "removed": 0,
+          "entryBlocked": 0
+        }
       },
       "quotes": {
         "changed": 0,
@@ -11927,7 +12240,7 @@ window.KRX_DATA = {
         "total": 10
       },
       "sensitivity": {
-        "changed": 1,
+        "changed": 0,
         "computed": [
           "2026-12-21"
         ]
@@ -11941,7 +12254,7 @@ window.KRX_DATA = {
         "resume_blocked": false,
         "resume_block_reason": null,
         "transitions": 0,
-        "snapshot_id": "20261223T083809-r15-33ded7"
+        "snapshot_id": "20261223T090400-r16-109140"
       }
     },
     "validation": {
@@ -11959,11 +12272,11 @@ window.KRX_DATA = {
       "halt_reason": null,
       "resumeCooldownDays": 10,
       "transitions": 0,
-      "snapshot_id": "20261223T083809-r15-33ded7"
+      "snapshot_id": "20261223T090400-r16-109140"
     }
   },
-  "snapshot_id": "20261223T083809-r15-33ded7",
-  "run_id": 15,
+  "snapshot_id": "20261223T090400-r16-109140",
+  "run_id": 16,
   "riskState": {
     "schemaVersion": 2,
     "model": "split-peak-hysteresis-v3",
@@ -12022,18 +12335,18 @@ window.KRX_DATA = {
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261223T083809-r15-33ded7",
+    "snapshot_id": "20261223T090400-r16-109140",
     "initialized_at": "2026-12-22T10:10:39+09:00",
-    "last_evaluated_at": "2026-12-23T08:38:09+09:00",
-    "last_evaluation_date": "2026-12-22",
+    "last_evaluated_at": "2026-12-23T09:04:00+09:00",
+    "last_evaluation_date": "2026-12-23",
     "evaluated_trades": 0,
     "resume_guard": {
       "blocked": false,
       "reason": null,
       "required_date": null,
-      "latest_observation_at": "2026-12-22T15:30:00+09:00",
-      "latest_observation_date": "2026-12-22",
-      "checked_at": "2026-12-23T08:38:09+09:00"
+      "latest_observation_at": "2026-12-23T08:52:00+09:00",
+      "latest_observation_date": "2026-12-23",
+      "checked_at": "2026-12-23T09:04:00+09:00"
     },
     "transitions": []
   },
@@ -12120,10 +12433,10 @@ window.KRX_DATA = {
   },
   "summary": {
     "schemaVersion": 2,
-    "dataVersion": "20261223T083809-r15-33ded7",
-    "asOf": "2026-12-22T15:30:00+09:00",
-    "nextUpdateAt": "2026-12-23T08:52:00+09:00",
-    "expiresAt": "2026-12-23T17:55:00+09:00",
+    "dataVersion": "20261223T090400-r16-109140",
+    "asOf": "2026-12-23T08:52:00+09:00",
+    "nextUpdateAt": "2026-12-23T17:55:00+09:00",
+    "expiresAt": "2026-12-23T18:55:00+09:00",
     "expiresRule": "만료 = 기준일 다음 KRX 거래일의 저녁 재분석 예정 시각 · 다음 갱신 예정보다 최소 60분 뒤",
     "dataQuality": {
       "status": "ok",

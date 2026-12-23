@@ -30,20 +30,20 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 15,
-  "snapshot_id": "20261223T083809-r15-33ded7",
-  "generatedAt": "2026-12-23T08:38:09+09:00",
+  "run_id": 16,
+  "snapshot_id": "20261223T090400-r16-109140",
+  "generatedAt": "2026-12-23T09:04:00+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-22",
   "baseDateLabel": "12/22(화) 종가 기준",
-  "session": "close",
-  "sessionLabel": "종가 확정",
-  "sessionAsOf": "2026-12-22T15:30:00+09:00",
-  "updatedAt": "2026-12-23T08:38:09+09:00",
-  "status": "ok",
-  "partial": false,
+  "session": "gap",
+  "sessionLabel": "아침 갭",
+  "sessionAsOf": "2026-12-23T08:52:00+09:00",
+  "updatedAt": "2026-12-23T09:04:00+09:00",
+  "status": "partial",
+  "partial": true,
   "stale": false,
-  "staleBusinessDays": 1,
+  "staleBusinessDays": 0,
   "staleThresholdBusinessDays": 2,
   "krxCalendarVersion": "krx-2026-2027-v1",
   "krxSpecialOpen": {
@@ -69,7 +69,7 @@
     "trackBLabel": "관찰 트랙 (EXP-001 기각)",
     "asOf": "2026-12-22"
   },
-  "latestObservationAt": "2026-12-22T15:30:00+09:00",
+  "latestObservationAt": "2026-12-23T08:52:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
@@ -78,7 +78,13 @@
     "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
     "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
   ],
-  "warnings": [],
+  "warnings": [
+    "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
+    "v4 일부 종목 미계산 1건 — 확인 불가 또는 직전 값 유지",
+    "A 사피엔반도체(452430) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.2배 · (고가−종가)/종가 2.7% · 확정 전 수치일 수 있음",
+    "A 인텔리안테크(189300) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 3.3배 · (고가−종가)/종가 3.3% · 확정 전 수치일 수 있음",
+    "A DSC인베스트먼트(241520) 일봉 무결성: 마지막 봉(2026-12-22) 잠정치 의심 — 거래량 10.2배 · (고가−종가)/종가 7.2% · 확정 전 수치일 수 있음"
+  ],
   "coverage": {
     "total": 10,
     "overall": 100.0,
@@ -195,24 +201,38 @@
     },
     "missingQuotes": []
   },
-  "symbolErrors": [],
+  "symbolErrors": [
+    {
+      "code": "445680",
+      "name": "큐리옥스바이오시스템즈",
+      "error": "일봉 무결성 오류 — 확인 불가(비정상 가격 2023-09-01 (시 0 · 고 0 · 저 0 · 종 30458) — 봉 제외; 비정상 가격 2023-09-05 (시 0 · 고 0 · 저 0 · 종 31808) — 봉 제외)",
+      "stage": "v4"
+    }
+  ],
   "components": {
     "morning": {
-      "checks": 0,
-      "unavailable": 0,
-      "open902": 0,
+      "checks": 10,
+      "unavailable": 10,
+      "open902": 10,
       "moved": 0,
       "sessionDate": "2026-12-23",
       "openTime": "09:00"
     },
     "charts": {
-      "skipped": true,
+      "skipped": false,
       "changed": 0,
       "failed": 0
     },
     "v4": {
-      "skipped": true,
-      "ok": null
+      "skipped": false,
+      "ok": true,
+      "eligibility": {
+        "passed": 10,
+        "excluded": 0,
+        "unverified": 0,
+        "removed": 0,
+        "entryBlocked": 0
+      }
     },
     "quotes": {
       "changed": 0,
@@ -231,7 +251,7 @@
       "total": 10
     },
     "sensitivity": {
-      "changed": 1,
+      "changed": 0,
       "computed": [
         "2026-12-21"
       ]
@@ -245,7 +265,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261223T083809-r15-33ded7"
+      "snapshot_id": "20261223T090400-r16-109140"
     }
   },
   "validation": {
@@ -263,6 +283,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261223T083809-r15-33ded7"
+    "snapshot_id": "20261223T090400-r16-109140"
   }
 }
