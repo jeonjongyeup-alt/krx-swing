@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 16,
-  "snapshot_id": "20261223T090400-r16-109140",
-  "generatedAt": "2026-12-23T09:04:00+09:00",
+  "run_id": 17,
+  "snapshot_id": "20261223T090756-r17-5cfe1f",
+  "generatedAt": "2026-12-23T09:07:56+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-22",
   "baseDateLabel": "12/22(화) 종가 기준",
   "session": "gap",
   "sessionLabel": "아침 갭",
   "sessionAsOf": "2026-12-23T08:52:00+09:00",
-  "updatedAt": "2026-12-23T09:04:00+09:00",
+  "updatedAt": "2026-12-23T09:07:56+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -265,7 +265,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261223T090400-r16-109140"
+      "snapshot_id": "20261223T090756-r17-5cfe1f"
     }
   },
   "validation": {
@@ -283,6 +283,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261223T090400-r16-109140"
+    "snapshot_id": "20261223T090756-r17-5cfe1f"
   }
 }

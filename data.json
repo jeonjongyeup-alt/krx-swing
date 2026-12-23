@@ -5,8 +5,8 @@
     "subtitle": "Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)",
     "baseDate": "2026-12-22",
     "baseDateLabel": "12/22(화) 종가 기준",
-    "updatedAt": "2026-12-23T09:04:00+09:00",
-    "updatedLabel": "2026-12-23 09:04 갱신",
+    "updatedAt": "2026-12-23T09:07:56+09:00",
+    "updatedLabel": "2026-12-23 09:07 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -7388,7 +7388,7 @@
     "statusLabel": "12/23(수) 08:52 점검 완료",
     "lastRun": "2026-12-23 08:52",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "[매수 금지 · 파이프라인 검증 전용] 08:52 동시호가 예상체결가 10종목 전원 미수신(확인 불가 · 대체값 미사용). 09:02 확정 시초가 갭 — A: AP위성 +2.66%, 사피엔 -1.20%, 큐리옥스 -1.89%, 인텔리안테크 -2.07%, DSC -10.04% / B: 현대제철 0.00%, DL이앤씨 -0.20%, 한온시스템 +0.54%, 현대해상 +0.56%, SK바이오팜 -0.57%.",
+    "note": "[매수 금지 · 파이프라인 검증 전용] 08:52 동시호가 예상체결가 10종목 전원 미수신(확인 불가 · 대체값 미사용). 09:02 확정 시초가 갭 — A: AP위성 +2.66%, 사피엔 -1.20%, 큐리옥스 -1.89%, 인텔리안테크 -2.07%, DSC -0.51% / B: 현대제철 0.00%, DL이앤씨 -0.20%, 한온시스템 +0.54%, 현대해상 +0.56%, SK바이오팜 -0.57%.",
     "gapRule": [
       "Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할",
       "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"
@@ -7734,13 +7734,13 @@
         "track": "A",
         "kind": "open_0902",
         "prevClose": 7870,
-        "open": 7080,
-        "gapPct": -10.04,
-        "openObservedAt": "09:02",
-        "source": "확정 시초가(09:02)",
-        "verdictA": "+2% 미만 분할 구간 · 급락(-10%) 주의",
+        "open": 7830,
+        "gapPct": -0.51,
+        "openObservedAt": "09:07",
+        "source": "확정 시초가(09:07)",
+        "verdictA": "+2% 미만 분할 구간",
         "verdictB": "—",
-        "note": "09:02 확정 시초가 기준 규칙 대조(참고) · 매수 금지·검증 전용",
+        "note": "09:02 조회 시 네이버 실시간 지연(7,080 표기) → 09:07 확정 시초가 7,830(네이버 일봉·다음 교차 확인)으로 정정 · 매수 금지·검증 전용",
         "openTime": "09:00"
       },
       {
@@ -12009,16 +12009,16 @@
   },
   "manifest": {
     "schemaVersion": 4,
-    "run_id": 16,
-    "snapshot_id": "20261223T090400-r16-109140",
-    "generatedAt": "2026-12-23T09:04:00+09:00",
+    "run_id": 17,
+    "snapshot_id": "20261223T090756-r17-5cfe1f",
+    "generatedAt": "2026-12-23T09:07:56+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-22",
     "baseDateLabel": "12/22(화) 종가 기준",
     "session": "gap",
     "sessionLabel": "아침 갭",
     "sessionAsOf": "2026-12-23T08:52:00+09:00",
-    "updatedAt": "2026-12-23T09:04:00+09:00",
+    "updatedAt": "2026-12-23T09:07:56+09:00",
     "status": "partial",
     "partial": true,
     "stale": false,
@@ -12244,7 +12244,7 @@
         "resume_blocked": false,
         "resume_block_reason": null,
         "transitions": 0,
-        "snapshot_id": "20261223T090400-r16-109140"
+        "snapshot_id": "20261223T090756-r17-5cfe1f"
       }
     },
     "validation": {
@@ -12262,11 +12262,11 @@
       "halt_reason": null,
       "resumeCooldownDays": 10,
       "transitions": 0,
-      "snapshot_id": "20261223T090400-r16-109140"
+      "snapshot_id": "20261223T090756-r17-5cfe1f"
     }
   },
-  "snapshot_id": "20261223T090400-r16-109140",
-  "run_id": 16,
+  "snapshot_id": "20261223T090756-r17-5cfe1f",
+  "run_id": 17,
   "riskState": {
     "schemaVersion": 2,
     "model": "split-peak-hysteresis-v3",
@@ -12325,9 +12325,9 @@
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261223T090400-r16-109140",
+    "snapshot_id": "20261223T090756-r17-5cfe1f",
     "initialized_at": "2026-12-22T10:10:39+09:00",
-    "last_evaluated_at": "2026-12-23T09:04:00+09:00",
+    "last_evaluated_at": "2026-12-23T09:07:56+09:00",
     "last_evaluation_date": "2026-12-23",
     "evaluated_trades": 0,
     "resume_guard": {
@@ -12336,7 +12336,7 @@
       "required_date": null,
       "latest_observation_at": "2026-12-23T08:52:00+09:00",
       "latest_observation_date": "2026-12-23",
-      "checked_at": "2026-12-23T09:04:00+09:00"
+      "checked_at": "2026-12-23T09:07:56+09:00"
     },
     "transitions": []
   },
@@ -12423,7 +12423,7 @@
   },
   "summary": {
     "schemaVersion": 2,
-    "dataVersion": "20261223T090400-r16-109140",
+    "dataVersion": "20261223T090756-r17-5cfe1f",
     "asOf": "2026-12-23T08:52:00+09:00",
     "nextUpdateAt": "2026-12-23T17:55:00+09:00",
     "expiresAt": "2026-12-23T18:55:00+09:00",
