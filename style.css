@@ -1280,6 +1280,7 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
   --t-menu-chip: 13px;
   --t-back: 15px;
   --t-up: var(--up);
+  --t-down: var(--down);
   --t-warn: var(--warn);
   --t-acc: var(--acc);
   --t-dim: var(--dim);
@@ -1287,6 +1288,7 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
 html[data-theme="light"] {
   /* 라이트 모드에서도 글자 대비 4.5:1 이상 (본문·상태·탭) */
   --t-up: #c62839;
+  --t-down: #175ac2;
   --t-warn: #8a5a12;
   --t-acc: #175ac2;
   --t-dim: #52627c;
@@ -1412,6 +1414,15 @@ html[data-theme="light"] .fs-btn[aria-pressed="true"] { color: #fff; }
 .stock-body[hidden] { display: none; }
 .stock-why { margin: 0; font-size: var(--t-stock-why); line-height: 1.5; color: var(--txt-2); word-break: keep-all; }
 .stock-date { margin: 4px 0 0; font-size: var(--t-stock-status); color: var(--t-dim); line-height: 1.4; }
+.stock-date[data-state="expired"], .stock-date[data-state="unknown"] { color: var(--t-warn); font-weight: 700; }
+.stock-meta { margin: 8px 0 0; border-top: 1px solid var(--line); }
+.stock-kv { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; padding: 7px 0; min-width: 0; }
+.stock-kv + .stock-kv { border-top: 1px solid var(--line); }
+.stock-k { flex: 0 0 auto; max-width: 64%; font-size: var(--t-stock-status); font-weight: 600; color: var(--t-dim); line-height: 1.4; word-break: keep-all; }
+.stock-v { flex: 0 1 auto; min-width: 0; margin-left: auto; font-size: var(--t-stock-why); font-weight: 700; color: var(--txt); text-align: right; line-height: 1.4; word-break: keep-all; font-variant-numeric: tabular-nums; }
+.stock-kv .up { color: var(--t-up); }
+.stock-kv .down { color: var(--t-down); }
+.stock-v.is-missing { font-weight: 600; color: var(--t-dim); }
 .stock-empty { padding: 28px 2px; font-size: var(--t-row); color: var(--t-dim); text-align: center; }
 .more-link { display: block; width: 100%; min-height: 52px; margin-top: 14px; padding: 14px 4px; text-align: center; color: var(--t-acc); font-size: var(--t-row-k); font-weight: 700; word-break: keep-all; line-height: 1.45; }
 .more-link:active { opacity: .6; }

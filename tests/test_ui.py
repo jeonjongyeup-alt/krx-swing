@@ -5,7 +5,8 @@
   · 상단 미니멀 헤더 1줄(스윙 보드 + [보통|크게]) · 하단 고정 4탭(오늘/종목/내 보유/자세히)
   · 오늘 탭: 중립 결론 카드(⏸ 오늘 새로 볼 종목은 없어요) + 필수 고지 2줄 + 4줄 리스트
              (가격 날짜 12/21(월) 종가 (확인됨) · 검사 결과 5개 모두 확인 못 해 제외 · 다음 확인 · 검사한 종목 5개 (모두 제외) ›)
-  · 종목 탭: 검사한 종목 5개 (모두 제외) — 순번 0 · 가나다순 · 아코디언(쉬운 이유 1줄 + 기준일) · 비교 종목 5개 (모두 제외) 보기 ›
+  · 종목 탭: 검사한 종목 5개 (모두 제외) — 순번 0 · 가나다순 · 아코디언(쉬운 이유 1줄 + 전일 종가·등락률 + 오늘 시초가(09:02) 갭 + 기준일) · 비교 종목 5개 (모두 제외) 보기 ›
+  · 종목 아코디언 가격: 전일 종가·등락률 / 오늘 시초가·갭% / 미수신 '확인 불가' / 관측 시각 09:07 라벨 / 만료·미확인 시 '(만료)'(미확인) + 기준일 병기
   · 자세히 탭: 2중 탭 0 (내부 탭 3개 제거) → 같은 껍데기 메뉴 5줄 허브 + 상세(← 자세히 고정 · 스크롤 복원 · history 뒤로가기)
   · 상세 상단 1줄 고지(성적표·지난 검사 기록): 과거 결과는 앞으로의 수익을 보장하지 않아요 · 투자 자문 아님
   · 데이터 상태 3분리: 확인 완료 / 만료(다음 확인 시각 경과) / 미확인(schemaVersion·dataVersion 불일치 · 구형 캐시)
@@ -15,7 +16,8 @@
   · [보통/크게] 토글·저장·재실행 유지, 390px/1280px 가로 넘침·겹침·잘림 0
   · 데이터 만료(stale) · KOSPI 국면 하회 · 08:52 미수신 · 09:02 분리 · 2027-01-04 10:00 개장
   · 스크린샷: downloads/swing-final-today-normal.png · swing-final-today-large.png ·
-              swing-final-stocks.png · swing-final-more.png
+              swing-final-stocks.png · swing-final-more.png ·
+              swing-stocks-open-normal.png · swing-stocks-open-large.png
 
 실행: python3 tmp/stock-deploy/tests/test_ui.py
 """
@@ -137,6 +139,14 @@ def fnv1a32(s):
 
 def js_json_stringify(items):
     return json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+
+
+def pct_txt(v):
+    """app.js pct() 와 같은 표기(+ 유무, 소수 2자리)."""
+    if v is None:
+        return ""
+    v = float(v)
+    return ("+" if v > 0 else "") + f"{v:.2f}%"
 
 
 # ---------- 색 대비 ----------
@@ -261,9 +271,12 @@ def main():
     _D = json.loads(_src[_i:_j + 1])
     BASE_DAY = _D["meta"]["baseDate"]
     BASE_MD = _D["meta"]["baseDateLabel"].replace(" 종가 기준", "")
-    NEXT_WHEN = _D["meta"]["nextRuns"][0]["when"]
+    _runs = _D["meta"].get("nextRuns") or []
+    _pending_runs = [r for r in _runs if r.get("status") != "done"]
+    NEXT_WHEN = (_pending_runs[0] if _pending_runs else _runs[0])["when"]
     SNAP_ID = _D["snapshot_id"]
     BASE_TS = BASE_DAY + " 15:30"
+    ASOF_TS = str(_D.get("summary", {}).get("asOf") or _D["meta"].get("updatedAt") or BASE_TS).replace("T", " ")[:16]
     UPDATED_TS = _D["meta"]["updatedAt"][:16].replace("T", " ")
     _exp = _dt.fromisoformat(_D["summary"]["expiresAt"])
     _nxt = _dt.fromisoformat(_D["summary"]["nextUpdateAt"])
@@ -467,6 +480,33 @@ def main():
         check(f"stocks: 기준일 {BASE_MD} 종가 기준", f"{BASE_MD} 종가 기준" in b0, b0)
         check("stocks: 펼친 이유에 전문 용어 0",
               not any(t in b0 for t in ("PF", "ATR", "CMF", "20SMA", "EXP-", "KOSPI", "Track", "eligibility")))
+
+        # ---- 종목 펼침: 전일 종가·등락률 + 오늘 시초가(09:02) 갭 ----
+        exp0 = page.evaluate("""() => {
+          const D = window.KRX_DATA;
+          const arr = (D.tracks.B.picks || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'ko'));
+          const p = arr[0];
+          const o = ((D.morning || {}).open902 || []).find(x => String(x.code) === String(p.code)) || null;
+          return {name: p.name, code: p.code, close: p.close, change: p.change,
+                  open: o ? o.open : null, gapPct: o ? o.gapPct : null,
+                  observedAt: (o && o.openObservedAt) ? String(o.openObservedAt) : '09:02'};
+        }""")
+        check("stocks: 펼침 — 가격 행 2줄(전일 종가·오늘 시초가)", page.locator("#stockBody0 .stock-kv").count() == 2,
+              page.locator("#stockBody0 .stock-kv").count())
+        check("stocks: 펼침 — 전일 종가·등락률",
+              "전일 종가" in b0 and f"{int(exp0['close']):,}원" in b0 and pct_txt(exp0["change"]) in b0, b0)
+        check("stocks: 펼침 — 오늘 시초가 라벨(관측 시각)", f"오늘 시초가({exp0['observedAt']})" in b0, b0)
+        check("stocks: 펼침 — 오늘 시초가·갭%",
+              exp0["open"] is None or (f"{int(exp0['open']):,}원" in b0 and pct_txt(exp0["gapPct"]) in b0), b0)
+        sign_cls = "up" if exp0["change"] > 0 else ("down" if exp0["change"] < 0 else "")
+        if sign_cls:
+            check(f"stocks: 펼침 — 등락 색 클래스 .{sign_cls}",
+                  page.locator(f"#stockBody0 .stock-v b.{sign_cls}").count() == 1,
+                  page.inner_html("#stockBody0")[:400])
+        ci = clipping_issues(page, "view-stocks")
+        check("stocks(보통): 펼친 상태 가로 넘침·잘림 0", len(ci) == 0, ci[:5])
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-stocks-open-normal.png"))
+
         tap(page, "#stockList .stock-row >> nth=1", 200)
         check("stocks: 아코디언 단일 열림(다음 행 열면 이전 닫힘)",
               page.locator("#stockBody0").is_hidden() and page.locator("#stockBody1").is_visible())
@@ -525,8 +565,15 @@ def main():
         }""")
         check("stocks(크게): 행 겹침 0", len(overlap) == 0, overlap)
         tap(page, "#stockList .stock-row >> nth=0", 200)
+        bl = page.inner_text("#stockBody0")
+        check("stocks(크게): 펼침 — 전일 종가·오늘 시초가 표시",
+              "전일 종가" in bl and "오늘 시초가(09:02)" in bl and "원 (" in bl, bl)
+        check("stocks(크게): 가격 행 2줄", page.locator("#stockBody0 .stock-kv").count() == 2)
+        check("stocks(크게): 펼친 상태 가로 넘침 없음",
+              page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1"))
         ci = clipping_issues(page, "view-stocks")
         check("stocks(크게): 펼친 상태에서도 잘림 0", len(ci) == 0, ci[:5])
+        page.screenshot(path=os.path.join(DOWNLOADS, "swing-stocks-open-large.png"))
         page.screenshot(path=os.path.join(shots, "stocks_large_open.png"))
 
         # 재실행(새로고침) 후에도 [크게] 유지
@@ -808,7 +855,7 @@ def main():
         check("status: 지금 상태 '확인 완료'", "확인 완료" in ds and page.locator("#dataStateCard").count() == 1)
         check("status: 가격 날짜·확인됨", f"{BASE_MD} 종가" in ds and "확인됨" in ds, ds[:300])
         check("status: 자료 버전 = snapshot_id·schema v2", "schema v2" in ds and SNAP_ID in ds, ds[:400])
-        check("status: 마지막 확인 시각", BASE_TS in ds, ds[:400])
+        check("status: 마지막 확인 시각", ASOF_TS in ds, ds[:400])
         check("status: 오늘 한 줄 요약", "오늘 한 줄" in page.inner_text("#oneLinerBox"))
         manu = page.inner_text("#manifestBox")
         check("manifest: schema v4", "schema v4" in manu)
@@ -837,6 +884,16 @@ def main():
         go_view(page, "stocks")
         cr = contrast_of(page, "#stockList .stock-status")
         check("light: 종목 상태 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
+        tap(page, "#stockList .stock-row", 200)
+        for sel, nm in (("#stockBody0 .stock-k", "종목 가격 라벨"),
+                        ("#stockBody0 .stock-v", "종목 가격 값"),
+                        ("#stockBody0 .stock-date", "종목 기준일")):
+            cr = contrast_of(page, sel)
+            check(f"light: {nm} 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
+        bcls = page.evaluate("() => { const b = document.querySelector('#stockBody0 .stock-v b'); return b ? b.className : ''; }")
+        if bcls in ("up", "down"):
+            cr = contrast_of(page, f"#stockBody0 .stock-v b.{bcls}")
+            check(f"light: 종목 등락 색(.{bcls}) 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
         go_view(page, "more")
         cr = contrast_of(page, "#dataStateChip")
         check("light: 데이터 상태 꼬리표 대비 ≥4.5:1", cr is not None and cr[0] >= 4.5, cr)
@@ -1097,6 +1154,56 @@ def main():
             shutil.rmtree(td, ignore_errors=True)
 
         # =====================================================================
+        # 5b) 종목 펼침 — 미수신 '확인 불가' · 관측 시각 09:07 라벨 · 가로 넘침 0
+        # =====================================================================
+        _miss = {}
+
+        def mut_noquote(d):
+            Bp = d["tracks"]["B"]["picks"]
+            _miss["close"] = Bp[0]["name"]
+            _miss["open"] = Bp[1]["name"]
+            _miss["later"] = Bp[2]["name"]
+            Bp[0]["close"] = None
+            Bp[0]["change"] = None
+            miss_code = Bp[1]["code"]
+            d["morning"]["open902"] = [o for o in d["morning"]["open902"] if str(o.get("code")) != str(miss_code)]
+            for o in d["morning"]["open902"]:
+                if str(o.get("code")) == str(Bp[2]["code"]):
+                    o["openObservedAt"] = "09:07"
+
+        td_m, h_m, url_m = make_data_dir(mut_noquote)
+        try:
+            ctx_m = browser.new_context(viewport={"width": 390, "height": 844})
+            pg_m = ctx_m.new_page()
+            attach_listeners(pg_m, "stocks_missing")
+            open_app(pg_m, url_m)
+            go_view(pg_m, "stocks")
+            names_m = [pg_m.locator("#stockList .stock-name").nth(i).inner_text().strip() for i in range(5)]
+            ic = names_m.index(_miss["close"])
+            tap(pg_m, f"#stockList .stock-row >> nth={ic}", 200)
+            v_close = pg_m.locator(f"#stockBody{ic} .stock-kv").nth(0).locator(".stock-v").inner_text().strip()
+            check("stocks: 전일 종가 미수신 → '확인 불가'", v_close == "확인 불가", v_close)
+            io = names_m.index(_miss["open"])
+            tap(pg_m, f"#stockList .stock-row >> nth={io}", 200)
+            b_open = pg_m.inner_text(f"#stockBody{io}")
+            v_open = pg_m.locator(f"#stockBody{io} .stock-kv").nth(1).locator(".stock-v").inner_text().strip()
+            check("stocks: 오늘 시초가 미수신 → '확인 불가'", v_open == "확인 불가" and "오늘 시초가(09:02)" in b_open, b_open)
+            il = names_m.index(_miss["later"])
+            tap(pg_m, f"#stockList .stock-row >> nth={il}", 200)
+            b_later = pg_m.inner_text(f"#stockBody{il}")
+            check("stocks: 관측 시각 09:07이면 라벨도 09:07",
+                  "오늘 시초가(09:07)" in b_later and "오늘 시초가(09:02)" not in b_later, b_later)
+            check("stocks: 미수신·09:07 펼친 상태 가로 넘침·잘림 0",
+                  len(clipping_issues(pg_m, "view-stocks")) == 0, clipping_issues(pg_m, "view-stocks")[:3])
+            check("stocks_missing: 콘솔·페이지 에러 0",
+                  len([e for e in ERRORS if e[0] == "stocks_missing"]) == 0,
+                  [e for e in ERRORS if e[0] == "stocks_missing"][:2])
+            ctx_m.close()
+        finally:
+            h_m.shutdown()
+            shutil.rmtree(td_m, ignore_errors=True)
+
+        # =====================================================================
         # 6) KOSPI 20일선 하회 — 관망(신규 진입 보류) · TOP 5 비노출 · 종목 탭 0개
         # =====================================================================
         def mut_gate(d):
@@ -1182,6 +1289,13 @@ def main():
             check("stale: 데이터 상태 꼬리표 '미확인'", pg4.inner_text("#dataStateChip").strip() == "미확인" and
                   pg4.get_attribute("#dataStateChip", "data-state") == "unknown",
                   (pg4.inner_text("#dataStateChip"), pg4.get_attribute("#dataStateChip", "data-state")))
+            go_view(pg4, "stocks")
+            tap(pg4, "#stockList .stock-row >> nth=0", 200)
+            b4 = pg4.inner_text("#stockBody0")
+            check("stale: 종목 펼침 '(미확인)' + 기준일 병기",
+                  "(미확인)" in b4 and f"{BASE_MD} 종가 기준" in b4, b4)
+            check("stale: 종목 날짜 줄 data-state=unknown",
+                  pg4.get_attribute("#stockBody0 .stock-date", "data-state") == "unknown")
             m4 = today_no_scroll_metrics(pg4)
             check("stale: 390×844 스크롤 0", m4["docH"] <= m4["innerH"] + 1 and m4["listBottom"] <= m4["navTop"], m4)
             pg4.screenshot(path=os.path.join(shots, "mobile_today_stale.png"))
@@ -1219,6 +1333,16 @@ def main():
         check("expire(18:00): 콘솔·페이지 에러 0(지금까지)", len([e for e in ERRORS if e[0] == "expired_1800"]) == 0,
               [e for e in ERRORS if e[0] == "expired_1800"][:3])
         pg5.screenshot(path=os.path.join(shots, "mobile_today_expired.png"))
+        go_view(pg5, "stocks")
+        tap(pg5, "#stockList .stock-row >> nth=0", 200)
+        b5 = pg5.inner_text("#stockBody0")
+        check("expire(18:00): 종목 펼침 '(만료)' + 기준일 병기",
+              "(만료)" in b5 and f"{BASE_MD} 종가 기준" in b5, b5)
+        check("expire(18:00): 종목 날짜 줄 data-state=expired",
+              pg5.get_attribute("#stockBody0 .stock-date", "data-state") == "expired")
+        check("expire(18:00): 종목 펼침 가로 넘침·잘림 0", len(clipping_issues(pg5, "view-stocks")) == 0,
+              clipping_issues(pg5, "view-stocks")[:3])
+        pg5.screenshot(path=os.path.join(shots, "stocks_expired_open.png"))
         go_view(pg5, "more")
         tap(pg5, "#moreBtn-status", 400)
         ds5 = pg5.inner_text("#dataStateBox")
@@ -1330,7 +1454,7 @@ def main():
                 check(f"guard[{label}]: 데이터 상태 상세에 이유 표시",
                       "미확인" in dsx and ("버전" in dsx or "자료 번호" in dsx or "형식" in dsx), dsx[:300])
                 check(f"guard[{label}]: 마지막 확인 시각은 따로 표시", "마지막 확인 시각" in dsx and
-                      (BASE_TS in dsx or UPDATED_TS in dsx), dsx[:400])
+                      (ASOF_TS in dsx or BASE_TS in dsx or UPDATED_TS in dsx), dsx[:400])
                 ctxx.close()
             finally:
                 hx.shutdown()

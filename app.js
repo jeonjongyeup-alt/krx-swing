@@ -4673,6 +4673,40 @@
     }, 30000);
   }
 
+  /* 종목 탭 아코디언 — 전일 종가·등락률 · 오늘 시초가(09:02) 갭 (미수신은 '확인 불가', 추정 금지) */
+  function stockOpen902(p) {
+    var arr = (D.morning && Array.isArray(D.morning.open902)) ? D.morning.open902 : [];
+    var code = String((p && p.code) || "");
+    for (var i = 0; i < arr.length; i++) {
+      if (String(arr[i].code || "") === code) return arr[i];
+    }
+    return null;
+  }
+  function numField(v) {
+    if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
+    var n = Number(v);
+    return isNaN(n) ? null : n;
+  }
+  function stockPriceRow(label, price, diff) {
+    var pn = numField(price), dn = numField(diff);
+    var val;
+    if (pn === null) {
+      val = '<span class="stock-v is-missing">확인 불가</span>';
+    } else {
+      val = '<span class="stock-v">' + esc(won(pn)) +
+        (dn === null ? "" : ' <b class="' + signCls(dn) + '">(' + esc(pct(dn)) + ')</b>') + '</span>';
+    }
+    return '<div class="stock-kv"><span class="stock-k">' + esc(label) + '</span>' + val + '</div>';
+  }
+  function stockMetaHtml(p) {
+    var o = stockOpen902(p);
+    var at = (o && o.openObservedAt) ? String(o.openObservedAt) : "09:02";
+    return '<div class="stock-meta" role="group" aria-label="가격 정보">' +
+      stockPriceRow("전일 종가", p ? p.close : null, p ? p.change : null) +
+      stockPriceRow("오늘 시초가(" + at + ")", o ? o.open : null, o ? o.gapPct : null) +
+    '</div>';
+  }
+
   function renderStocks() {
     var box = $("#stockList");
     if (!box) return;
@@ -4685,6 +4719,9 @@
       return;
     }
     var baseLbl = (D.meta || {}).baseDateLabel || "";
+    var stKey = dataSummaryState().key;
+    var staleTag = stKey === "expired" ? "(만료) " : (stKey === "unknown" ? "(미확인) " : "");
+    var dateStateAttr = (stKey === "expired" || stKey === "unknown") ? ' data-state="' + stKey + '"' : "";
     box.innerHTML = list.map(function (p, i) {
       var st = simplePickStatus(p);
       var id = "stockBody" + i;
@@ -4696,7 +4733,8 @@
         '</button>' +
         '<div class="stock-body" id="' + id + '" hidden>' +
           '<p class="stock-why">' + esc(simplePickWhy(p)) + '</p>' +
-          (baseLbl ? '<p class="stock-date">' + esc(baseLbl) + '</p>' : '') +
+          stockMetaHtml(p) +
+          ((baseLbl || staleTag) ? '<p class="stock-date"' + dateStateAttr + '>' + esc(staleTag + baseLbl) + '</p>' : '') +
         '</div>' +
       '</li>';
     }).join("");
