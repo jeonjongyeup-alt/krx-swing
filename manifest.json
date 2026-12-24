@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 19,
-  "snapshot_id": "20261224T090343-r19-a9e508",
-  "generatedAt": "2026-12-24T09:03:43+09:00",
+  "run_id": 20,
+  "snapshot_id": "20261224T181850-r20-493e08",
+  "generatedAt": "2026-12-24T18:18:50+09:00",
   "publisher": "tools/update_data.py",
-  "tradeDate": "2026-12-23",
-  "baseDateLabel": "12/23(수) 종가 기준",
-  "session": "gap",
-  "sessionLabel": "아침 갭",
-  "sessionAsOf": "2026-12-24T08:52:00+09:00",
-  "updatedAt": "2026-12-24T09:03:43+09:00",
+  "tradeDate": "2026-12-24",
+  "baseDateLabel": "12/24(목) 종가 기준",
+  "session": "close",
+  "sessionLabel": "종가 확정",
+  "sessionAsOf": "2026-12-24T15:30:00+09:00",
+  "updatedAt": "2026-12-24T18:18:50+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -69,7 +69,7 @@
     "trackBLabel": "관찰 트랙 (EXP-001 기각)",
     "asOf": "2026-12-22"
   },
-  "latestObservationAt": "2026-12-24T08:52:00+09:00",
+  "latestObservationAt": "2026-12-24T15:30:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
@@ -80,8 +80,7 @@
   ],
   "warnings": [
     "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
-    "v4 일부 종목 미계산 1건 — 확인 불가 또는 직전 값 유지",
-    "A AP위성(211270) 일봉 무결성: 마지막 봉(2026-12-23) 잠정치 의심 — 거래량 6.5배 · (고가−종가)/종가 14.6% · 확정 전 수치일 수 있음"
+    "A 비에이치(090460) 일봉 무결성: 마지막 봉(2026-12-24) 잠정치 의심 — 거래량 26.0배 · (고가−종가)/종가 2.5% · 확정 전 수치일 수 있음"
   ],
   "coverage": {
     "total": 10,
@@ -106,8 +105,8 @@
       "pct": 100.0
     },
     "winRate": {
-      "ok": 9,
-      "pct": 90.0
+      "ok": 10,
+      "pct": 100.0
     },
     "eligibility": {
       "passed": 10,
@@ -115,6 +114,30 @@
       "unverified": 0,
       "pct": 100.0,
       "items": [
+        {
+          "track": "A",
+          "code": "090460",
+          "name": "비에이치",
+          "status": "통과",
+          "reasons": [],
+          "missing": []
+        },
+        {
+          "track": "A",
+          "code": "086280",
+          "name": "현대글로비스",
+          "status": "통과",
+          "reasons": [],
+          "missing": []
+        },
+        {
+          "track": "A",
+          "code": "064400",
+          "name": "LG씨엔에스",
+          "status": "통과",
+          "reasons": [],
+          "missing": []
+        },
         {
           "track": "A",
           "code": "036460",
@@ -125,32 +148,8 @@
         },
         {
           "track": "A",
-          "code": "211270",
-          "name": "AP위성",
-          "status": "통과",
-          "reasons": [],
-          "missing": []
-        },
-        {
-          "track": "A",
-          "code": "038500",
-          "name": "삼표시멘트",
-          "status": "통과",
-          "reasons": [],
-          "missing": []
-        },
-        {
-          "track": "A",
-          "code": "006040",
-          "name": "동원산업",
-          "status": "통과",
-          "reasons": [],
-          "missing": []
-        },
-        {
-          "track": "A",
-          "code": "010130",
-          "name": "고려아연",
+          "code": "000270",
+          "name": "기아",
           "status": "통과",
           "reasons": [],
           "missing": []
@@ -165,32 +164,32 @@
         },
         {
           "track": "B",
-          "code": "003550",
-          "name": "LG",
+          "code": "012330",
+          "name": "현대모비스",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "B",
-          "code": "375500",
-          "name": "DL이앤씨",
+          "code": "005380",
+          "name": "현대차",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "B",
-          "code": "001450",
-          "name": "현대해상",
+          "code": "003380",
+          "name": "하림지주",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "B",
-          "code": "204320",
-          "name": "HL만도",
+          "code": "022100",
+          "name": "포스코DX",
           "status": "통과",
           "reasons": [],
           "missing": []
@@ -199,14 +198,7 @@
     },
     "missingQuotes": []
   },
-  "symbolErrors": [
-    {
-      "code": "038500",
-      "name": "삼표시멘트",
-      "error": "일봉 무결성 오류 — 확인 불가(비정상 가격 2026-02-05 (시 0 · 고 0 · 저 0 · 종 18440) — 봉 제외; 마지막 봉(2026-12-23) 잠정치 의심 — 거래량 19.0배 · (고가−종가)/종가 3.5% · 확정 전 수치일 수 있음)",
-      "stage": "v4"
-    }
-  ],
+  "symbolErrors": [],
   "components": {
     "morning": {
       "checks": 10,
@@ -233,26 +225,27 @@
       }
     },
     "quotes": {
-      "changed": 0,
+      "changed": 9,
       "staleIgnored": 0,
       "outsideSessionIgnored": 0,
-      "codes": 51
+      "codes": 58
     },
     "snapshot": {
       "picksA": 5,
       "picksB": 5,
-      "quotes": 51,
-      "history": 10
+      "quotes": 58,
+      "history": 11
     },
     "coverage": {
       "overall": 100.0,
       "total": 10
     },
     "sensitivity": {
-      "changed": 0,
+      "changed": 2,
       "computed": [
         "2026-12-21",
-        "2026-12-22"
+        "2026-12-22",
+        "2026-12-23"
       ]
     },
     "riskState": {
@@ -264,7 +257,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261224T090343-r19-a9e508"
+      "snapshot_id": "20261224T181850-r20-493e08"
     }
   },
   "validation": {
@@ -282,6 +275,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261224T090343-r19-a9e508"
+    "snapshot_id": "20261224T181850-r20-493e08"
   }
 }
