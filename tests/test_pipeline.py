@@ -264,14 +264,19 @@ class ValidationPublishTest(unittest.TestCase):
         self.assertTrue(any("미래 시각" in e for e in errs), errs)
 
         d = self._valid_snapshot()
-        q = d["quotes"]["024110"]
+        # 2026-12-25: 오래된 intraday quotes(12/01~12/10) 정리 뒤에는 픽스처에 그 종목이 없다 — 시험용으로 직접 만든다
+        _code = next(iter(d["quotes"]))
+        q = d["quotes"][_code]
+        q["intraday_observed_at"] = "2026-12-10T12:13:00+09:00"
+        q["close_observed_at"] = "2026-12-07T15:30:00+09:00"
         q["source"] = "picks"  # 12/10 12:13 장중가보다 이른 12/07 15:30 종가를 대표라고 주장 → 불일치
         errs = u.validate_snapshot(d, now=now)
         self.assertTrue(any("대표 시세 불일치" in e for e in errs), errs)
 
         d = self._valid_snapshot()
-        d["quotes"].pop("024110")
-        d["quotes"]["024110"] = {"price": 0, "date": "2026-12-10"}
+        _code = next(iter(d["quotes"]))
+        d["quotes"].pop(_code)
+        d["quotes"][_code] = {"price": 0, "date": "2026-12-10"}
         errs = u.validate_snapshot(d, now=now)
         self.assertTrue(any("price 오류" in e for e in errs), errs)
 
@@ -2076,9 +2081,13 @@ class VerificationBannerTest(unittest.TestCase):
         v = d["verification"]
         self.assertEqual(v["banner"], "[매수 금지 · 파이프라인 검증 전용]")
         self.assertEqual(v["status"], "rejected")
-        self.assertEqual([x["id"] for x in v["rejected"]], ["EXP-001", "EXP-002", "EXP-003", "EXP-004", "EXP-005"])
+        self.assertEqual([x["id"] for x in v["rejected"]], ["EXP-001", "EXP-002", "EXP-003", "EXP-004", "EXP-005", "EXP-006"])
         self.assertEqual([x["id"] for x in v["frozen"]], ["OBS-001", "OBS-002"])
-        self.assertTrue(any(x["id"] == "EXP-006" and x["status"] == "대기" and "PEAD" in x["name"] for x in v["pending"]))
+        # 2026-12-25 정합: experiments.md 기준 EXP-006은 기각(2026-12-22 실측) — pending 아님
+        self.assertEqual([x["id"] for x in v["pending"]], ["EXP-007"])
+        self.assertTrue(any(x["id"] == "EXP-006" and "PEAD" in x["hypothesis"] and x["verdict"].startswith("기각")
+                            for x in v["rejected"]))
+        self.assertFalse(any(x["id"] == "EXP-006" for x in v["pending"]))
         self.assertTrue(all(x["verdict"].startswith("기각") for x in v["rejected"]))
         B = d["tracks"]["B"]
         self.assertEqual(B["role"], "관찰 트랙 (EXP-001 기각)")
@@ -2296,6 +2305,77 @@ class CohortSensitivityTest(unittest.TestCase):
                 self.assertIn("eligibilityStatus", p)
                 self.assertIn("entryMode", p)
                 self.assertIn("entryBlockedSignal", p)
+
+
+class HistoryBasisTagTest(unittest.TestCase):
+    """2026-12-25: 성적표 오염 구간 분리 태그(priceBasis·ruleEpoch) · entryStatus 명확화 · winRate1y 고지."""
+
+    def test_tag_history_basis_maps_dates(self):
+        _, d = load_fixture()
+        info = u.tag_history_basis(d)
+        self.assertGreaterEqual(info["tagged"], 11)
+        by = {h["date"]: h for h in d["history"]}
+        for dt in ("2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07",
+                   "2026-12-21", "2026-12-22"):
+            self.assertEqual(by[dt]["priceBasis"], "daily_after_hours", dt)
+        for dt in ("2026-12-23", "2026-12-24"):
+            self.assertEqual(by[dt]["priceBasis"], "minute_1530", dt)
+        for dt in ("2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07"):
+            self.assertEqual(by[dt]["ruleEpoch"], "legacy", dt)
+        for dt in ("2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"):
+            self.assertEqual(by[dt]["ruleEpoch"], "verify_1222", dt)
+        self.assertEqual(by["2026-12-23"]["tracks"]["A"]["priceBasis"], "minute_1530")
+        self.assertEqual(by["2026-12-22"]["review"]["priceBasis"], "daily_after_hours")
+        self.assertEqual(by["2026-12-22"]["review"]["ruleEpoch"], "verify_1222")
+        self.assertTrue(all(h.get("priceBasisLabel") and h.get("ruleEpochLabel") for h in d["history"]))
+
+    def test_sensitivity_pricebasis_text_follows_tag(self):
+        _, d = load_fixture()
+        u.tag_history_basis(d)
+        for h in d["history"]:
+            h.pop("sensitivity", None)
+        u.attach_cohort_sensitivity(d)
+        by = {h["date"]: h for h in d["history"]}
+        s22 = by["2026-12-22"]["sensitivity"]
+        self.assertEqual(s22.get("priceBasisTag"), "daily_after_hours")
+        self.assertIn("시간외 포함 일봉 종가", s22["priceBasis"])
+        self.assertIn("정규장 확정 종가 아님", s22["priceBasis"])
+        s23 = by["2026-12-23"]["sensitivity"]
+        self.assertEqual(s23.get("priceBasisTag"), "minute_1530")
+        self.assertIn("확정종가 →", s23["priceBasis"])
+        self.assertNotIn("시간외 포함", s23["priceBasis"])
+
+    def test_tag_performance_basis_marks_backtest(self):
+        _, d = load_fixture()
+        out = u.tag_performance_basis(d)
+        self.assertEqual(out["backtest"], "daily_after_hours")
+        self.assertEqual(d["backtest"]["priceBasis"], "daily_after_hours")
+        self.assertIn("시간외", d["backtest"]["priceBasisNote"])
+        self.assertEqual(d["backtest"]["walkforward"]["priceBasis"], "daily_after_hours")
+
+    def test_entry_status_above_gate_is_not_plain_entry_allowed(self):
+        from datetime import date as _date, timedelta
+        _, d = load_fixture()
+        rows, dd = [], _date(2026, 11, 1)
+        for c in [100.0] * 19 + [110.0]:
+            rows.append([dd.strftime("%Y%m%d"), str(c), str(c), str(c), str(c), "100"])
+            dd += timedelta(days=1)
+        V.apply_track_b_profile(d, V.kospi_regime("2026-12-20", rows=rows))
+        B = d["tracks"]["B"]
+        self.assertEqual(B["gate"]["status"], "진입 허용")   # 기존 로직·테스트 호환
+        self.assertNotEqual(B["entryStatus"], "진입 허용")
+        self.assertIn("검증 전용", B["entryStatus"])
+        self.assertIn("매수 금지", B["entryStatus"])
+
+    def test_winrate_marks_daily_after_hours_basis(self):
+        h = V.hist("090460") or V.hist("005930")
+        if not h:
+            self.skipTest("hist 캐시 없음")
+        wr = V.winrate(h, 5, 10)
+        if wr is None or wr.get("status") != "ok":
+            self.skipTest("승률 표본 부족")
+        self.assertEqual(wr.get("priceBasis"), "daily_after_hours")
+        self.assertIn("시간외", wr.get("priceBasisNote") or "")
 
 
 if __name__ == "__main__":

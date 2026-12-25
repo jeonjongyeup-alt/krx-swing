@@ -101,6 +101,11 @@ VERIFY_REJECTED = [
      "source": "@인스팅트 #91",
      "result": "2년 평균 50.0% · PF 1.0%, 2026 1~11 0.0%, 약한 확장 S1 최고(비단조)",
      "verdict": "기각", "report": "new-hypotheses-check-2026-12-22.md"},
+    # 2026-12-25 정합: experiments.md(2026-12-22 실측 확정) 기준 EXP-006은 기각 — pending 아님
+    {"id": "EXP-006", "hypothesis": "실적공시 후 표류 (PEAD · OpenDART 실측)",
+     "source": "OpenDART 실측(2026-12-22)",
+     "result": "코호트 A(잠정실적) n=147 평균 -0.451% · PF 0.904 · 13.0백분위 / 코호트 B(정기보고서) n=177 평균 -1.507% · PF 0.569 · 5.5백분위 — 기준선 A 95백분위 미달 · @0.50%에서도 음(-)",
+     "verdict": "기각 (코호트 A·B 모두)", "report": "exp006-pead-check-2026-12-22.md"},
 ]
 VERIFY_FROZEN = [
     {"id": "OBS-001", "definition": "20일 시장조정 초과수익률 Q4 (고정 10일)", "status": "동결 관찰",
@@ -109,10 +114,6 @@ VERIFY_FROZEN = [
      "rule": "사후 출구 선택 위험이 있어 승격 근거 아님, 2027 미사용 구간에서만 기록"},
 ]
 VERIFY_PENDING = [
-    {"id": "EXP-006", "name": "실적공시 후 표류 (PEAD · OpenDART 연결 후)", "status": "대기",
-     "note": "OpenDART 인증키 승인 및 point-in-time 데이터 품질·커버리지 확인 완료 후 실행 · SUE 상위 20% · "
-             "rcept_no 최초 접수시각 기준 · 공시 다음 거래일 진입 · 1차 10거래일(보조 20/60) · "
-             "기준선 A 95백분위 미달 또는 0.50% 비용에서 부호 반전 시 즉시 기각"},
     {"id": "EXP-007", "name": "수급 / 공매도 단일 팩터 (KIS 연결 후)", "status": "보류",
      "note": "한투 비대면 계좌 개설·KIS API 발급 이후 별도 사전 등록, EXP-006과 합치지 않음"},
 ]
@@ -592,7 +593,9 @@ def winrate(h, stop, hold, base_date=None):
                 payoff=round(payoff, 2) if payoff is not None else None,
                 ev=round(mean - COST, 2), evAt35=round(mean - 0.35, 2), costPct=COST,
                 rule=(f"종가 진입 · 1차 +{TP1_PCT:.0f}% 절반 익절 후 잔여 본절(종가, 버퍼 {BREAKEVEN_BUFFER_PCT:.0f}%) "
-                      f"· 목표 +10% / 손절 -{stop}% / 보유 {hold}거래일 · 왕복비용 {COST:.2f}% 차감"))
+                      f"· 목표 +10% / 손절 -{stop}% / 보유 {hold}거래일 · 왕복비용 {COST:.2f}% 차감"),
+                priceBasis="daily_after_hours",
+                priceBasisNote="네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)")
 
 
 # ---------------------------------------------------------------- 시장 폭
@@ -849,7 +852,7 @@ def kospi_regime(base_date=None, rows=None, index_path=None, window=KOSPI_SMA_WI
                status=("진입 허용" if above else "관망(신규 진입 보류)"),
                note=(f"{asof} KOSPI 종가 {close:,.2f} {'>' if above else '≤'} 20SMA {sma20:,.2f} "
                      f"({diff:+.2f}%) — "
-                     + ("Track B 신규 진입 허용(모의 관찰 기록)" if above
+                     + ("게이트 상회 — 모의 관찰 기록만 · 검증 전용(매수 금지)" if above
                         else "관망(신규 진입 보류) · 모의 관찰 기록은 유지")))
     return out
 
@@ -887,7 +890,10 @@ def apply_track_b_profile(data, regime=None):
         elif "baseStatusLabel" not in tr and cur_label:
             tr["baseStatusLabel"] = cur_label
         tr["entryBlocked"] = bool(blocked)
-        tr["entryStatus"] = str(regime.get("status") or ("관망(신규 진입 보류)" if blocked else "진입 허용"))
+        # 2026-12-25: 게이트 상회를 '진입 허용'으로만 표기하면 [매수 금지] 배너와 충돌해 오해를 준다 —
+        # 게이트 객체(gate.status)는 기존 로직·테스트 호환을 위해 그대로 두고 entryStatus 표기만 명확화한다.
+        tr["entryStatus"] = (str(regime.get("status") or "관망(신규 진입 보류)") if blocked
+                             else "국면 게이트 상회 · 검증 전용(매수 금지)")
         tr["picksExposed"] = not blocked
         if blocked:
             tr["status"] = "관망(신규 진입 보류)"

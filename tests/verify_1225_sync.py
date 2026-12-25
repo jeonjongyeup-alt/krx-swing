@@ -296,6 +296,10 @@ def run_app(browser, tag, d, pin, shots, share=False):
     sens = txt(pg, '#sensCard')
     check(f'[{tag}] 민감도 — 12/23 → 12/24 확정종가', '2026-12-23 확정종가 → 2026-12-24 확정종가' in sens and '12/23(수) 15:30' in sens and '12/24(목) 15:30' in sens, sens[:300])
     check(f'[{tag}] 민감도 — 평균 -2.23% / +0.42%', '-2.23%' in sens and '+0.42%' in sens, sens[:300])
+    check(f'[{tag}] 12/23 선택 — 정규장 15:30 기준 배지', '정규장 15:30 분봉 기준' in txt(pg, '#histBasisPill') and '검증 전용 개편' in txt(pg, '#histEpochPill'), txt(pg, '#histBasisPill'))
+    sc = txt(pg, '#scorecardCard')
+    check(f'[{tag}] 성적표 — 실전 누적 정규장·오염 구간 분리', '실전 누적 · 정규장 15:30 분봉 기준' in sc and '실전 누적 · 시간외 포함 일봉 기준' in sc, sc[:200])
+    check(f'[{tag}] 성적표 — 2년 쿠테스트 시간외 포함 일봉 고지', '⚠ 시간외 포함 일봉 기준' in sc and '정규장 15:30 확정 종가가 아닙니다' in sc, sc[:200])
     check(f'[{tag}] 성적표 가로 넘침·잘림 0', pg.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth + 1') and len(clipping_outside_scroll(pg, 'mpanel-history')) == 0, clipping_outside_scroll(pg, 'mpanel-history')[:3])
     pg.screenshot(path=os.path.join(DOWNLOADS, shots['history']))
 
@@ -316,7 +320,9 @@ def run_app(browser, tag, d, pin, shots, share=False):
     pg.wait_for_timeout(350)
     sens22 = txt(pg, '#sensCard')
     check(f'[{tag}] 12/22 선택 — 제목 12/22 → 12/23 성적', txt(pg, '#histTitle') == '📅 추천(12/22(화) → 12/23(수)) 성적', txt(pg, '#histTitle'))
-    check(f'[{tag}] 12/22 민감도 평가일 = 12/23', '2026-12-22 확정종가 → 2026-12-23 확정종가' in sens22 and '평가 시각 12/23(수) 15:30' in sens22 and '2026-12-24 확정종가' not in sens22, sens22[:300])
+    check(f'[{tag}] 12/22 선택 — 오염 구간 배지·경고', '시간외 포함 일봉 기준' in txt(pg, '#histBasisPill') and '오염 구간' in txt(pg, '#histBasisWarn') and '구 규칙' not in txt(pg, '#histEpochPill'), txt(pg, '#histBasisPill'))
+    check(f'[{tag}] 12/22 민감도 평가일 = 12/23 (시간외 일봉 기준 고지)',
+          '2026-12-22 시간외 포함 일봉 종가 → 2026-12-23 시간외 포함 일봉 종가' in sens22 and '정규장 확정 종가 아님' in sens22 and '평가 시각 12/23(수) 15:30' in sens22 and '2026-12-24 확정종가' not in sens22, sens22[:300])
 
     # 라이트 모드 대비
     pg.select_option('#histDate', '2026-12-23')

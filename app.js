@@ -299,14 +299,14 @@
       { id: "EXP-002", hypothesis: "일별 시장폭(t-1) ≥50% 보조 게이트 · 5일 기울기 · 지수-시장폭 괴리", source: "2026 전체 리뷰(수정)", result: "미래정보 제거 시 PF 1.531/0.320 증발 (2026 0.933 vs 1.078 역전 · 2년 +0.025 비유의 · 괴리 상관 +0.002)", verdict: "기각 (참고 지표만)", report: "breadth-pit-check-2026-12-22.md" },
       { id: "EXP-003", hypothesis: "단기 고유수익률 반전 (20일 초과수익률 Q1)", source: "@뮤즈 #93", result: "고정 10일 2년 평균 4.5% · PF 74.5%, Q4 최고로 비단조, 2026 1~11 0.0%", verdict: "기각", report: "new-hypotheses-check-2026-12-22.md" },
       { id: "EXP-004", hypothesis: "시장 대비 상대강도 (20일 초과수익률 Q5)", source: "@인스팅트 #91", result: "2년 PF 1.0%, 2026 전 구간 0.0% (05~11 −4.76% vs 무작위 −3.06%)", verdict: "기각", report: "new-hypotheses-check-2026-12-22.md" },
-      { id: "EXP-005", hypothesis: "20일 신고가 돌파 + 거래대금 확장", source: "@인스팅트 #91", result: "2년 평균 50.0% · PF 1.0%, 2026 1~11 0.0%, 약한 확장 S1 최고(비단조)", verdict: "기각", report: "new-hypotheses-check-2026-12-22.md" }
+      { id: "EXP-005", hypothesis: "20일 신고가 돌파 + 거래대금 확장", source: "@인스팅트 #91", result: "2년 평균 50.0% · PF 1.0%, 2026 1~11 0.0%, 약한 확장 S1 최고(비단조)", verdict: "기각", report: "new-hypotheses-check-2026-12-22.md" },
+      { id: "EXP-006", hypothesis: "실적공시 후 표류 (PEAD · OpenDART 실측)", source: "OpenDART 실측(2026-12-22)", result: "코호트 A(잠정실적) n=147 평균 -0.451% · PF 0.904 · 13.0백분위 / 코호트 B(정기보고서) n=177 평균 -1.507% · PF 0.569 · 5.5백분위 — 기준선 A 95백분위 미달 · @0.50%에서도 음(-)", verdict: "기각 (코호트 A·B 모두)", report: "exp006-pead-check-2026-12-22.md" }
     ],
     frozen: [
       { id: "OBS-001", definition: "20일 시장조정 초과수익률 Q4 (고정 10일)", status: "동결 관찰", rule: "2027 미사용 구간에서만 기록, 중간 임계값 변경 시 즉시 자격 소멸" },
       { id: "OBS-002", definition: "20일 시장조정 초과수익률 Q1 + V2 출구", status: "동결 관찰", rule: "사후 출구 선택 위험이 있어 승격 근거 아님, 2027 미사용 구간에서만 기록" }
     ],
     pending: [
-      { id: "EXP-006", name: "실적공시 후 표류 (PEAD · OpenDART 연결 후)", status: "대기", note: "OpenDART 인증키 승인 및 point-in-time 데이터 품질·커버리지 확인 완료 후 실행 · SUE 상위 20% · rcept_no 최초 접수시각 기준 · 공시 다음 거래일 진입 · 1차 10거래일(보조 20/60) · 기준선 A 95백분위 미달 또는 0.50% 비용에서 부호 반전 시 즉시 기각" },
       { id: "EXP-007", name: "수급 / 공매도 단일 팩터 (KIS 연결 후)", status: "보류", note: "한투 비대면 계좌 개설·KIS API 발급 이후 별도 사전 등록, EXP-006과 합치지 않음" }
     ]
   };
@@ -363,7 +363,7 @@
         desc: "Track B는 관찰 트랙 (EXP-001 기각) — 매수 금지 · 파이프라인 검증 전용입니다. `C + KOSPI 20일선 상회 필터 (모의 관찰)` 구조로 신호·가격·판정을 모의 기록만 하며, 실전 자금·자동 주문은 없습니다. 2027-01-04(월) 10:00 개장(증시 개장식 1시간 연기). 정직한 이력: C·100억↑·ATR≤5%는 2년 n=9,618·승률 59.1%·평균 +0.44%·PF 1.170(왕복 0.30% 차감)이지만 2025 PF 1.319 → 2026 0.995 → 2026-07~11 PF 0.342 약세 → 무작위 기준선 A 대조에서 5개 구간 전부 무작위 이하로 기각(EXP-001 · 매수 금지)됐습니다.", status: "매수 금지", scope: "Track B" },
       { id: "signal", name: "Track B 신호 — C (매집봉 · CMF · ATR · 거래대금)", short: "매집봉 20일 이력 · CMF20>0 · ATR≤5% · 거래대금 100억↑ (RSI는 가점/참고)", value: "필수 4종: 매집봉 · CMF(20)>0 · ATR(14)≤5% · 20일 평균 거래대금 100억↑",
         desc: "매집봉 = 거래량 20일 평균 2.0배↑ · 양봉 · 종가가 고가 대비 상위 30% 이내 — 최근 20거래일 내 이력으로 보고 경과일(1~10일/11~20일)을 태그합니다. 필수 신호는 매집봉 + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑이고, RSI(14)는 필수·제외 조건에서 빼서 가점·참고 태그로만 남깁니다(RSI<30 가점 · 30~35 참고 · 35 이상은 참고 없음). 2년 실측(2024-11~2026-11·500거래일): n=9,618 · 승률 59.1% · 평균 +0.44% · PF 1.170 · 빈 날 3.4% · 하루 중앙값 18건.", status: "모의 관찰", scope: "Track B" },
-      { id: "regimeGate", name: "시장 국면 게이트 · KOSPI 20일선", short: "KOSPI > 20SMA만 진입 · 하회 시 관망(신규 진입 보류 · TOP 5 비노출)", value: "상회: 진입 허용 / 하회·확인 불가: 관망(신규 진입 보류 · TOP 5 비노출)",
+      { id: "regimeGate", name: "시장 국면 게이트 · KOSPI 20일선", short: "KOSPI > 20SMA만 진입 · 하회 시 관망(신규 진입 보류 · TOP 5 비노출)", value: "상회: 게이트 상회(진입 허용 표시 · 검증 전용 · 매수 금지) / 하회·확인 불가: 관망(신규 진입 보류 · TOP 5 비노출)",
         desc: "KOSPI 종합지수 종가가 20일 단순이동평균(20SMA) 위일 때만 Track B 신규 진입 후보를 표시합니다. 하회하면 자동으로 `관망(신규 진입 보류)` 상태로 TOP 5를 노출하지 않으며 모의 관찰 기록은 data.js에 보관합니다. KOSPI 일봉이 부족하면 `확인 불가(신규 진입 보류)`로 두고 역시 TOP 5를 노출하지 않습니다.", status: "모의 관찰", scope: "Track B" },
       { id: "liquidity", name: "거래대금 하한 · 구간 태그", short: "100억 미만 제외 · 100~500억 우선 · 500억 초과 허용", value: "100억↑ 필수 · 100~500억 우선 · 500억 초과 허용(태그 분리)",
         desc: "20일 평균 거래대금 100억 원 미만은 제외하고 100~500억 구간을 우선합니다. 500억 초과는 허용하되 구간 태그를 붙여 분리 집계합니다. 2년 실측: C·100억↑·ATR≤5%는 하루 중앙값 18건의 점수 풀(총 10,877건·빈 날 3.4%)이므로 상위 N 선별이 필요합니다.", status: "모의 관찰", scope: "Track B" },
@@ -1383,6 +1383,8 @@
     if (!g || typeof g !== "object") return "";
     var blocked = gateBlocked(g);
     var st = g.status || (blocked ? "관망(신규 진입 보류)" : "진입 허용");
+    /* 2026-12-25: 게이트 상회 표시가 [매수 금지] 배너와 충돌하지 않게 '검증 전용 · 매수 금지'를 함께 적는다(판정 로직·gate.status 불변) */
+    if (!blocked && st === "진입 허용") st = "진입 허용(검증 전용 · 매수 금지 · 모의 관찰 기록)";
     var head = (title || "시장 국면 게이트 · KOSPI 20일선") + " — " + st;
     var nums = (g.close != null ? "KOSPI " + nf(g.close, 2) : "KOSPI —") +
       (g.sma20 != null ? " vs 20SMA " + nf(g.sma20, 2) : "") +
@@ -1400,6 +1402,7 @@
     var g = kospiGate();
     var blocked = gateBlocked(g);
     var st = (g && g.status) || (blocked ? "확인 불가(신규 진입 보류)" : "—");
+    if (!blocked && st === "진입 허용") st = "진입 허용 — 검증 전용(매수 금지)";
     box.innerHTML =
       verifyChipHtml() +
       '<span class="role-badge rejected sm" title="' + esc(B.modeNote || "Track B 관찰 트랙 (EXP-001 기각)") + '">' + esc(VERIFY_TRACK_B_LABEL) + '</span>' +
@@ -1855,6 +1858,7 @@
         '<span class="tiny muted">평균 ' + w.avgHold + '일</span>' +
         '<span class="tiny muted">+5% 도달 ' + w.hit5Pct + '%</span>' +
         '</div>' +
+        '<div class="tiny" style="margin-top:3px;color:var(--warn)">⚠ ' + esc(w.priceBasisNote || "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)") + '</div>' +
         '<div class="tiny muted" style="margin-top:2px">' + esc(w.start || "") + '~' + esc(w.end || "") +
           ' · ' + esc(w.rule || "") + ' 단순 시궐미션 — 과거 결과이며 미래 수익을 보장하지 않습니다.</div>';
     } else if (w && w.status) {
@@ -2481,6 +2485,7 @@
     $("#btBox").innerHTML = roleCard +
       '<div class="card">' +
         '<div class="card-head"><h2>2년 백테스트 · 500거래일 검증</h2><span class="aside">' + esc(b.windowLabel || "") + '</span></div>' +
+        '<p class="tiny" id="btBasisWarn" style="margin:0 0 8px;color:var(--warn)"><b>⚠ 시간외 포함 일봉 기준</b> — ' + esc(b.priceBasisLabel || "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님") + '. ' + esc(b.priceBasisNote || "2년 백테스트·워크포워드·비용 스트레스는 전 구간 네이버 일봉 기준입니다(정규장 보정 0/500거래일).") + '</p>' +
         '<div class="kpis">' + kpis + '</div>' +
         hintsRow(["isoos", "mdd", "pf", "ev", "hit", "random"]) +
         '<div class="note" style="margin-top:10px"><b>한 줄 결론</b> — ' + esc(b.headline || "") + '</div>' +
@@ -2628,7 +2633,8 @@
 
     var wk = D.weekly;
     var weeklyHtml = "";
-    if (wk && (wk.rows || []).length) {
+    /* 2026-12-25: 2026-12-04 옛 주간 총평(구 규칙·시간외 포함 일봉 기준)은 stale=true 로 내려 화면에 내보내지 않는다 */
+    if (wk && (wk.rows || []).length && !wk.stale) {
       weeklyHtml = '<div class="card">' +
         '<div class="card-head"><h2>주간 A/B 총평가</h2><span class="aside">' + esc(wk.date || "") + '</span></div>' +
         (wk.note ? '<div class="note" style="margin-bottom:8px">' + esc(wk.note) + '</div>' : '') +
@@ -3465,6 +3471,30 @@
       .sort(function (a, b) { return String(a.date) < String(b.date) ? 1 : -1; });
   }
 
+  /* 2026-12-25: 성적표 구간 태그 — 오염(시간외 포함 일봉) 구간과 정규장(15:30 분봉) 구간을 분리 표시한다.
+     data.js history[].priceBasis · ruleEpoch 를 읽고, 없으면 날짜 규칙으로 대체한다. */
+  var HIST_BASIS_MINUTE_FROM = "2026-12-23";
+  var HIST_EPOCH_VERIFY_FROM = "2026-12-21";
+  function histBasis(entry) {
+    var e = entry || {};
+    var pb = String(e.priceBasis || "");
+    if (pb !== "minute_1530" && pb !== "daily_after_hours" && pb !== "mixed") {
+      pb = String(e.date || "") >= HIST_BASIS_MINUTE_FROM ? "minute_1530" : "daily_after_hours";
+    }
+    if (pb === "minute_1530") return { code: pb, cls: "ok", short: "정규장 15:30 분봉 기준", label: e.priceBasisLabel || "정규장 15:30 분봉 기준 — 정규장 확정 종가로 계산" };
+    if (pb === "mixed") return { code: pb, cls: "warn", short: "혼합(정규장·시간외 일봉)", label: e.priceBasisLabel || "혼합(정규장 분봉·시간외 포함 일봉)" };
+    return { code: "daily_after_hours", cls: "warn", short: "시간외 포함 일봉 기준(오염 구간)", label: e.priceBasisLabel || "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님" };
+  }
+  function histEpoch(entry) {
+    var e = entry || {};
+    var ep = String(e.ruleEpoch || "");
+    if (ep !== "legacy" && ep !== "verify_1222") {
+      ep = String(e.date || "") >= HIST_EPOCH_VERIFY_FROM ? "verify_1222" : "legacy";
+    }
+    if (ep === "legacy") return { code: ep, cls: "", short: "구 규칙(개편 전)", label: e.ruleEpochLabel || "구 규칙(2026-12-22 개편 전)" };
+    return { code: "verify_1222", cls: "", short: "검증 전용 개편(12/22~)", label: e.ruleEpochLabel || "검증 전용 개편(2026-12-22~) — 매수 금지 · 모의 관찰" };
+  }
+
   /* 2026-12-25: 성적표는 '직전 추천 → 다음 거래일 성적'(평가 완료된 가장 최근 기준일)을 기본으로 보여 준다.
      기준일 당일 추천은 아직 평가 전이라 기본 선택에서 뺀다. */
   function histEntryJudged(entry) {
@@ -3758,6 +3788,8 @@
     var histLatest = histLatestJudged(list);
     var histIsLatest = !!(histLatest && sel && String(histLatest.date) === String(sel.date));
     var histRange = isoMdWd(sel.date) + (histEvalDate ? " → " + isoMdWd(histEvalDate) : "");
+    var selBasis = histBasis(sel);
+    var selEpoch = histEpoch(sel);
     var histHeadTitle = histJudged
       ? ("📅 " + (histIsLatest ? "직전 추천" : "추천") + "(" + histRange + ") 성적")
       : ("📅 " + isoMdWd(sel.date) + " 추천 · 평가 전");
@@ -3771,7 +3803,8 @@
       var ej = histEntryJudged(e);
       return '<option value="' + esc(e.date) + '"' + (sel && sel.date === e.date ? " selected" : "") + '>' +
         esc(e.date) + " · " + esc(e.label || "") + " · A " + s.A.n + "건" +
-        (s.B.n ? " / B " + s.B.n + "건" : "") + " · " + esc(ej ? (e.status || "완료") : "평가 전") + '</option>';
+        (s.B.n ? " / B " + s.B.n + "건" : "") + " · " + esc(ej ? (e.status || "완료") : "평가 전") +
+        " · " + esc(histBasis(e).code === "minute_1530" ? "정규장 15:30" : "시간외 일봉(오염)") + '</option>';
     }).join("");
 
     var st = histStats(sel);
@@ -3797,17 +3830,23 @@
       });
     });
 
-    var cum = { A: { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0, pos: 0, neg: 0, pos35: 0, neg35: 0 },
-                B: { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0, pos: 0, neg: 0, pos35: 0, neg35: 0 } };
+    function newCum() { return { days: 0, n: 0, hit: 0, stop: 0, sum: 0, cnt: 0, pos: 0, neg: 0, pos35: 0, neg35: 0, retN: 0 }; }
+    /* 2026-12-25: 오염 구간(시간외 포함 일봉)과 정규장(15:30 분봉) 구간을 합산하지 않는다 — 구간별 누적을 따로 낸다 */
+    var cumGroups = { clean: { A: newCum(), B: newCum() }, dirty: { A: newCum(), B: newCum() } };
     list.forEach(function (e) {
       var s = histStats(e);
+      if (!histEntryJudged(e)) return;   /* 평가 전 기준일은 누적에서 제외 */
+      var gkey = histBasis(e).code === "minute_1530" ? "clean" : "dirty";
       ["A", "B"].forEach(function (tk) {
-        var c = cum[tk], x = s[tk];
-        if (x.n) c.days++;
+        var c = cumGroups[gkey][tk], x = s[tk];
+        if (!x.n) return;
+        c.days++;
         c.n += x.n; c.hit += x.hit; c.stop += x.stop;
+        /* 평균은 확정 판정(review.avgRet) 기준 — 종목별 수익률 배열이 있는 날은 행 합과 같다 */
+        if (x.avg !== null) { var nn = Number(x.cnt) || Number(x.n) || 0; c.sum += x.avg * nn; c.cnt += nn; }
         x.rows.forEach(function (r) {
           if (r.ret !== null) {
-            c.sum += r.ret; c.cnt++;
+            c.retN++;
             var net = r.ret - COST_PCT, net35 = r.ret - COST_PCT_ALT;
             if (net > 0) c.pos += net; else c.neg += -net;
             if (net35 > 0) c.pos35 += net35; else c.neg35 += -net35;
@@ -3817,7 +3856,8 @@
     });
     function avgOf(c) { return c.cnt ? pct(c.sum / c.cnt) : "—"; }
     function avgNetOf(c, alt) { return c.cnt ? pct(c.sum / c.cnt - (alt ? COST_PCT_ALT : COST_PCT)) : "—"; }
-    function pfCum(c, alt) { var pp = alt ? c.pos35 : c.pos, nn = alt ? c.neg35 : c.neg; return nn > 0 ? (pp / nn).toFixed(2) : "—"; }
+    /* PF는 종목별 수익률이 모든 추천 종목에 있을 때만 — 일부만으로 낸 PF를 전체 성적처럼 보이지 않게 한다 */
+    function pfCum(c, alt) { if (!c.n || c.retN !== c.n) return "—"; var pp = alt ? c.pos35 : c.pos, nn = alt ? c.neg35 : c.neg; return nn > 0 ? (pp / nn).toFixed(2) : "—"; }
     function rateOf(c) { return c.n ? (c.hit / c.n * 100).toFixed(1) + "%" : "—"; }
     var pa = btRow("plan") || {}, pb = btRow("improved") || {};
     function val(v, fn) { return (v === null || v === undefined || isNaN(v)) ? "—" : fn(v); }
@@ -3833,7 +3873,7 @@
     }
     function grp(label) { return '<tr class="grp"><td colspan="3">' + esc(label) + '</td></tr>'; }
     var scoreRows = [];
-    scoreRows.push(grp("2년 백테스트 · " + ((D.backtest || {}).windowLabel || "500거래일") + " · " + ((D.backtest || {}).universeLabel || "")));
+    scoreRows.push(grp("2년 백테스트 · " + ((D.backtest || {}).windowLabel || "500거래일") + " · " + ((D.backtest || {}).universeLabel || "") + " · ⚠ 시간외 포함 일봉 기준(정규장 15:30 확정 종가 아님)"));
     scoreRows.push(srow("PF (수익지수)", pfTxt(pa.pf), pfTxt(pb.pf)));
     scoreRows.push(srow("승률", plainPct(pa.win), plainPct(pb.win)));
     scoreRows.push(srow("적중률 (+10% 도달)", plainPct(pa.hit), plainPct(pb.hit)));
@@ -3893,19 +3933,21 @@
     scoreRows.push(srow("워크포워드 PF>1 구간 (과반 여부)", wfMajor("A"), wfMajor("B"), !hasWf, !hasWf));
     scoreRows.push(srow("구간별 · 워크포워드 검증", wfLatest("A"), wfLatest("B"), !hasWf, !hasWf));
     scoreRows.push(srow("표본 거래 수 (2년)", nTxt(pa.n), nTxt(pb.n)));
-    scoreRows.push(grp("실전 누적 · history " + list.length + "개 기준일 (현재가 기준 잠정 · 비용 전/후 병기)"));
-    scoreRows.push(srow("수록 기준일", cum.A.days + "일", cum.B.days + "일"));
-    scoreRows.push(srow("추천 종목", cum.A.n + "건", cum.B.n + "건"));
-    scoreRows.push(srow("목표 도달 (+10%)", cum.A.hit + "건", cum.B.hit + "건"));
-    scoreRows.push(srow("손절 터치", cum.A.stop + "건", cum.B.stop + "건"));
-    scoreRows.push(srow("적중률 (목표 도달)", rateOf(cum.A), rateOf(cum.B)));
-    scoreRows.push(srow("평균 수익률 (현재가 기준 · 비용 전)", avgOf(cum.A), avgOf(cum.B)));
-    scoreRows.push(srow("평균 수익률 (왕복 0.30% 차감 후)", avgNetOf(cum.A), avgNetOf(cum.B)));
-    scoreRows.push(srow("평균 수익률 (왕복 0.35% 민감도)", avgNetOf(cum.A, true), avgNetOf(cum.B, true)));
-    scoreRows.push(srow("PF (왕복 0.30% 차감 후)", pfCum(cum.A), pfCum(cum.B)));
-    scoreRows.push(srow("PF (왕복 0.35% 민감도)", pfCum(cum.A, true), pfCum(cum.B, true)));
-    scoreRows.push(srow("거래비용 · 슬리피지 반영", "왕복 0.30% 차감 후 기준 (0.35% 병기)", "왕복 0.30% 차감 후 기준 (0.35% 병기)"));
-    scoreRows.push(srow("평균 손익비 · 최대 연속 손실 · MDD", MISS, MISS, true, true));
+    function cumBlock(title, cum) {
+      scoreRows.push(grp(title));
+      scoreRows.push(srow("평가 완료 기준일", cum.A.days + "일", cum.B.days + "일"));
+      scoreRows.push(srow("추천 종목", cum.A.n + "건", cum.B.n + "건"));
+      scoreRows.push(srow("목표 도달 (+10%)", cum.A.hit + "건", cum.B.hit + "건"));
+      scoreRows.push(srow("손절 터치", cum.A.stop + "건", cum.B.stop + "건"));
+      scoreRows.push(srow("적중률 (목표 도달)", rateOf(cum.A), rateOf(cum.B)));
+      scoreRows.push(srow("평균 수익률 (비용 전)", avgOf(cum.A), avgOf(cum.B)));
+      scoreRows.push(srow("평균 수익률 (왕복 0.30% 차감 후)", avgNetOf(cum.A), avgNetOf(cum.B)));
+      scoreRows.push(srow("평균 수익률 (왕복 0.35% 민감도)", avgNetOf(cum.A, true), avgNetOf(cum.B, true)));
+      scoreRows.push(srow("PF (왕복 0.30% 차감 후 · 종목별 수익률이 있는 날만)", pfCum(cum.A), pfCum(cum.B)));
+      scoreRows.push(srow("PF (왕복 0.35% 민감도 · 종목별 수익률이 있는 날만)", pfCum(cum.A, true), pfCum(cum.B, true)));
+    }
+    cumBlock("실전 누적 · 정규장 15:30 분봉 기준 (2026-12-23~ · 정규장 확정 종가 · 비용 전/후 병기)", cumGroups.clean);
+    cumBlock("실전 누적 · 시간외 포함 일봉 기준(오염 구간 · 2026-11-30~12-22 · 구 규칙 11/30~12/7 포함 · 참고용 — 위 정규장 성적과 합산 금지)", cumGroups.dirty);
 
     var kA = st.A, kB = st.B;
     var kpiHtml =
@@ -3927,6 +3969,13 @@
           '<span class="pill sm acc">' + esc(histJudged ? (sel.status || "진행중") : "평가 전") + '</span>' +
         '</div>' +
         '<p class="hist-role" id="histRole">' + histRoleNote + '</p>' +
+        '<div class="hist-basis" id="histBasisBar">' +
+          '<span class="pill sm ' + selBasis.cls + '" id="histBasisPill">기준: ' + esc(selBasis.short) + '</span> ' +
+          '<span class="pill sm" id="histEpochPill">' + esc(selEpoch.short) + '</span>' +
+          (selBasis.code === "minute_1530"
+            ? '<span class="tiny muted" style="margin-left:4px">정규장 15:30 분봉 확정 종가로 계산</span>'
+            : '<div class="tiny" style="margin:4px 0 0;color:var(--warn)" id="histBasisWarn"><b>⚠ 오염 구간</b> — 이 기준일의 기준가·평가는 시간외 단일가가 섞인 네이버 일봉 기준이에요(정규장 15:30 확정 종가 아님). 정규장 기준 성적과 합산하면 안 돼요.</div>') +
+        '</div>' +
         '<div class="kpis">' + kpiHtml + '</div>' +
         '<div class="sec-title" id="histSecTitle">' + esc(isoMdWd(sel.date) + " 추천 종목" + (histJudged ? (histEvalDate ? " → " + isoMdWd(histEvalDate) + " 확정종가 기준 성적" : " 성적") : " · 아직 평가 전 (성적 아님)")) + '</div>' +
         '<div class="tbl-wrap"><table class="min hist-tbl"><thead><tr>' +
@@ -3937,12 +3986,12 @@
       sensitivityCardHtml(sel, list) +
       '<div class="card scorecard" id="scorecardCard">' +
         '<div class="card-head"><h2>📊 Track A vs Track B 통일 성적표</h2><span class="aside">같은 체결 가정 · 2년 검증 + 실전 누적</span></div>' +
-        '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선)으로 나란히 비교합니다. 2년 백테스트는 기존 기준 <b>왕복 0.23%</b> 차감값이며, 2026-12-22 개선판의 기본 가정은 <b>왕복 0.30%</b>(세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p)이고 <b>0.35% 민감도</b>를 병기합니다. 워크포워드(6개월×4구간 · 파라미터 고정)와 비용 스트레스(0.23 → 0.30 → 0.345 → 0.35 → 0.46%)는 2년 원본 데이터(1,166종목)로 실측한 값입니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다.</p>' +
+        '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선)으로 나란히 비교합니다. <b style="color:var(--warn)">⚠ 2년 백테스트·워크포워드·1년 승률은 네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가가 아닙니다.</b> 2년 백테스트는 기존 기준 <b>왕복 0.23%</b> 차감값이며, 2026-12-22 개선판의 기본 가정은 <b>왕복 0.30%</b>(세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p)이고 <b>0.35% 민감도</b>를 병기합니다. 워크포워드(6개월×4구간 · 파라미터 고정)와 비용 스트레스(0.23 → 0.30 → 0.345 → 0.35 → 0.46%)는 2년 원본 데이터(1,166종목)로 실측한 값입니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다. 실전 누적은 <b>정규장 15:30 분봉 기준(12/23~)</b>과 <b>시간외 포함 일봉 기준(11/30~12/22 · 오염 구간)</b>을 나눠 표시하며 합산하지 않습니다.</p>' +
         '<div class="tbl-wrap"><table class="min cmp score-tbl"><thead><tr>' +
           '<th>지표</th><th class="r">Track A ' + roleBadge("A", true) + '</th><th class="r">Track B ' + roleBadge("B", true) + '</th>' +
         '</tr></thead><tbody>' + scoreRows.join("") + '</tbody></table></div>' +
         '<div class="note" style="margin-top:8px"><b>Track A 4축 점수는 보조 참고 기록</b> — Track B 후보를 고르는 필터가 아닙니다. 2년 검증에서 4축 합산 점수는 무작위와 사실상 같았습니다(28개 지표 중 27위).</div>' +
-        '<p class="tiny muted" style="margin:6px 0 0">2년 백테스트는 ' + esc((D.backtest || {}).costLabel || "") + '. 실전 누적은 추천 기준가 대비 현재가(최신 시세) 단순 평균을 비용 전으로 두고, <b>왕복 0.30% 차감 후</b> 평균 수익률·PF(0.35% 민감도 포함)를 함께 표기합니다 — ' + esc(COST_NOTE) + '.</p>' +
+        '<p class="tiny muted" style="margin:6px 0 0">2년 백테스트는 ' + esc((D.backtest || {}).costLabel || "") + '. 실전 누적은 평가 완료 기준일의 확정 판정(review.avgRet) 평균을 비용 전으로 두고, <b>왕복 0.30% 차감 후</b> 평균 수익률·PF(0.35% 민감도 포함)를 함께 표기합니다 — ' + esc(COST_NOTE) + '. PF는 종목별 수익률 근거가 모든 추천 종목에 있는 날만 계산합니다(없으면 —).</p>' +
       '</div>' +
       portfolioSimCardHtml();
   }

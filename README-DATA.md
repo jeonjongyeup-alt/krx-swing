@@ -206,7 +206,7 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 }
 ```
 
-`weekly` 가 있으면 ‘원칙·일정’ 탭 맨 위에 주간 비교 카드가 생깁니다.
+`weekly` 가 있으면 ‘원칙·일정’ 탭 맨 위에 주간 비교 카드가 생깁니다. **2026-12-25 기준 `weekly` 는 2026-12-04 일회성 기록**(구 규칙·시간외 포함 일봉 기준)이라 `stale:true` · `staleLabel` · `staleNote` 를 달고 **화면에는 내보내지 않습니다**(`app.js` 는 `wk.stale` 이면 카드를 그리지 않음). 새 주간 총평을 넣을 때는 `stale` 을 지우면 됩니다.
 
 ## 6) 백테스트 수치를 새로 검증했을 때
 
@@ -282,8 +282,13 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
 |---|---|
 | `date` / `label` | 추천 기준일(그날 종가 기준 TOP 5) / 화면 표시용 라벨 |
 | `status` | `진행중` / `완료` — 화면 배지 |
+| `priceBasis` · `priceBasisLabel` | (2026-12-25) 기준가·평가의 가격 기준 — `minute_1530`(정규장 15:30 분봉 확정) · `daily_after_hours`(시간외 단일가 포함 일봉 · 오염 구간) · `mixed`. 11/27~12/22 기록은 `daily_after_hours`, 12/23~ `minute_1530` (`update_data.tag_history_basis()` 가 날짜 규칙으로 매 실행 태깅) |
+| `ruleEpoch` · `ruleEpochLabel` | (2026-12-25) 규칙 시기 — `legacy`(2026-12-22 개편 전 구 규칙) · `verify_1222`(검증 전용 개편 이후 — Track B C+KOSPI 20일선 · 모의 관찰). 11/27~12/7 `legacy`, 12/21~ `verify_1222` |
+| `tracks.A.B.priceBasis` · `review.priceBasis` | 같은 값이 트랙·확정 판정에도 복사됩니다(구간별 집계용) |
 | `tracks.A.B.picks` | 스냅샷. 근거·리스크·차트는 저장하지 않습니다(`rank, name, code, market, sector, close, change, target, stop, stop7, stop10, holdA, holdB, atr`만) |
 | `review` | (선택) 확정 판정. 있으면 잠정 판정 대신 이 값(적중 `hit`, `stop`, 평균 `avgRet`, 건수 `n`)을 씁니다 |
+
+> 성적표 화면은 이 태그로 **정규장 15:30 분봉 기준 구간(12/23~)** 과 **시간외 포함 일봉 기준(오염 구간 · 11/30~12/22)** 을 나눠 표시하고 두 구간을 합산하지 않습니다. 선택한 기준일이 오염 구간이면 상단에 경고 배지가 붙습니다.
 
 화면 ‘📅 성적표’ 탭은 `history` 의 각 추천을 **현재가(`quotes`)** 와 비교해 목표 도달·손절·진행중을 잠정 판정하고,
 Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁 재분석이 확정 판정을 남길 때는
@@ -450,7 +455,8 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 - `profitStatus`: 네이버 금융 분기 실적의 **확정치만**(`isConsensus=Y` 제외) 사용. 영업이익·순이익 모두 +면 `흑자`, 모두 -면 `적자`, 부호가 갈리면 `혼조`(예: 영업흑자·순손실). **조회 실패 시에는 `확인 불가`로 두고 직전 캐시를 현재값처럼 쓰지 않습니다** — `profitStale:true` · `profitAsOf`(직전 정상 확인일) · `profitStaleDays`(조회일 기준 경과 일수, 정수 · 직전 정상 확인일이 없으면 없음). 카드 배지는 `확인 불가 · 직전 정상 3일 전(2026-12-19)`처럼 표시합니다.
 - `pullbackEntry`: 당일 등락 `+5%` 이상이거나 20일선 이격 `+8%` 이상이면 **눌림 대기**(종가 -5~-8%, 5일선·20일선이 그 안에 있으면 구간에 포함), 아니면 **즉시·분할 가능** + 추격 상한(A +3% · B +2%).
 - `firstTakeProfit` = 매수 계획가(눌림이면 구간 상단) × 1.05, `secondTakeProfit` = 기존 `target`(+10%) 그대로.
-- `winRate1y`: 최근 251거래일 일봉으로 종가 진입·단일 포지션 회전 시뮬레이션. 같은 날 고가·저가가 목표와 손절을 모두 건드리면 **손절 우선**(보수적). 표본 3회 미만이면 `status:"데이터 부족"` 으로 승률을 표시하지 않습니다.
+- `winRate1y`: 최근 251거래일 일봉으로 종가 진입·단일 포지션 회전 시뮬레이션. 같은 날 고가·저가가 목표와 손절을 모두 건드리면 **손절 우선**(보수적). 표본 3회 미만이면 `status:"데이터 부족"` 으로 승률을 표시하지 않습니다. **2026-12-25: `priceBasis:"daily_after_hours"` · `priceBasisNote`** — 251거래일 중 12/16~12/24 7거래일만 분봉 정규장(15:30)이고 나머지는 네이버 일봉(시간외 단일가 포함) 기준입니다. 화면 📊 최근 1년 승률 아래에 이 고지를 표시합니다.
+- `backtest.priceBasis` · `priceBasisLabel` · `priceBasisNote` · `backtest.walkforward.priceBasis`: (2026-12-25) 2년 백테스트(500거래일)·워크포워드·비용 스트레스는 **전 구간 네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(정규장 보정 0/500거래일)**. 화면 카드 제목·표 머리·고지에 표시합니다.
 - `market.breadth`: 일봉 200개 이상 있는 종목 전체(현재 1,202종목) 종가가 20/60/200일 단순이평 위인 비율. 🟢 20일선 60%↑ & 60일선 50%↑ / 🔴 20일선 35%↓·60일선 30%↓·200일선 25%↓ / 그 외 🟡.
 - 재무 조회가 실패하면 **직전 값을 유지**하고, 1년 시뮬레이션이 실패하면 직전 승률 값을 유지합니다(좋은 값을 `미확인`·`데이터 부족` 으로 덮지 않음).
 
@@ -612,7 +618,7 @@ mini-app update <id> --file mini-apps/krx-swing/index.html --seen <marker>
 
 ## 15) 2026-12-22 3차 — 전면 감사 P0·P1 TOP 5 반영 (매수 금지 · 파이프라인 검증 전용)
 
-- `data.verification` = `{status:"rejected", banner:"[매수 금지 · 파이프라인 검증 전용]", trackBLabel:"관찰 트랙 (EXP-001 기각)", asOf:"2026-12-22", summary, rejected:[EXP-001~005], frozen:[OBS-001, OBS-002], pending:[EXP-006 PEAD 대기, EXP-007 KIS 보류], ohlcvConclusion, source:"documents/krx-swing/experiments.md", rule}` — `v4_metrics.apply_verification(data)`가 모든 실행에서 강제로 세팅하고 `tracks.B.role/roleLabel = "관찰 트랙 (EXP-001 기각)"`도 함께 맞춥니다.
+- `data.verification` = `{status:"rejected", banner:"[매수 금지 · 파이프라인 검증 전용]", trackBLabel:"관찰 트랙 (EXP-001 기각)", asOf:"2026-12-22", summary, rejected:[EXP-001~006], frozen:[OBS-001, OBS-002], pending:[EXP-007 KIS 보류], ohlcvConclusion, source:"documents/krx-swing/experiments.md", rule}` — `v4_metrics.apply_verification(data)`가 모든 실행에서 강제로 세팅하고 `tracks.B.role/roleLabel = "관찰 트랙 (EXP-001 기각)"`도 함께 맞춥니다. **2026-12-25: experiments.md(2026-12-22 실측 기각)와 정합 — EXP-006(OpenDART PEAD)을 pending → rejected 로 옮기고 pending 은 EXP-007 만 남깁니다.** `tracks.B.entryStatus`(게이트 상회)는 `"국면 게이트 상회 · 검증 전용(매수 금지)"` 로 표기합니다(`gate.status:"진입 허용"` 는 로직·테스트 호환으로 유지, 화면은 `진입 허용(검증 전용 · 매수 금지 · 모의 관찰 기록)` 처럼 함께 표시).
 - `validate_snapshot` 신규 거부 항목: `verification.banner` 누락·불일치, `tracks.B.roleLabel`이 구버전 `주력 후보`, `tracks.B.entryBlocked`↔국면 게이트 불일치, `meta.closeObservedAt`≠기준일 15:30, `picks.close`↔hist 15:30 확정종가 불일치(>0.5% · ≥15%는 `비정상 급등(시간외·NXT 가격 혼입 의심)`), `intraday` 기준일 < `baseDate` 또는 `intraday.asOf`가 정규장 밖인데 rows 존재, `quotes.source=="intraday"`가 정규장 밖 관측을 대표, `morning.open902.openObservedAt` HH:MM 누락 또는 개장 시각보다 이름.
 - `v4_metrics.hist` 반환에 `valid · issues · repaired · provisional · invalid · suspectLast · suspectReason` 추가: 음수/0 가격 → 봉 제외 + `valid=false`(신호 `확인 불가` · 승률 `None`), 중복 날짜 → 마지막 봉만 유지, 날짜 역순 → 오름차순 정렬, 7열 `P`/장중 진행 봉 → 잠정치 격리, 마지막 봉 거래량 ≥ 3.0×직전 20봉 평균 & (고가−종가)/종가 ≥ 2.0% → `suspectLast` 경고(`trackBSignal.status="주의"`). `series_for` 불일치 시 `closeMismatch` + `valid=false` → `pick.dataIntegrity={status:"확인 불가", issues}` · B `trackBSignal.status="확인 불가"`.
 - `eligibility.classify_pick(pick, universe=None, extra=None, today=None)`: `CLASS_MAX_AGE_DAYS = UNIVERSE_MAX_AGE_DAYS = 7`(달력일, `asOf` 미기재·미래·형식 오류·7일 초과 → `확인 불가` + `missing`에 `classificationExpired`/`classificationAsOf`/`universeExpired`/`universeAsOf`). `enforce_eligibility(data)`: `제외` 픽은 `tracks.*.picks`에서 제거(순위 재번호 · `excludedByEligibility` · `data.eligibilityFilter.removed`에 누적), `확인 불가` 픽은 `entryBlocked=true · eligibilityBlocked=true · entryBlockedReason` — `attach_eligibility(..., today=None)` 반환에 `removed · entryBlocked` 추가.

@@ -921,6 +921,80 @@ def sort_history(data):
         data["history"] = sorted(hist, key=lambda h: str(h.get("date") or ""))
 
 
+# ------------------------------------------------------------------ 성적표 구간 태그 (2026-12-25 오염 분리)
+# history 각 기준일의 기준가·평가가 어떤 가격 기준으로 기록됐는지, 어떤 규칙 시기인지 태깅한다.
+#  · priceBasis: minute_1530(정규장 15:30 분봉 확정) | daily_after_hours(시간외 단일가 포함 일봉 · 오염 구간) | mixed
+#  · ruleEpoch : legacy(2026-12-22 개편 전 구 규칙) | verify_1222(검증 전용 개편 이후 — Track B C+KOSPI 20일선 · 모의 관찰)
+# 11/27~12/22 기록은 시간외 단일가가 섞인 네이버 일봉 종가로 계산됐고(12/21·12/22 review 포함 — hist 정규장 복원은 12/24 저녁),
+# 12/23 기준일부터 정규장 15:30 분봉 확정 종가로 기록됐다(data 실측 대조: 12/23·12/24 pick.close = hist 분봉 종가 일치).
+PRICE_BASIS_MINUTE_FROM = "2026-12-23"
+RULE_EPOCH_VERIFY_FROM = "2026-12-21"
+PRICE_BASIS_LABELS = {
+    "minute_1530": "정규장 15:30 분봉 기준",
+    "daily_after_hours": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+    "mixed": "혼합(정규장 분봉·시간외 포함 일봉)",
+}
+RULE_EPOCH_LABELS = {
+    "legacy": "구 규칙(2026-12-22 개편 전)",
+    "verify_1222": "검증 전용 개편(2026-12-22~) — 매수 금지 · 모의 관찰",
+}
+
+
+def _entry_price_basis(date_str):
+    d = str(date_str or "")[:10]
+    return "minute_1530" if (d and d >= PRICE_BASIS_MINUTE_FROM) else "daily_after_hours"
+
+
+def _entry_rule_epoch(date_str):
+    d = str(date_str or "")[:10]
+    return "verify_1222" if (d and d >= RULE_EPOCH_VERIFY_FROM) else "legacy"
+
+
+def tag_history_basis(data):
+    """history 각 항목·트랙·review 에 priceBasis·ruleEpoch 를 단다(멱등 · 날짜 규칙)."""
+    hist = data.get("history")
+    out = {"tagged": 0, "priceBasis": {}, "ruleEpoch": {}}
+    if not isinstance(hist, list):
+        return out
+    for entry in hist:
+        if not isinstance(entry, dict) or not entry.get("date"):
+            continue
+        pb = _entry_price_basis(entry.get("date"))
+        ep = _entry_rule_epoch(entry.get("date"))
+        entry["priceBasis"] = pb
+        entry["priceBasisLabel"] = PRICE_BASIS_LABELS.get(pb)
+        entry["ruleEpoch"] = ep
+        entry["ruleEpochLabel"] = RULE_EPOCH_LABELS.get(ep)
+        for tk in ("A", "B"):
+            tr = (entry.get("tracks") or {}).get(tk)
+            if isinstance(tr, dict):
+                tr["priceBasis"] = pb
+                tr["ruleEpoch"] = ep
+        rv = entry.get("review")
+        if isinstance(rv, dict):
+            rv["priceBasis"] = pb
+            rv["ruleEpoch"] = ep
+        out["tagged"] += 1
+        out["priceBasis"][pb] = out["priceBasis"].get(pb, 0) + 1
+        out["ruleEpoch"][ep] = out["ruleEpoch"].get(ep, 0) + 1
+    return out
+
+
+def tag_performance_basis(data):
+    """2년 백테스트·워크포워드·비용 스트레스 고지 — 전 구간 네이버 일봉(시간외 단일가 포함) 기준."""
+    bt = data.get("backtest")
+    if not isinstance(bt, dict):
+        return None
+    bt["priceBasis"] = "daily_after_hours"
+    bt["priceBasisLabel"] = "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님"
+    bt["priceBasisNote"] = ("2년 백테스트(500거래일)·워크포워드·비용 스트레스는 전 구간 네이버 일봉 기준입니다 — "
+                           "일봉 종가·고가·저가·거래량에 시간외 단일가 체결이 포함돼 정규장 15:30 확정 종가가 아닙니다(정규장 보정 0/500거래일).")
+    wf = bt.get("walkforward")
+    if isinstance(wf, dict):
+        wf["priceBasis"] = "daily_after_hours"
+    return {"backtest": bt["priceBasis"]}
+
+
 # ------------------------------------------------------------------ 성적표 민감도 진단 (2026-12-23 P1)
 # 평균·중앙값·최대 기여 1종목·ex-top1 — 허수(1종목 의존)를 걷어내는 진단용 지표.
 # ex-top1은 민감도 진단용이며 실현 성적 대체값이 아니다.
@@ -1174,11 +1248,17 @@ def attach_cohort_sensitivity(data):
         if not tracks:
             continue
         ev = eval_date or ""
+        pb_code = str(entry.get("priceBasis") or _entry_price_basis(d))
+        if pb_code == "minute_1530":
+            pb_txt = f"{d} 확정종가 → {ev} 확정종가 (종가→종가, 비용 전)"
+        else:
+            pb_txt = f"{d} 시간외 포함 일봉 종가 → {ev} 시간외 포함 일봉 종가 (종가→종가, 비용 전 · 정규장 확정 종가 아님)"
         sens = {
             "signalAt": (d + "T15:30:00+09:00") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) else None,
             "evalAt": (ev + "T15:30:00+09:00") if re.fullmatch(r"\d{4}-\d{2}-\d{2}", ev) else None,
             "evalDate": ev or None,
-            "priceBasis": f"{d} 확정종가 → {ev} 확정종가 (종가→종가, 비용 전)",
+            "priceBasisTag": pb_code,
+            "priceBasis": pb_txt,
             "source": source,
             "scope": "추천 종목 단순 평균(체결 규칙·손절 미적용, 종가→종가) — 민감도 진단용",
             "costAssumption": dict(COST_ASSUMPTION),
@@ -2731,6 +2811,10 @@ def main():
     warnings = []
     components = {}
     symbol_errors = []
+
+    # 3-0) 2026-12-25 성적표 오염 구간 분리 태그 — history 각 항목 priceBasis·ruleEpoch, backtest 고지
+    components["historyBasis"] = tag_history_basis(data)
+    components["performanceBasis"] = tag_performance_basis(data)
 
     # 3a) 이전 기준일 장중 데이터 정리 — 기준일이 지난 intraday rows 가 확정종가·화면을 오염시키지 않게 비운다
     intr_cur = data.get("intraday")
