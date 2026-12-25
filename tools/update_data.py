@@ -74,11 +74,22 @@ TRACK_B_ROLE = "관찰 트랙 (EXP-001 기각)"
 RISK_APPLIES_TO = "Track B 관찰 트랙 (EXP-001 기각) 단독 기준 (Track A 모의 기록 분리 · 페이퍼 규칙 상태 · 자동 주문 없음)"
 DD_EPS_PCT = 1e-9   # 낙폭(%) 경계 비교 엡실론 — 100→90.0 = 정확히 -10.0% 발동
 DATA_SOURCES = [
-    "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz → 없으면 네이버 금융 일별 API",
+    "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz — 최근 거래일은 네이버 분봉 15:30 정규장 OHLCV(시가=네이버 일봉 시가) · 분봉 보관 기간(약 6거래일) 밖 과거 일봉은 네이버 일봉 그대로(시간외 단일가 포함, 한계) · 캐시 없을 때만 네이버 금융 일별 API",
+    "종가 출처 태그: work/quant/data/hist_source.json (minute_1530 · daily_afterhours_fallback · minute_incomplete · prior_unconverted) — 폴백은 manifest.warnings에 경고",
     "재무 배지: 네이버 금융 분기/연간 확정치(isConsensus=N)만 · 조회 실패 시 확인 불가",
     "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
     "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)",
 ]
+# 종가 출처 태그 → manifest.priceSource / warnings 에서 쓰는 이름
+PRICE_SOURCE_TAGS = {
+    "minute_1530": "네이버 분봉 15:30 정규장 확정 OHLCV",
+    "daily_afterhours_fallback": "분봉 미수신 — 네이버 일봉(시간외 단일가 포함) 폴백(정규장 확정종가 아님)",
+    "minute_incomplete": "분봉에 15:30 봉 없음 — 덮어쓰지 않고 기존 값 유지",
+    "minute_open_first": "일봉 시가 없음 — 분봉 첫 체결가로 시가 대체",
+    "prior_unconverted": "분봉 보관 기간 이전 — 네이버 일봉 그대로(시간외 포함, 한계)",
+    "unknown": "출처 태그 이력 없음",
+}
+PRICE_SOURCE_WARN_TAGS = ("daily_afterhours_fallback", "minute_incomplete", "minute_open_first")
 REQUIRED_PICK_FIELDS = ("rank", "name", "code", "close", "change", "target", "stop", "stop7",
                         "gapBanA", "gapBanB", "holdA", "holdB", "atr")
 STALE_BUSINESS_DAYS = 2
@@ -1429,6 +1440,9 @@ def normalize_morning(data, now=None):
         nc["verdictA"] = "확인 불가"
         nc["verdictB"] = "확인 불가"
         base_note = str(c.get("note") or "").strip()
+        # 재실행 멱등 — 이전 정규화에서 붙인 같은 안내가 있으면 걷어내고 한 번만 붙인다(노트 무한 증식 방지)
+        base_note = re.sub(r"(\s*·\s*)?08:52 예상체결가 미수신\([^)]*\) — 시초가·전일 종가로 대체하지 않음",
+                           "", base_note).strip(" ·")
         nc["note"] = ((base_note + " · ") if base_note else "") + \
             f"08:52 예상체결가 미수신({why}) — 시초가·전일 종가로 대체하지 않음"
         out.append(nc)
@@ -1974,8 +1988,69 @@ def build_coverage(data):
     return cov
 
 
+def build_price_source(data, warnings=None):
+    """기준일 종가가 네이버 분봉 15:30 정규장 확정값인지 — manifest.priceSource + 폴백 경고.
+
+    · 기준일(picks[].close)의 봉 출처를 work/quant/data/hist_source.json 에서 읽어 픽마다 p.priceSource 로 단다.
+    · 분봉 미수신 폴백(daily_afterhours_fallback)·15:30 봉 없음(minute_incomplete)·시가 대체(minute_open_first)는
+      조용히 넘기지 않고 warnings 에 올린다(정규장 확정종가가 아님).
+    · 분봉 보관 기간(약 6거래일) 이전 과거 봉은 prior_unconverted — 한계를 limitNote 로 표기한다.
+    """
+    meta = data.get("meta") or {}
+    base = str(meta.get("baseDate") or "")[:10]
+    picks = []
+    for tk in ("A", "B"):
+        for p in (((data.get("tracks") or {}).get(tk) or {}).get("picks") or []):
+            if isinstance(p, dict):
+                picks.append((tk, p))
+    MR = None
+    doc, win, rule, limit, tag_notes, prior = {}, None, None, None, {}, None
+    try:
+        import minute_regular as MR  # noqa: F811
+        doc = MR.load_source()
+        win = MR.window_of(doc)
+        rule, limit, tag_notes = MR.PRICE_RULE, MR.LIMIT_NOTE, MR.TAG_NOTES
+        prior = doc.get("priorUnconvertedBefore")
+    except Exception:
+        MR = None
+    tags, fallback = {}, []
+    for tk, p in picks:
+        code = str(p.get("code") or "")
+        tag = MR.source_of(code, base, doc) if (MR is not None and base) else "unknown"
+        tags[code] = tag
+        p["priceSource"] = {"date": base, "tag": tag, "note": PRICE_SOURCE_TAGS.get(tag)}
+        if tag in PRICE_SOURCE_WARN_TAGS:
+            fallback.append({"code": code, "name": p.get("name") or code, "track": tk, "tag": tag})
+    vals = set(tags.values())
+    if not tags:
+        base_tag = "unknown"
+    elif vals == {"minute_1530"}:
+        base_tag = "minute_1530"
+    elif len(vals) == 1:
+        base_tag = next(iter(vals))
+    else:
+        base_tag = "mixed"
+    ps = {
+        "rule": rule,
+        "baseDate": base,
+        "baseDateTag": base_tag,
+        "baseDateTagNote": PRICE_SOURCE_TAGS.get(base_tag),
+        "picks": tags,
+        "fallback": fallback,
+        "window": win,
+        "priorUnconvertedBefore": prior,
+        "limitNote": limit,
+        "sourceFile": "work/quant/data/hist_source.json",
+    }
+    if fallback and warnings is not None:
+        names = ", ".join(f"{x['name']}({x['code']})" for x in fallback[:5])
+        warnings.append(f"기준일 {base} 봉 출처 확인 필요 {len(fallback)}종목 — 15:30 분봉 정규장 확정값 아님"
+                        f"(폴백/미완): {names}" + (" 외" if len(fallback) > 5 else ""))
+    return ps
+
+
 def build_manifest(data, now=None, warnings=None, components=None, run_id=None, snapshot_id=None,
-                   coverage=None, symbol_errors=None):
+                   coverage=None, symbol_errors=None, price_source=None):
     now = now or datetime.now(KST)
     warnings = list(warnings or [])
     session, session_asof, session_label = _manifest_session(data)
@@ -2012,6 +2087,7 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
         "closeRule": CLOSE_RULE,
         "missingPolicy": MISSING_POLICY,
         "dataSources": list(DATA_SOURCES),
+        "priceSource": price_source if price_source is not None else build_price_source(data),
         "warnings": warnings,
         "coverage": coverage if coverage is not None else build_coverage(data),
         "symbolErrors": list(symbol_errors or []),
@@ -2758,6 +2834,17 @@ def main():
         "history": len(data.get("history") or []),
     }
 
+    # 6b-0) 기준일 종가 출처(분봉 15:30 정규장 확정 / 일봉 폴백 태그) — manifest.priceSource + 경고
+    try:
+        price_source = build_price_source(data, warnings)
+        components["priceSource"] = {"baseDateTag": price_source.get("baseDateTag"),
+                                     "fallback": len(price_source.get("fallback") or []),
+                                     "window": price_source.get("window")}
+    except Exception as e:
+        price_source = None
+        warnings.append(f"가격 출처 태그 확인 실패: {type(e).__name__} — 기준일 종가 출처 미확인")
+        print(f"  ! 가격 출처 태그 확인 실패(계속): {type(e).__name__}: {e}")
+
     # 6b) 커버리지(전체 기준) 와 종목별 오류를 분리 기록 — 누락은 0원·종목 삭제로 바꾸지 않는다
     coverage = build_coverage(data)
     for mq in coverage.get("missingQuotes") or []:
@@ -2796,7 +2883,7 @@ def main():
     # 7) manifest + 검증 + 원자적 공개
     manifest = build_manifest(data, now=now, warnings=warnings, components=components,
                               run_id=run_id, snapshot_id=snapshot_id,
-                              coverage=coverage, symbol_errors=symbol_errors)
+                              coverage=coverage, symbol_errors=symbol_errors, price_source=price_source)
     try:
         publish_snapshot(data, data_path, header, manifest, now=now)
     except StaleRunError as e:

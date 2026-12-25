@@ -11,6 +11,8 @@
   tracks.A/B 의 각 pick 에 대해
    1) work/quant/data/hist/{코드}.csv.gz 캐시(마지막 60행)를 먼저 씁니다.
    2) 캐시가 없거나 마지막 종가가 pick.close 와 다르면 네이버 금융 일봉(fchart → siseJson)을 조회합니다.
+      · 2026-12-25 전환: 일봉 종가는 시간외 단일가 포함이라 최근 봉(약 6거래일)은
+        네이버 분봉 15:30 정규장 OHLCV(tools/minute_regular.py)로 덮어 씁니다.
    3) 마지막 봉 종가가 pick.close 와 같을 때만 기록합니다(다르면 `--force` 없이는 건드리지 않음).
   성공하면 종목별 '봉 수 · 기간 · 마지막 종가' 를 출력합니다.
 
@@ -72,8 +74,12 @@ def cached_chart(code, days=60):
         return None
 
 
-def naver_chart(code, days=60):
-    """네이버 금융 일봉. fchart(1차) → siseJson(2차). 실패하면 None."""
+def _naver_daily_chart(code, days=60):
+    """네이버 금융 일봉 원본. fchart(1차) → siseJson(2차). 실패하면 None.
+
+    주의: 일봉 종가·고가·저가·거래량은 당일 시간외 단일가(15:40~)를 포함한다.
+    정규장 확정 OHLCV 가 필요한 곳은 `naver_chart()` 를 쓴다.
+    """
     # 1) fchart.stock.naver.com — 최근 일봉을 오래된 → 최신 순으로 돌려줍니다.
     try:
         url = ("https://fchart.stock.naver.com/sise.nhn?symbol=%s&timeframe=day"
@@ -119,6 +125,27 @@ def naver_chart(code, days=60):
         return out[-days:] if out else None
     except Exception:
         return None
+
+
+def naver_chart(code, days=60):
+    """네이버 일봉(60일) + 최근 봉 분봉 15:30 정규장 OHLCV 보정 (2026-12-25 전환).
+
+    · 일봉의 시가는 정규장 시가와 같으므로 시가는 일봉 값, 고가·저가·종가·거래량은
+      분봉 09:00~15:30 의 최고·최저·15:30 가격·15:30 누적거래량으로 덮는다(분봉이 있는 날만).
+    · 분봉 조회 실패 시 일봉 그대로 돌려준다 — 그러면 마지막 종가가 정규장 pick.close 와 달라져
+      chart_for 가 '종가 불일치'로 기록을 보류한다(조용히 시간외 종가 차트를 쓰지 않음).
+    """
+    out = _naver_daily_chart(code, days)
+    if not out:
+        return None
+    try:
+        import minute_regular as MR
+        bars, _status = MR.refresh_bars(code)
+        if bars:
+            out = MR.apply_bars_to_chart(out, bars)
+    except Exception:
+        pass
+    return out
 
 
 def chart_for(code, close, days=60, no_naver=False):

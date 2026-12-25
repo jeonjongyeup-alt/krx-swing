@@ -114,6 +114,8 @@ python3 tmp/stock-deploy/tools/update_data.py tmp/stock-deploy/payload.json
   ```
   성공하면 종목별 `봉 수 · 기간 · 마지막 종가` 를 출력합니다. 마지막 종가가 picks 의 `close` 와 다르면
   조회 날짜나 종목코드를 먼저 확인하세요(지난 캐시면 `--force`).
+  ※ 2026-12-25부터 **최근 거래일 봉(약 6거래일)은 네이버 분봉 15:30 정규장 OHLCV로 보정**합니다(§18).
+  네이버 일봉 종가는 시간외 단일가 포함이라 그대로 쓰면 정규장 `picks.close` 와 어긋납니다.
 
 ## 2) 아침 갭 점검 (평일 08:52)
 
@@ -504,6 +506,7 @@ Track A vs Track B 누적 적중률·평균 수익률을 비교합니다. 저녁
 | `closeRule` | `15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)` — 종가 기준 원칙 |
 | `missingPolicy` | `미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)` |
 | `dataSources[]` | 데이터 출처 목록(로컬 캐시 일봉·네이버 금융 분기/연간 확정치·장중 시세·유니버스 스냅샷 등) |
+| `priceSource` | 기준일 종가의 봉 출처 — `{rule, baseDate, baseDateTag, baseDateTagNote, picks{코드:태그}, fallback[], window{from,to,days}, priorUnconvertedBefore, limitNote, sourceFile}`. `baseDateTag`가 `minute_1530`이면 전 픽이 분봉 15:30 정규장 확정치. `daily_afterhours_fallback`·`minute_incomplete`·`minute_open_first`는 `warnings`에 경고로 올라오고 픽마다 `priceSource` 가 붙습니다(§18) |
 | `components` | `snapshot` · `quotes` · `charts` · `v4`(eligibility 통과/제외/확인 불가 포함) · `morning`(checks/unavailable/open902/moved) · `coverage` · `riskState` · `recovery` 상태 |
 | `coverage.eligibility` | `{passed, excluded, unverified, pct, items[]}` — 제외 분류 통과/제외/확인 불가 수. `overall`(차트·시세·v4 평균)에는 넣지 않고 별도 표기 |
 | `validation` | 공개 전 검증 통과 여부 |
@@ -667,3 +670,49 @@ git -C tmp/stock-deploy push origin main
 - 기존 테스트: `tests/test_pipeline.py` 7건 실패는 이번 변경 전(HEAD)과 동일(12/24 데이터로 바뀐 뒤의 픽스처 날짜·값 어긋남). `tests/test_ui.py` 는 이전 60대 4탭 구설계(종목 5개) 기준이어서 새 설계로 미갱신.
 - **남은 일**: 아침·저녁 스케줄 `action.md` 에 미니앱 업로드(`mini-app list` 로 seen 확인 → `mini-app update`) 단계가 없어 12/28 실행에서 같은 누락이 재발할 수 있음.
 
+
+## 18) 2026-12-25 — 가격 수집 전환: 네이버 일봉 → 네이버 분봉 15:30 정규장 OHLCV
+
+### 배경
+- 2026-12-24 저녁 실측: 네이버 금융 일봉(fchart `timeframe=day` · `api.finance.naver.com/siseJson.naver`)의 **시가만** KRX 09:00 정규장 시가와 같고 **종가·고가·저가·거래량은 당일 시간외 단일가(15:40~) 체결을 포함**한다(예: 12/23 삼성전자 정규장 180,800 vs 일봉 182,300). 정규장 확정 종가는 네이버 분봉 1분의 15:30 가격이다.
+- 12/24 저녁에는 12/16~12/24 7거래일 중 유니버스 후보 1,268종목만 일회성 스크립트(`fetch_minute_1224.py`·`apply_regular_1224.py`)로 복원했다. 이번 작업으로 **자동 수집 파이프라인 자체를 분봉 15:30 정규장 기준으로 전환**했다.
+
+### 변경 (코드만 — data.js·미니앱 데이터 무변경, run_id 21 유지)
+- `tools/minute_regular.py`(신규): 네이버 분봉 `timeframe=minute` item 파싱 → 정규장(09:00~15:30) 일별 bars, hist 봉 덮어쓰기(순수 함수), `work/quant/data/hist_source.json` 태그 관리.
+  - 봉 공식: **시가=네이버 일봉 시가 · 고가/저가=분봉 09:00~15:30 최고/최저(정규장 시가 포함) · 종가=분봉 15:30 · 거래량=분봉 15:30 누적거래량**.
+  - 캐시: `work/quant/data/minute_regular/{코드}.json`(기존 `minute_1224/` 복사 + 라이브 재조회 병합 — 분봉 창이 롤링으로 밀려나도 12/16 보존).
+- `tools/add_charts.py`: `naver_chart()` 가 일봉(60일) 위에 최근 봉을 분봉 정규장 OHLCV로 덮는다(`_naver_daily_chart` 분리). 분봉 조회 실패 시 일봉 그대로 → 종가 불일치로 차트 기록 보류(조용히 시간외 종가 차트를 쓰지 않음).
+- `tools/v4_metrics.py`: `hist()` 에 `lastBarSource`·`suspectSuppressed` 추가. 마지막 봉이 `minute_1530`(분봉 15:30 정규장 확정)이면 '잠정치 의심'(거래량 3배↑·윗꼬리 2%↑) 경고를 억제하고 근거만 `dataIntegrity.suppressedNote`에 남긴다 → 12/24 비에이치(090460, +22.76%·거래량 26배) 오경보 해소. 분봉 태그가 없는 봉은 종전대로 경고.
+- `tools/update_data.py`: `build_price_source()` — 기준일 픽의 봉 출처를 `pick.priceSource`·`manifest.priceSource` 로 기록. `daily_afterhours_fallback`·`minute_incomplete`·`minute_open_first` 는 `manifest.warnings` 경고. `DATA_SOURCES` 문구 갱신. `normalize_morning()` 노트 멱등화(재실행마다 `08:52 예상체결가 미수신…` 안내가 덧붙던 버그 수정).
+- `work/quant/fetch_incr.py`(재작성): 일일 증분 수집 = 일봉 append(새 날짜) + 분봉 15:30 정규장 덮어쓰기 + 태그·경고(종료 코드 5) + index_hist 갱신. `--dry-run`·`--skip-daily`·`--dates`·`--codes`.
+- `work/quant/apply_regular_minute.py`(신규): hist 에 분봉 정규장 OHLCV (재)적용/검증 CLI. `--dry-run`·`--compare-daily`(네이버 일봉 시간외 종가 대조).
+
+### 봉 출처 태그 (`work/quant/data/hist_source.json`)
+| 태그 | 의미 | 동작 |
+|---|---|---|
+| `minute_1530` | 분봉 15:30 정규장 확정 OHLCV | 정상 |
+| `daily_afterhours_fallback` | 분봉 조회 실패·미수신 | 기존 일봉 값 유지 + **경고** |
+| `minute_incomplete` | 분봉에 15:30 봉 없음(중간에 끊김) | 덮지 않음 + **경고** |
+| `minute_open_first` | 일봉 시가가 없어 분봉 첫 체결가로 시가 대체 | **경고** |
+| `prior_unconverted` | 분봉 보관 기간(약 6거래일) 이전 | 손대지 않음 · 한계 표기(limitNote) |
+
+- 이미 `minute_1530` 으로 검증된 봉은 재조회가 실패해도 유지(`keptPrev`).
+- 날짜별 `days[YYYYMMDD]` 에 `minute_1530`/`fallback`/`incomplete`/`openFirst`/`missing`/`keptPrev` 코드 목록, `window{from,to,days}`, `priorUnconvertedBefore`, `limitNote` 저장.
+
+### 2026-12-24 실측 검증 (라이브 재조회 · 1,348 hist 종목)
+- 분봉 15:30 정규장: **1,342종목 minute_1530** (유니버스 후보 1,267 = 12/24 복원분과 **차이 0행 same**, 나머지 75 = 유니버스 밖 우선주·ETF 등이던 봉을 정규장으로 교정).
+- `hist종가 = 분봉 15:30` **1,342/1,342 · 불일치 0** / 네이버 일봉(시간외) 종가 ≠ 정규장 **1,156종목** / 우연 일치 186 / **시간외 혼입(hist=일봉≠분봉) 0건**.
+- 폴백 3(000490·020560·348370 — 12/24 무거래 0원 봉), 15:30 봉 없음 3(003800·03473K·054800 — 15:18~15:19 마지막 체결, 값 유지·경고).
+- dry-run 재발행(로컬 사본 · `--no-push`)에서 `manifest.priceSource.baseDateTag = minute_1530`, `warnings` 에서 비에이치 잠정치 경고 사라짐(잔여: 12/24 08:52 예상체결가 미수신 10종목). data.js `pick.close` 10종목 ↔ hist 불일치 0, `validate_snapshot` 오류 0.
+- **run 21 대비 차이(사유 명시)**: 유니버스 밖 75종목의 12/16~12/24 봉이 정규장으로 교정되면서 `market.breadth` 가 above20 789→788 · above60 702→700 · above200 336→335 (64.9/57.8/27.7% → 64.9/57.6/27.6%) 로 아주 조금 바뀐다(다음 rebuild 때 반영). 추천 10종목·지수·성적표·quotes 는 불변.
+- 실제 `fetch_incr.py` 전체 실행(12/25): 1,348종목 · 일봉 새 봉 0 · 분봉 변경 0행 · 실패 0 · 148초(일봉+분봉 2요청/종목, workers 14). 태그 경고 142행(7거래일 합계, 대부분 무거래 저유동 종목 · 유니버스 후보는 극소수).
+
+### 테스트
+- `tests/test_pipeline.py` **103/103** (12/24 데이터로 바뀐 뒤 실패하던 7건을 픽스처 기준 동적 기대로 정리).
+- `tests/test_minute_regular.py`(신규) **17/17** — 분봉 파싱(정규장만·15:30 누적), 봉 덮어쓰기, incomplete 시 미덮기, 이전 검증 봉 유지, fallback 태그, `hist_source.json`, 잠정치 경고 억제, `manifest.priceSource` 경고, `naver_chart` 보정, `normalize_morning` 멱등.
+- `tests/verify_1225_sync.py` **326/326**.
+
+### 한계
+- 네이버 분봉 API는 `count` 와 무관하게 **최근 약 6거래일(롤링)** 만 돌려준다 → 그 이전 봉은 네이버 일봉 그대로(시간외 포함, `prior_unconverted · limitNote`). 하루라도 수집을 건너뛰면 그 전날은 되돌릴 수 없어, 매 거래일 저녁 반드시 수집해야 한다(캐시 `minute_regular/` 는 만료 전에 받아 둔 날짜를 보존).
+- 15:30 봉이 없는 저유동 종목은 덮지 않고 `minute_incomplete` 경고(47건 중 43건은 값이 같음 · 4건만 일봉 값과 차이).
+- `hist_source.json` 은 sweep 실행 시점 기준이다 — 12/16 은 79종목(구 12/24 복원 대상 밖)이 fallback.

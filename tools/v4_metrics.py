@@ -121,6 +121,18 @@ VERIFY_OHLCV = "OHLCV 결론: 단일 가격·거래량 지표 기반 변형 탐�
 _hist_memo = {}
 
 
+def _minute_source(code, date_ymd):
+    """hist 봉 출처 태그(minute_regular.hist_source.json) — 없으면 'unknown'."""
+    d = str(date_ymd or "").replace("-", "")
+    if not re.fullmatch(r"\d{8}", d):
+        return "unknown"
+    try:
+        import minute_regular as MR
+        return MR.source_of(code, d)
+    except Exception:
+        return "unknown"
+
+
 def _in_progress_bar(date_str, now=None):
     """오늘(KST) 15:30 전 진행 중인 일봉 봉인가 — 잠정치."""
     now = now or datetime.now(KST)
@@ -231,19 +243,26 @@ def hist(code, now=None):
             valid = bool(c) and not invalid
             if not c:
                 issues.append("유효한 일봉 없음")
-            suspect, suspect_reason = False, None
+            suspect, suspect_reason, suspect_suppressed = False, None, None
+            last_source = _minute_source(code, dates[-1] if dates else "")
             if len(c) >= 22:
                 avg20 = sum(v[-21:-1]) / 20.0
                 wick = (h[-1] - c[-1]) / c[-1] * 100.0 if c[-1] > 0 else 0.0
                 if avg20 > 0 and v[-1] >= HIST_SUSPECT_VOL_MULT * avg20 and wick >= HIST_SUSPECT_WICK_PCT:
-                    suspect = True
-                    suspect_reason = (f"마지막 봉({dates[-1]}) 잠정치 의심 — 거래량 {v[-1] / avg20:.1f}배 · "
-                                      f"(고가−종가)/종가 {wick:.1f}%")
-                    issues.append(suspect_reason + " · 확정 전 수치일 수 있음")
+                    reason = (f"마지막 봉({dates[-1]}) 잠정치 의심 — 거래량 {v[-1] / avg20:.1f}배 · "
+                              f"(고가−종가)/종가 {wick:.1f}%")
+                    if last_source == "minute_1530":
+                        # 15:30 분봉 정규장 확정으로 검증된 봉 — 큰 거래량·윗꼬리는 실제 마감 수치(잠정치 아님)
+                        suspect_suppressed = reason + " · 15:30 분봉 정규장 확정으로 확인(잠정치 아님)"
+                    else:
+                        suspect = True
+                        suspect_reason = reason
+                        issues.append(suspect_reason + " · 확정 전 수치일 수 있음")
             out = dict(dates=dates, o=o, h=h, l=l, c=c, v=v, valid=valid, issues=issues,
                        repaired=any(("중복" in x or "역순" in x or "비정상 가격" in x) for x in issues),
                        provisional=provisional, invalid=invalid,
-                       suspectLast=suspect, suspectReason=suspect_reason)
+                       suspectLast=suspect, suspectReason=suspect_reason,
+                       suspectSuppressed=suspect_suppressed, lastBarSource=last_source)
         except Exception:
             out = None
     if now is None:
@@ -263,7 +282,8 @@ def hist_until(code, base_date):
         return None
     k = keep[-1] + 1
     out = {key: h[key][:k] for key in ("dates", "o", "h", "l", "c", "v")}
-    for key in ("valid", "issues", "repaired", "provisional", "invalid", "suspectLast", "suspectReason"):
+    for key in ("valid", "issues", "repaired", "provisional", "invalid", "suspectLast", "suspectReason",
+                "suspectSuppressed", "lastBarSource"):
         if key in h:
             out[key] = h[key]
     return out
@@ -979,6 +999,10 @@ def attach(data, base_date=None, verbose=True, today=None):
                 else:
                     pick["dataIntegrity"] = {"status": "정상", "issues": [],
                                              "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"}
+                pick["dataIntegrity"]["lastBarSource"] = h.get("lastBarSource")
+                if h.get("suspectSuppressed"):
+                    # 15:30 분봉 정규장 확정으로 검증된 봉 — 잠정치 의심 경고를 억제하고 근거만 남긴다
+                    pick["dataIntegrity"]["suppressedNote"] = h.get("suspectSuppressed")
             pb = pullback(close, pick.get("change"), track, h)
             pick["pullbackEntry"] = pb
             stats["pullback"] += 1

@@ -154,6 +154,10 @@ class CloseTransitionTest(unittest.TestCase):
         _, d = load_fixture()
         d["meta"]["baseDate"] = "2026-12-09"
         d["meta"]["baseDateLabel"] = "12/9(수) 종가 기준"
+        # 아침 갭 로그의 관측 시각도 시나리오 기준일로 맞춘다(픽스처의 오늘 날짜 12/24 가 세션 판정을 덮지 않게)
+        if isinstance(d.get("morning"), dict):
+            d["morning"]["lastRun"] = "2026-12-09 08:52"
+            d["morning"]["date"] = "2026-12-09"
         # 현재 기준일 픽과 무관하게 B 1번 픽을 고정 종목(024110)으로 사용한다
         p = d["tracks"]["B"]["picks"][0]
         p["code"] = "024110"
@@ -588,7 +592,9 @@ class SnapshotSetAtomicityTest(unittest.TestCase):
         code_a = p["code"]
         p.pop("chart", None)
         # 2) 다른 종목 시세 누락 — 종목·인트라데이·다른 시세는 그대로, 0원 항목을 만들지 않는다
-        p2 = d["tracks"]["A"]["picks"][1]
+        #    (A·B 양쪽에 겹치는 종목을 지우면 누락 2건이 되므로 A 전용 종목을 고른다)
+        b_codes = {str(p.get("code")) for p in d["tracks"]["B"]["picks"]}
+        p2 = next(p for p in d["tracks"]["A"]["picks"] if str(p.get("code")) not in b_codes)
         code_b = p2["code"]
         d["quotes"].pop(code_b, None)
         cov = u.build_coverage(d)
@@ -767,6 +773,13 @@ class RiskStateMachineTest(unittest.TestCase):
         _, d = load_fixture()
         d.pop("riskState", None)
         d["meta"]["baseDate"] = "2026-12-07"
+        # 시나리오(12-07~12-10) 이후의 관측 시각이 섞이면 '낡은 시세' 판정이 깨진다 — 픽스처 관측을 12-07 로 고정
+        if isinstance(d.get("morning"), dict):
+            d["morning"]["lastRun"] = "2026-12-07 08:52"
+        d["intraday"] = {"asOf": "", "date": "", "label": "", "rows": []}
+        for q in (d.get("quotes") or {}).values():
+            if isinstance(q, dict):
+                q["observed_at"] = "2026-12-07T15:30:00+09:00"
         return d
 
     def _set_fresh_obs(self, d, date_str):
@@ -1665,6 +1678,9 @@ class EligibilityFreshnessFilterTest(unittest.TestCase):
                                  "asOf": "2026-12-20"} for _, p in all_picks}
         extra = {str(p["code"]): self._ok() for _, p in all_picks}
         b0 = d["tracks"]["B"]["picks"][0]
+        # 같은 종목이 Track A·B 양쪽에 있으면(중복 픽) 제외 건수도 2가 되므로 B 전용 종목을 고른다
+        a_codes = {str(p["code"]) for p in d["tracks"]["A"]["picks"]}
+        b0 = next(p for p in d["tracks"]["B"]["picks"] if str(p["code"]) not in a_codes)
         code0, name0 = str(b0["code"]), b0["name"]
         extra[code0] = self._ok(investmentWarning=True)
         s = ELIG.attach_eligibility(d, universe=uni, extra=extra, today=self.TODAY)
@@ -2026,7 +2042,8 @@ class SessionPriceLeakTest(unittest.TestCase):
         self.assertIsNotNone(h)
         self.assertEqual(h.get("valid"), False)
         self.assertIn("closeMismatch", h)
-        self.assertEqual(h["closeMismatch"]["histClose"], 3775.0)
+        hc_expected = V.hist_until("018880", "2026-12-21")["c"][-1]
+        self.assertEqual(h["closeMismatch"]["histClose"], hc_expected)
         self.assertTrue(any("확정종가 교차검증 실패" in x for x in h["issues"]))
 
     def test_old_intraday_rows_cleared_on_publish(self):
@@ -2133,8 +2150,14 @@ class SummaryTwoAxesTest(unittest.TestCase):
         nxt = datetime.fromisoformat(s["nextUpdateAt"])
         exp = datetime.fromisoformat(s["expiresAt"])
         self.assertGreater(exp, nxt)
-        self.assertEqual(nxt.strftime("%Y-%m-%d %H:%M"), "2026-12-23 08:52")
-        self.assertEqual(exp.strftime("%Y-%m-%d %H:%M"), "2026-12-23 17:55")  # 다음 거래일 저녁 재분석 시각
+        # 기대값은 픽스처의 meta.nextRuns(가장 이른 미완료 점검) 와 만료 규칙에서 동적으로 계산한다
+        ref = datetime.fromisoformat(d["meta"]["baseDate"] + "T00:00:00+09:00")
+        runs = [r for r in (d["meta"].get("nextRuns") or [])
+                if isinstance(r, dict) and r.get("when") and r.get("status") != "done"]
+        whens = sorted(x for x in (u._parse_next_when(r["when"], ref) for r in runs) if x)
+        self.assertTrue(whens, "다음 점검 예정(nextRuns)이 있어야 합니다")
+        self.assertEqual(nxt, whens[0])
+        self.assertEqual(exp, u.freshness_expiry(d["meta"]["baseDate"], d["meta"], whens[0]))
         self.assertIn("거래일", s.get("expiresRule", ""))
 
     def test_freshness_expiry_uses_next_trading_day_and_evening_clock(self):
@@ -2246,9 +2269,13 @@ class CohortSensitivityTest(unittest.TestCase):
         for h in d.get("history") or []:
             h.pop("sensitivity", None)
         u.attach_cohort_sensitivity(d)
-        for h in d.get("history") or []:
-            if h.get("date") != "2026-12-21":
-                self.assertNotIn("sensitivity", h, h.get("date"))
+        base = d["meta"]["baseDate"]
+        latest = [h for h in d["history"] if h.get("date") == base]
+        self.assertTrue(latest, "현재 기준일 항목이 history 에 있어야 합니다")
+        # 다음 거래일 근거(postReview·review.returns·뒤 날짜 quotes)가 없는 최신 항목에는 민감도를 만들지 않는다
+        self.assertNotIn("sensitivity", latest[-1], base)
+        # 근거가 있는 과거 항목은 계산된다(함수 자체가 죽지 않음)
+        self.assertTrue(any(isinstance(h.get("sensitivity"), dict) for h in d["history"]))
 
     def test_sensitivity_survives_when_postreview_rotates(self):
         _, d = load_fixture()
