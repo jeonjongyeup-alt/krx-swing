@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=f7b82689">
+<link rel="stylesheet" href="style.css?v=77a9e93d">
 </head>
 <body>
 
@@ -96,7 +96,7 @@
           </li>
           <li class="tl-row tl-row-link">
             <button type="button" class="tl-link" id="todayStocksLink" aria-controls="view-stocks">
-              <span class="tl-k tl-k-main" id="todayStocksLabel">검사한 종목 5개 (모두 제외)</span>
+              <span class="tl-k tl-k-main" id="todayStocksLabel">검증용 추천 목록 보기</span>
               <span class="tl-go" aria-hidden="true">›</span>
             </button>
           </li>
@@ -104,15 +104,31 @@
       </div>
     </section>
 
-    <!-- ============================ 종목 탭 — 검사한 종목 5개 (가나다순 · 순번 없음) ============================ -->
+    <!-- ============================ 종목 탭 — 기준일 · 검증용 추천 목록 (Track A TOP 5 / Track B TOP 5) ============================ -->
     <section class="view" id="view-stocks" role="tabpanel" aria-labelledby="bn-stocks" hidden>
       <div class="subwrap">
-        <h2 class="view-title" id="stocksTitle">검사한 종목 5개 (모두 제외)</h2>
-        <p class="stocks-intro" id="stocksIntro">사라는 뜻이 아니에요. 확인 못 한 종목은 제외했어요.</p>
-        <ul class="stock-list" id="stockList"></ul>
+        <h2 class="view-title" id="stocksTitle">검증용 추천 목록</h2>
+        <p class="stocks-intro" id="stocksIntro">사라는 뜻이 아니에요. 규칙으로 고른 검증용 목록이에요. Track A는 비교용, Track B는 관찰용이에요.</p>
+        <div class="pick-groups">
+          <section class="pick-group" id="groupA" data-track="A" aria-label="Track A TOP 5">
+            <div class="group-head">
+              <h3 class="group-title">Track A TOP 5 <span class="group-role">비교 관찰군 · 손절 -5%</span></h3>
+              <span class="group-next">다음 확인</span>
+            </div>
+            <ul class="stock-list" id="stockListA"></ul>
+          </section>
+          <section class="pick-group" id="groupB" data-track="B" aria-label="Track B TOP 5">
+            <div class="group-head">
+              <h3 class="group-title">Track B TOP 5 <span class="group-role">관찰 트랙 · 손절 -7%</span></h3>
+              <span class="group-next">다음 확인</span>
+            </div>
+            <ul class="stock-list" id="stockListB"></ul>
+          </section>
+        </div>
+        <p class="stocks-foot" id="stocksFoot">[매수 금지 · 검증 전용] 두 목록 모두 매수 추천이 아니라 규칙 검증용 기록이에요.</p>
         <div class="compare-foot">
-          <p class="compare-note" id="stocksCompareNote">비교 관찰군 · 검사한 종목 5개와 다른 묶음</p>
-          <button type="button" class="more-link" id="stocksMore">비교 종목 5개 (모두 제외) 보기 ›</button>
+          <p class="compare-note" id="stocksCompareNote">점수·근거·교체 이력은 여기 있어요</p>
+          <button type="button" class="more-link" id="stocksMore">Track A·B 상세 카드 보기 ›</button>
         </div>
       </div>
     </section>
@@ -173,8 +189,8 @@
           <li class="menu-item">
             <button type="button" class="menu-row" data-more="compare" id="moreBtn-compare">
               <span class="menu-txt">
-                <b class="menu-name" id="moreName-compare">비교 종목 5개 (모두 제외)</b>
-                <span class="menu-sub" id="moreSub-compare">비교 관찰군 · 검사한 종목 5개와 다른 묶음</span>
+                <b class="menu-name" id="moreName-compare">Track A·B 상세 카드</b>
+                <span class="menu-sub" id="moreSub-compare">점수·근거·교체 이력·종목 조회</span>
               </span>
               <svg class="menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
@@ -236,8 +252,8 @@
           <!-- 5) 비교 종목 5개 — Track A 비교 관찰군 + A/B 전문가 상세 -->
           <section class="more-panel" id="mpanel-compare" data-panel="compare" aria-label="비교 종목 5개" hidden>
             <div class="sec-head" id="compareHead">
-              <h3 id="compareHeadTitle">비교 종목 5개 (모두 제외) — Track A 비교 관찰군</h3>
-              <p id="compareHeadSub">비교 관찰군 · 검사한 종목 5개와 다른 묶음. Track A(비교 관찰군)와 Track B(관찰 트랙)를 같은 체결 가정으로 나란히 봅니다.</p>
+              <h3 id="compareHeadTitle">Track A·B 상세 카드 — Track A 비교 관찰군 · Track B 관찰 트랙</h3>
+              <p id="compareHeadSub">Track A(비교 관찰군)와 Track B(관찰 트랙)를 같은 체결 가정으로 나란히 봅니다. 교체·이슈·종목 조회도 여기 있어요.</p>
             </div>
             <div id="compareBox"></div>
             <form class="lookup" id="lookupForm" role="search" autocomplete="off">
@@ -312,7 +328,7 @@
 </div>
 <div id="hintPop" class="hint-pop" role="tooltip" hidden></div>
 
-<script src="data.js?v=a203074b"></script>
-<script src="app.js?v=a276fb2e"></script>
+<script src="data.js?v=be75aaf5"></script>
+<script src="app.js?v=3a5983dd"></script>
 </body>
 </html>

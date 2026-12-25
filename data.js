@@ -15,8 +15,8 @@ window.KRX_DATA = {
     "subtitle": "Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)",
     "baseDate": "2026-12-24",
     "baseDateLabel": "12/24(목) 종가 기준",
-    "updatedAt": "2026-12-24T18:18:50+09:00",
-    "updatedLabel": "2026-12-24 18:18 갱신",
+    "updatedAt": "2026-12-25T10:44:01+09:00",
+    "updatedLabel": "2026-12-25 10:44 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -3720,7 +3720,7 @@ window.KRX_DATA = {
       "label": "Track B",
       "name": "C + KOSPI 20일선 상회 필터 (모의 관찰)",
       "status": "active",
-      "statusLabel": "12/21 종가 기준 TOP 5 재계산(C + KOSPI 20SMA 상회 · 모의 관찰)",
+      "statusLabel": "12/24 종가 기준 TOP 5 확정(C + KOSPI 20SMA 상회 · 모의 관찰)",
       "eta": "12/28(월) 08:52 시초가 갭 점검 예정",
       "etaNote": "KOSPI 20일선 상회(+0.72%, 진입 허용) · 필터 통과 후보 22건에서 4축 점수→20일 평균 거래대금→종목코드 순 TOP 5(동일 섹터 최대 2종목, 충돌 없음) · 모의 관찰 · 매수 금지.",
       "rule": {
@@ -7480,7 +7480,7 @@ window.KRX_DATA = {
         ],
         "note": "하루 중앙값 18건(최대 81건) 규모의 점수 풀에서 동점·정렬 규칙(4축 점수 → 20일 평균 거래대금 → 종목코드)에 따른 TOP 5 선별 · 500억 초과는 허용하되 구간 태그로 분리 집계"
       },
-      "baseStatusLabel": "12/21 종가 기준 TOP 5 재계산(C + KOSPI 20SMA 상회 · 모의 관찰)",
+      "baseStatusLabel": "12/24 종가 기준 TOP 5 확정(C + KOSPI 20SMA 상회 · 모의 관찰)",
       "entryBlocked": false,
       "entryStatus": "진입 허용",
       "picksExposed": true,
@@ -7512,7 +7512,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7526,7 +7526,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7540,7 +7540,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7554,7 +7554,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7568,7 +7568,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7582,7 +7582,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7596,7 +7596,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7610,7 +7610,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7624,7 +7624,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7638,7 +7638,7 @@ window.KRX_DATA = {
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       }
     ],
@@ -11426,9 +11426,9 @@ window.KRX_DATA = {
       },
       "sensitivity": {
         "signalAt": "2026-12-22T15:30:00+09:00",
-        "evalAt": "2026-12-24T15:30:00+09:00",
-        "evalDate": "2026-12-24",
-        "priceBasis": "2026-12-22 확정종가 → 2026-12-24 확정종가 (종가→종가, 비용 전)",
+        "evalAt": "2026-12-23T15:30:00+09:00",
+        "evalDate": "2026-12-23",
+        "priceBasis": "2026-12-22 확정종가 → 2026-12-23 확정종가 (종가→종가, 비용 전)",
         "source": "history.review.returns",
         "scope": "추천 종목 단순 평균(체결 규칙·손절 미적용, 종가→종가) — 민감도 진단용",
         "costAssumption": {
@@ -11548,7 +11548,8 @@ window.KRX_DATA = {
             }
           }
         }
-      }
+      },
+      "evalDate": "2026-12-23"
     },
     {
       "date": "2026-12-23",
@@ -11971,7 +11972,8 @@ window.KRX_DATA = {
             }
           }
         }
-      }
+      },
+      "evalDate": "2026-12-24"
     },
     {
       "date": "2026-12-24",
@@ -12626,16 +12628,16 @@ window.KRX_DATA = {
       "label": "12/21(월) 장 마감 시세"
     },
     "001450": {
-      "close_price": 45700,
-      "close_observed_at": "2026-12-23T15:30:00+09:00",
-      "close_date": "2026-12-23",
-      "close_label": "12/23(수) 장 마감 시세",
-      "price": 45700,
+      "close_price": 45150,
+      "close_observed_at": "2026-12-24T15:30:00+09:00",
+      "close_date": "2026-12-24",
+      "close_label": "12/24(목) 장 마감 시세",
+      "price": 45150,
       "source": "picks",
       "session": "close",
-      "observed_at": "2026-12-23T15:30:00+09:00",
-      "date": "2026-12-23",
-      "label": "12/23(수) 장 마감 시세"
+      "observed_at": "2026-12-24T15:30:00+09:00",
+      "date": "2026-12-24",
+      "label": "12/24(목) 장 마감 시세"
     },
     "010140": {
       "close_price": 16060,
@@ -12650,16 +12652,16 @@ window.KRX_DATA = {
       "label": "12/21(월) 장 마감 시세"
     },
     "211270": {
-      "close_price": 13930,
-      "close_observed_at": "2026-12-23T15:30:00+09:00",
-      "close_date": "2026-12-23",
-      "close_label": "12/23(수) 장 마감 시세",
-      "price": 13930,
+      "close_price": 13950,
+      "close_observed_at": "2026-12-24T15:30:00+09:00",
+      "close_date": "2026-12-24",
+      "close_label": "12/24(목) 장 마감 시세",
+      "price": 13950,
       "source": "picks",
       "session": "close",
-      "observed_at": "2026-12-23T15:30:00+09:00",
-      "date": "2026-12-23",
-      "label": "12/23(수) 장 마감 시세"
+      "observed_at": "2026-12-24T15:30:00+09:00",
+      "date": "2026-12-24",
+      "label": "12/24(목) 장 마감 시세"
     },
     "452430": {
       "close_price": 33400,
@@ -12722,16 +12724,16 @@ window.KRX_DATA = {
       "label": "12/22(화) 장 마감 시세"
     },
     "375500": {
-      "close_price": 51600,
-      "close_observed_at": "2026-12-23T15:30:00+09:00",
-      "close_date": "2026-12-23",
-      "close_label": "12/23(수) 장 마감 시세",
-      "price": 51600,
+      "close_price": 51200,
+      "close_observed_at": "2026-12-24T15:30:00+09:00",
+      "close_date": "2026-12-24",
+      "close_label": "12/24(목) 장 마감 시세",
+      "price": 51200,
       "source": "picks",
       "session": "close",
-      "observed_at": "2026-12-23T15:30:00+09:00",
-      "date": "2026-12-23",
-      "label": "12/23(수) 장 마감 시세"
+      "observed_at": "2026-12-24T15:30:00+09:00",
+      "date": "2026-12-24",
+      "label": "12/24(목) 장 마감 시세"
     },
     "326030": {
       "close_price": 88200,
@@ -12758,64 +12760,64 @@ window.KRX_DATA = {
       "label": "12/24(목) 장 마감 시세"
     },
     "038500": {
-      "close_price": 7340,
-      "close_observed_at": "2026-12-23T15:30:00+09:00",
-      "close_date": "2026-12-23",
-      "close_label": "12/23(수) 장 마감 시세",
-      "price": 7340,
+      "close_price": 7180,
+      "close_observed_at": "2026-12-24T15:30:00+09:00",
+      "close_date": "2026-12-24",
+      "close_label": "12/24(목) 장 마감 시세",
+      "price": 7180,
       "source": "picks",
       "session": "close",
-      "observed_at": "2026-12-23T15:30:00+09:00",
-      "date": "2026-12-23",
-      "label": "12/23(수) 장 마감 시세"
+      "observed_at": "2026-12-24T15:30:00+09:00",
+      "date": "2026-12-24",
+      "label": "12/24(목) 장 마감 시세"
     },
     "006040": {
-      "close_price": 40100,
-      "close_observed_at": "2026-12-23T15:30:00+09:00",
-      "close_date": "2026-12-23",
-      "close_label": "12/23(수) 장 마감 시세",
-      "price": 40100,
+      "close_price": 40500,
+      "close_observed_at": "2026-12-24T15:30:00+09:00",
+      "close_date": "2026-12-24",
+      "close_label": "12/24(목) 장 마감 시세",
+      "price": 40500,
       "source": "picks",
       "session": "close",
-      "observed_at": "2026-12-23T15:30:00+09:00",
-      "date": "2026-12-23",
-      "label": "12/23(수) 장 마감 시세"
+      "observed_at": "2026-12-24T15:30:00+09:00",
+      "date": "2026-12-24",
+      "label": "12/24(목) 장 마감 시세"
     },
     "010130": {
-      "close_price": 1081000,
-      "close_observed_at": "2026-12-23T15:30:00+09:00",
-      "close_date": "2026-12-23",
-      "close_label": "12/23(수) 장 마감 시세",
-      "price": 1081000,
+      "close_price": 981000,
+      "close_observed_at": "2026-12-24T15:30:00+09:00",
+      "close_date": "2026-12-24",
+      "close_label": "12/24(목) 장 마감 시세",
+      "price": 981000,
       "source": "picks",
       "session": "close",
-      "observed_at": "2026-12-23T15:30:00+09:00",
-      "date": "2026-12-23",
-      "label": "12/23(수) 장 마감 시세"
+      "observed_at": "2026-12-24T15:30:00+09:00",
+      "date": "2026-12-24",
+      "label": "12/24(목) 장 마감 시세"
     },
     "003550": {
-      "close_price": 106500,
-      "close_observed_at": "2026-12-23T15:30:00+09:00",
-      "close_date": "2026-12-23",
-      "close_label": "12/23(수) 장 마감 시세",
-      "price": 106500,
+      "close_price": 108100,
+      "close_observed_at": "2026-12-24T15:30:00+09:00",
+      "close_date": "2026-12-24",
+      "close_label": "12/24(목) 장 마감 시세",
+      "price": 108100,
       "source": "picks",
       "session": "close",
-      "observed_at": "2026-12-23T15:30:00+09:00",
-      "date": "2026-12-23",
-      "label": "12/23(수) 장 마감 시세"
+      "observed_at": "2026-12-24T15:30:00+09:00",
+      "date": "2026-12-24",
+      "label": "12/24(목) 장 마감 시세"
     },
     "204320": {
-      "close_price": 45500,
-      "close_observed_at": "2026-12-23T15:30:00+09:00",
-      "close_date": "2026-12-23",
-      "close_label": "12/23(수) 장 마감 시세",
-      "price": 45500,
+      "close_price": 46200,
+      "close_observed_at": "2026-12-24T15:30:00+09:00",
+      "close_date": "2026-12-24",
+      "close_label": "12/24(목) 장 마감 시세",
+      "price": 46200,
       "source": "picks",
       "session": "close",
-      "observed_at": "2026-12-23T15:30:00+09:00",
-      "date": "2026-12-23",
-      "label": "12/23(수) 장 마감 시세"
+      "observed_at": "2026-12-24T15:30:00+09:00",
+      "date": "2026-12-24",
+      "label": "12/24(목) 장 마감 시세"
     },
     "090460": {
       "close_price": 19900,
@@ -13108,16 +13110,16 @@ window.KRX_DATA = {
   },
   "manifest": {
     "schemaVersion": 4,
-    "run_id": 20,
-    "snapshot_id": "20261224T181850-r20-493e08",
-    "generatedAt": "2026-12-24T18:18:50+09:00",
+    "run_id": 21,
+    "snapshot_id": "20261225T104401-r21-38e849",
+    "generatedAt": "2026-12-25T10:44:01+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-24",
     "baseDateLabel": "12/24(목) 종가 기준",
     "session": "close",
     "sessionLabel": "종가 확정",
     "sessionAsOf": "2026-12-24T15:30:00+09:00",
-    "updatedAt": "2026-12-24T18:18:50+09:00",
+    "updatedAt": "2026-12-25T10:44:01+09:00",
     "status": "partial",
     "partial": true,
     "stale": false,
@@ -13157,8 +13159,7 @@ window.KRX_DATA = {
       "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
     ],
     "warnings": [
-      "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
-      "A 비에이치(090460) 일봉 무결성: 마지막 봉(2026-12-24) 잠정치 의심 — 거래량 26.0배 · (고가−종가)/종가 2.5% · 확정 전 수치일 수 있음"
+      "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)"
     ],
     "coverage": {
       "total": 10,
@@ -13287,23 +13288,16 @@ window.KRX_DATA = {
         "openTime": "09:00"
       },
       "charts": {
-        "skipped": false,
+        "skipped": true,
         "changed": 0,
         "failed": 0
       },
       "v4": {
-        "skipped": false,
-        "ok": true,
-        "eligibility": {
-          "passed": 10,
-          "excluded": 0,
-          "unverified": 0,
-          "removed": 0,
-          "entryBlocked": 0
-        }
+        "skipped": true,
+        "ok": null
       },
       "quotes": {
-        "changed": 9,
+        "changed": 0,
         "staleIgnored": 0,
         "outsideSessionIgnored": 0,
         "codes": 58
@@ -13319,7 +13313,7 @@ window.KRX_DATA = {
         "total": 10
       },
       "sensitivity": {
-        "changed": 2,
+        "changed": 0,
         "computed": [
           "2026-12-21",
           "2026-12-22",
@@ -13335,7 +13329,7 @@ window.KRX_DATA = {
         "resume_blocked": false,
         "resume_block_reason": null,
         "transitions": 0,
-        "snapshot_id": "20261224T181850-r20-493e08"
+        "snapshot_id": "20261225T104401-r21-38e849"
       }
     },
     "validation": {
@@ -13353,11 +13347,11 @@ window.KRX_DATA = {
       "halt_reason": null,
       "resumeCooldownDays": 10,
       "transitions": 0,
-      "snapshot_id": "20261224T181850-r20-493e08"
+      "snapshot_id": "20261225T104401-r21-38e849"
     }
   },
-  "snapshot_id": "20261224T181850-r20-493e08",
-  "run_id": 20,
+  "snapshot_id": "20261225T104401-r21-38e849",
+  "run_id": 21,
   "riskState": {
     "schemaVersion": 2,
     "model": "split-peak-hysteresis-v3",
@@ -13416,9 +13410,9 @@ window.KRX_DATA = {
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261224T181850-r20-493e08",
+    "snapshot_id": "20261225T104401-r21-38e849",
     "initialized_at": "2026-12-22T10:10:39+09:00",
-    "last_evaluated_at": "2026-12-24T18:18:50+09:00",
+    "last_evaluated_at": "2026-12-25T10:44:01+09:00",
     "last_evaluation_date": "2026-12-24",
     "evaluated_trades": 0,
     "resume_guard": {
@@ -13427,7 +13421,7 @@ window.KRX_DATA = {
       "required_date": null,
       "latest_observation_at": "2026-12-24T15:30:00+09:00",
       "latest_observation_date": "2026-12-24",
-      "checked_at": "2026-12-24T18:18:50+09:00"
+      "checked_at": "2026-12-25T10:44:01+09:00"
     },
     "transitions": []
   },
@@ -13514,7 +13508,7 @@ window.KRX_DATA = {
   },
   "summary": {
     "schemaVersion": 2,
-    "dataVersion": "20261224T181850-r20-493e08",
+    "dataVersion": "20261225T104401-r21-38e849",
     "asOf": "2026-12-24T15:30:00+09:00",
     "nextUpdateAt": "2026-12-28T08:52:00+09:00",
     "expiresAt": "2026-12-28T17:55:00+09:00",

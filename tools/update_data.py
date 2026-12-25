@@ -1133,7 +1133,14 @@ def attach_cohort_sensitivity(data):
             raw = _cohort_returns_from_review(entry)
             if raw:
                 source = "history.review.returns"
-                eval_date = str(entry.get("evalDate") or "")[:10] or base or None
+                ed = str(entry.get("evalDate") or "")[:10]
+                if not ed:
+                    # 2026-12-25: evalDate 가 비면 기준일(base=오늘)이 아니라 그 추천일의 다음 거래일로 둔다.
+                    try:
+                        ed = _add_business_days(d, 1) or ""
+                    except Exception:
+                        ed = ""
+                eval_date = ed or None
         if raw is None:
             raw, ed = _cohort_returns_from_quotes(data, entry)
             if raw:

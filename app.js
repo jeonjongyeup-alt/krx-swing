@@ -3465,13 +3465,38 @@
       .sort(function (a, b) { return String(a.date) < String(b.date) ? 1 : -1; });
   }
 
+  /* 2026-12-25: 성적표는 '직전 추천 → 다음 거래일 성적'(평가 완료된 가장 최근 기준일)을 기본으로 보여 준다.
+     기준일 당일 추천은 아직 평가 전이라 기본 선택에서 뺀다. */
+  function histEntryJudged(entry) {
+    var rv = (entry || {}).review || {};
+    if (rv.A || rv.B) return true;
+    return !!sensOf(entry);
+  }
+  function histEntryEvalDate(entry) {
+    var sn = sensOf(entry);
+    if (sn && sn.evalDate) return String(sn.evalDate).slice(0, 10);
+    if (entry && entry.evalDate) return String(entry.evalDate).slice(0, 10);
+    return "";
+  }
+  function isoMdWd(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || "").slice(0, 10));
+    if (!m) return String(iso || "");
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (isNaN(d.getTime())) return Number(m[2]) + "/" + Number(m[3]);
+    return Number(m[2]) + "/" + Number(m[3]) + "(" + ["일", "월", "화", "수", "목", "금", "토"][d.getDay()] + ")";
+  }
+  function histLatestJudged(list) {
+    for (var i = 0; i < list.length; i++) if (histEntryJudged(list[i])) return list[i];
+    return null;
+  }
   function histSelected() {
     var list = histList();
     if (!list.length) return null;
     var want = "";
     try { want = localStorage.getItem(HIST_KEY) || ""; } catch (e) {}
     for (var i = 0; i < list.length; i++) if (String(list[i].date) === want) return list[i];
-    return list[0];
+    var lj = histLatestJudged(list);
+    return lj || list[0];
   }
 
   function sensOf(entry) {
@@ -3493,6 +3518,8 @@
       });
       evalDate = String(sens.evalDate || "");
     }
+    var judgedEntry = histEntryJudged(entry);
+    var isBaseEntry = String((entry || {}).date || "") === String(((D.meta || {}).baseDate) || "");
     return (t.picks || []).map(function (p) {
       var code = String(p.code || "");
       var q = quoteFor(code) || {};
@@ -3502,6 +3529,11 @@
       var target = Number(p.target) || 0;
       var ret = (cur && base) ? (cur / base - 1) * 100 : null;
       var qLabel = q.label || q.date || "";
+      if (!judgedEntry && isBaseEntry) {
+        /* 기준일 당일 추천은 아직 평가 전 — 현재가=기준가라 0.00%/-0.30%로 보이면 오해라서 '평가 전'으로 둔다 */
+        return { p: p, cur: base, base: base, stop: stop, target: target, ret: null,
+                 verdict: "평가 전", qLabel: "아직 평가 전" };
+      }
       /* 확정 종가 기준 민감도 진단이 있으면 그 수익률을 그대로 쓴다(다음 거래일 확정종가) */
       if (sret && Object.prototype.hasOwnProperty.call(sret, code)) {
         ret = sret[code];
@@ -3522,7 +3554,7 @@
     var out = {};
     ["A", "B"].forEach(function (tk) {
       var rows = histRowsFor(entry, tk);
-      var agg = { n: rows.length, hit: 0, stop: 0, sum: 0, cnt: 0, rows: rows, judged: false,
+      var agg = { n: rows.length, hit: 0, stop: 0, sum: 0, cnt: 0, rows: rows, judged: histEntryJudged(entry),
                   pos: 0, neg: 0, pos35: 0, neg35: 0, netWin: 0 };
       rows.forEach(function (r) {
         if (r.verdict === "목표 도달") agg.hit++;
@@ -3721,11 +3753,25 @@
     }
 
     var sel = histSelected();
+    var histJudged = histEntryJudged(sel);
+    var histEvalDate = histEntryEvalDate(sel);
+    var histLatest = histLatestJudged(list);
+    var histIsLatest = !!(histLatest && sel && String(histLatest.date) === String(sel.date));
+    var histRange = isoMdWd(sel.date) + (histEvalDate ? " → " + isoMdWd(histEvalDate) : "");
+    var histHeadTitle = histJudged
+      ? ("📅 " + (histIsLatest ? "직전 추천" : "추천") + "(" + histRange + ") 성적")
+      : ("📅 " + isoMdWd(sel.date) + " 추천 · 평가 전");
+    var histRoleNote = histJudged
+      ? ('지금 보는 건 <b>' + esc(isoMdWd(sel.date)) + ' 추천 → ' + esc(isoMdWd(histEvalDate) || "다음 거래일") +
+         ' 성적</b>이에요. 지금 기준(<b>' + esc(baseDayLabel()) + '</b>) 추천 목록은 <b>종목</b> 탭에 있어요.')
+      : ('<b>' + esc(isoMdWd(sel.date)) + ' 추천 성적은 아직 없어요</b> — 다음 거래일 종가가 나오면 매겨져요. ' +
+         (histLatest ? ('직전 성적은 기준일을 <b>' + esc(isoMdWd(histLatest.date)) + '</b>로 골라 주세요.') : ''));
     var opts = list.map(function (e) {
       var s = histStats(e);
+      var ej = histEntryJudged(e);
       return '<option value="' + esc(e.date) + '"' + (sel && sel.date === e.date ? " selected" : "") + '>' +
         esc(e.date) + " · " + esc(e.label || "") + " · A " + s.A.n + "건" +
-        (s.B.n ? " / B " + s.B.n + "건" : "") + " · " + esc(e.status || "진행중") + '</option>';
+        (s.B.n ? " / B " + s.B.n + "건" : "") + " · " + esc(ej ? (e.status || "완료") : "평가 전") + '</option>';
     }).join("");
 
     var st = histStats(sel);
@@ -3863,25 +3909,26 @@
 
     var kA = st.A, kB = st.B;
     var kpiHtml =
-      '<div class="kpi"><div class="k">Track A ' + roleBadge("A", true) + ' 적중률</div><div class="v num ok">' + rateOf(kA) + '</div>' +
-        '<div class="s">' + kA.hit + '/' + kA.n + ' 목표 도달</div></div>' +
+      '<div class="kpi"><div class="k">Track A ' + roleBadge("A", true) + ' 적중률</div><div class="v num ok">' + (histJudged ? rateOf(kA) : "—") + '</div>' +
+        '<div class="s">' + (histJudged ? (kA.hit + '/' + kA.n + ' 목표 도달') : '아직 평가 전') + '</div></div>' +
       '<div class="kpi"><div class="k">Track A ' + roleBadge("A", true) + ' 평균</div><div class="v num ' + signCls(kA.avg) + '">' +
-        (kA.avg === null ? "—" : pct(kA.avg)) + '</div><div class="s">현재가 기준 · 비용후 ' + (kA.avgNet === null ? "—" : pct(kA.avgNet)) + ' (0.30%)</div></div>' +
-      '<div class="kpi"><div class="k">Track B ' + roleBadge("B", true) + ' 적중률</div><div class="v num ok">' + rateOf(kB) + '</div>' +
-        '<div class="s">' + (kB.n ? kB.hit + '/' + kB.n + ' 목표 도달' : '추천 없음') + '</div></div>' +
+        (kA.avg === null ? "—" : pct(kA.avg)) + '</div><div class="s">' + (histJudged ? ('현재가 기준 · 비용후 ' + (kA.avgNet === null ? "—" : pct(kA.avgNet)) + ' (0.30%)') : '다음 거래일 종가로 매겨요') + '</div></div>' +
+      '<div class="kpi"><div class="k">Track B ' + roleBadge("B", true) + ' 적중률</div><div class="v num ok">' + (histJudged ? rateOf(kB) : "—") + '</div>' +
+        '<div class="s">' + (histJudged ? (kB.n ? kB.hit + '/' + kB.n + ' 목표 도달' : '추천 없음') : '아직 평가 전') + '</div></div>' +
       '<div class="kpi"><div class="k">Track B ' + roleBadge("B", true) + ' 평균</div><div class="v num ' + signCls(kB.avg) + '">' +
-        (kB.avg === null ? "—" : pct(kB.avg)) + '</div><div class="s">현재가 기준 · 비용후 ' + (kB.avgNet === null ? "—" : pct(kB.avgNet)) + ' (0.30%)</div></div>';
+        (kB.avg === null ? "—" : pct(kB.avg)) + '</div><div class="s">' + (histJudged ? ('현재가 기준 · 비용후 ' + (kB.avgNet === null ? "—" : pct(kB.avgNet)) + ' (0.30%)') : '다음 거래일 종가로 매겨요') + '</div></div>';
 
     box.innerHTML =
       verifyBannerHtml() +
       '<div class="card">' +
-        '<div class="card-head"><h2>📅 과거 추천 성적표</h2><span class="aside">누적 ' + list.length + '개 기준일</span></div>' +
+        '<div class="card-head"><h2 id="histTitle">' + esc(histHeadTitle) + '</h2><span class="aside">누적 ' + list.length + '개 기준일</span></div>' +
         '<div class="hist-tools">' +
           '<select id="histDate" aria-label="기준일 선택">' + opts + '</select>' +
-          '<span class="pill sm acc">' + esc(sel.status || "진행중") + '</span>' +
+          '<span class="pill sm acc">' + esc(histJudged ? (sel.status || "진행중") : "평가 전") + '</span>' +
         '</div>' +
+        '<p class="hist-role" id="histRole">' + histRoleNote + '</p>' +
         '<div class="kpis">' + kpiHtml + '</div>' +
-        '<div class="sec-title">' + esc(sel.date) + ' 추천 종목 · 현재가 기준 판정</div>' +
+        '<div class="sec-title" id="histSecTitle">' + esc(isoMdWd(sel.date) + " 추천 종목" + (histJudged ? (histEvalDate ? " → " + isoMdWd(histEvalDate) + " 확정종가 기준 성적" : " 성적") : " · 아직 평가 전 (성적 아님)")) + '</div>' +
         '<div class="tbl-wrap"><table class="min hist-tbl"><thead><tr>' +
           '<th>종목 · 목표/손절</th><th class="r">기준가</th><th class="r">현재가 · 수익률</th><th class="c">판정</th>' +
         '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>' +
@@ -4318,7 +4365,7 @@
   var SUMMARY_SCHEMA_EXPECTED = 2;     /* data.js summary.schemaVersion 기대값 — 다르면 '미확인' */
   var MORE_PANELS = ["history", "records", "criteria", "status", "compare"];
   var MORE_TITLES = { history: "성적표", records: "지난 검사 기록", criteria: "검사 기준",
-                      status: "데이터 상태", compare: "비교 종목 5개" };
+                      status: "데이터 상태", compare: "Track A·B 상세 카드" };
   var VIEW_SCROLL = {};                /* 주 탭별 마지막 스크롤 위치 */
   var MORE_STATE = { open: null, pushed: false, hubScroll: 0, lastMenu: null };
   var STATE_TICK = null;
@@ -4572,26 +4619,23 @@
     var list = (A.picks || []).slice(0, 5);
     var n = list.length, excluded = 0;
     list.forEach(function (p) { if (comparePickExcluded(p)) excluded++; });
-    var tag = "";
-    if (n && excluded === n) tag = "모두 제외";
-    else if (excluded > 0) tag = excluded + "개 제외";
-    return { n: n, excluded: excluded, tag: tag,
-             label: "비교 종목 5개" + (tag ? " (" + tag + ")" : "") };
+    return { n: n, excluded: excluded, tag: "",
+             label: "Track A·B 상세 카드" };
   }
   function renderCompareLabels() {
     var c = comparePicksInfo();
     var mn = document.getElementById("moreName-compare");
     if (mn) mn.textContent = c.label;
     var ms = document.getElementById("moreSub-compare");
-    if (ms) ms.textContent = "비교 관찰군 · 검사한 종목 5개와 다른 묶음";
+    if (ms) ms.textContent = "점수·근거·교체 이력·종목 조회";
     var link = $("#stocksMore");
-    if (link) { link.textContent = c.label + " 보기 ›"; link.setAttribute("aria-label", c.label + " 자세히 보기"); }
+    if (link) { link.textContent = c.label + " 보기 ›"; link.setAttribute("aria-label", c.label + " 보기"); }
     var note = $("#stocksCompareNote");
-    if (note) note.textContent = "비교 관찰군 · 검사한 종목 5개와 다른 묶음";
+    if (note) note.textContent = "점수·근거·교체 이력은 여기 있어요";
     var h3 = $("#compareHeadTitle");
-    if (h3) h3.textContent = c.label + " — Track A 비교 관찰군";
+    if (h3) h3.textContent = c.label + " — Track A 비교 관찰군 · Track B 관찰 트랙";
     var hp = $("#compareHeadSub");
-    if (hp) hp.textContent = "비교 관찰군 · 검사한 종목 5개와 다른 묶음. Track A(비교 관찰군)와 Track B(관찰 트랙)를 같은 체결 가정으로 나란히 봅니다.";
+    if (hp) hp.textContent = "Track A(비교 관찰군)와 Track B(관찰 트랙)를 같은 체결 가정으로 나란히 봅니다. 교체·이슈·종목 조회도 여기 있어요.";
     var sec = $("#mpanel-compare");
     if (sec) sec.setAttribute("aria-label", c.label);
     return c;
@@ -4662,7 +4706,7 @@
     var n = $("#todayNext");
     if (n) { n.textContent = todayNextText(); n.setAttribute("data-state", st.key); }
     var lab = $("#todayStocksLabel");
-    if (lab) lab.textContent = examResultInfo().linkLabel;
+    if (lab) lab.textContent = stocksLinkText();
     renderDataStateChip();
     lastStateKey = st.key;
     if (STATE_TICK !== null) { window.clearInterval(STATE_TICK); STATE_TICK = null; }
@@ -4698,58 +4742,173 @@
     }
     return '<div class="stock-kv"><span class="stock-k">' + esc(label) + '</span>' + val + '</div>';
   }
-  function stockMetaHtml(p) {
+  /* 2026-12-25: 종목 탭 = '기준일 · 검증용 추천 목록' (Track A TOP 5 / Track B TOP 5)
+     · 각 행에 신규/유지 · 기준가(기준일 종가) · 다음 거래일 확인을 첫 화면에 보이고, 누르면 목표·손절·규칙이 펼쳐진다.
+     · 신규/유지는 직전 기준일 history 픽과 종목코드를 비교해 정한다. */
+  function simplePickStatusA(p) {
+    var e = (p && p.eligibility) || {};
+    if (e.status === "제외") return { tone: "stop", label: "위험 종목 제외" };
+    if (p && (p.eligibilityBlocked === true || e.status === "확인 불가")) return { tone: "unknown", label: "확인 못 해 제외" };
+    if (p && p.entryBlocked === true) return { tone: "stop", label: "진입 금지 제외" };
+    var pf = (p && p.pullbackEntry) || {};
+    if (pf.overheated || /눌림|대기/.test(String(pf.mode || ""))) return { tone: "wait", label: "잠시 기다려요" };
+    return { tone: "watch", label: "지켜만 보세요" };
+  }
+  function simplePickWhyA(p) {
+    var e = (p && p.eligibility) || {};
+    if (e.status === "확인 불가" || (p && p.eligibilityBlocked === true)) return "위험 종목인지 확인하는 자료가 없어서 확인 못 하고 제외했어요.";
+    if (e.status === "제외") return "거래소가 위험 종목으로 정해서 제외했어요.";
+    if (p && p.entryBlocked === true) return "오늘은 진입하면 안 된다는 표시가 붙어서 제외했어요.";
+    var pf = (p && p.pullbackEntry) || {};
+    if (pf.overheated || /눌림|대기/.test(String(pf.mode || ""))) return "오늘 많이 올라 기준을 넘어서 조금 기다려야 해요.";
+    return "아직은 지켜보기만 하는 후보예요.";
+  }
+  function stocksBaseTitle() {
+    var base = String(((D.meta || {}).baseDate) || "").slice(0, 10);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(base);
+    if (m) {
+      var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      var wd = isNaN(d.getTime()) ? "" : "(" + ["일", "월", "화", "수", "목", "금", "토"][d.getDay()] + ")";
+      return m[1] + "-" + m[2] + "-" + m[3] + wd + " 기준 · 검증용 추천 목록";
+    }
+    return String((D.meta || {}).baseDateLabel || "").replace(/\s*종가 기준\s*$/, "") + " 기준 · 검증용 추천 목록";
+  }
+  function stocksNextWhen() {
+    var info = nextRunInfo();
+    if (info && info.when) return String(info.when).trim();
+    var l = nextUpdateLabel();
+    return (l && l !== "예정 없음") ? l : "";
+  }
+  function stocksNextShort() {
+    var w = stocksNextWhen();
+    var m = /(\d{1,2}\/\d{1,2}\([^)]+\))/.exec(w);
+    return m ? m[1] : w;
+  }
+  function stocksLinkText() {
+    var nA = (((D.tracks || {}).A || {}).picks || []).length;
+    var nB = watchedPicks().length;
+    var total = nA + nB;
+    if (!total) return "오늘은 검사할 종목이 없어요";
+    return "검증용 추천 목록 " + total + "종목 보기";
+  }
+  function prevPickCodes(track, baseDate) {
+    var list = histList();
+    var base = String(baseDate || "");
+    for (var i = 0; i < list.length; i++) {
+      var dd = String(list[i].date || "");
+      if (!dd || dd >= base) continue;
+      var tr = ((list[i].tracks || {})[track]) || {};
+      var picks = tr.picks || [];
+      if (picks.length) return picks.map(function (x) { return String((x && x.code) || ""); });
+      return [];
+    }
+    return null;
+  }
+  function pickChangeInfo(track, p) {
+    var prev = prevPickCodes(track, (D.meta || {}).baseDate);
+    var code = String((p && p.code) || "");
+    if (prev === null) return { key: "new", label: "신규" };
+    return prev.indexOf(code) >= 0 ? { key: "keep", label: "유지" } : { key: "new", label: "신규" };
+  }
+  function stockMetaHtml(p, track) {
+    var baseLbl = (D.meta || {}).baseDateLabel || "";
+    var baseShort = String(baseLbl).replace(/\s*종가 기준\s*$/, "") || "기준일";
     var o = stockOpen902(p);
     var at = (o && o.openObservedAt) ? String(o.openObservedAt) : "09:02";
+    var isB = track === "B";
+    var stop = isB ? (p ? p.stop7 : null) : (p ? p.stop : null);
+    var nextW = stocksNextWhen();
+    var hm = /(\d{1,2}:\d{2})/.exec(nextW);
+    var nextVal = hm ? (hm[1] + " 시초가 확인") : (nextW ? "확인 예정" : "예정 없음");
+    var gapBan = isB ? (p ? numField(p.gapBanB) : null) : (p ? numField(p.gapBanA) : null);
+    var ruleGap = ((((D.tracks || {})[track] || {}).rule || {}).gapBan);
+    var gapPct = numField(ruleGap);
+    if (gapPct === null && gapBan !== null && p && numField(p.close)) gapPct = Math.round((gapBan / Number(p.close) - 1) * 100);
+    var gapTxt = (gapBan === null) ? "확인 불가"
+      : (won(gapBan) + (gapPct === null ? "" : "(+" + gapPct + "%)") + " 이상이면 건너뛰어요");
     return '<div class="stock-meta" role="group" aria-label="가격 정보">' +
-      stockPriceRow("전일 종가", p ? p.close : null, p ? p.change : null) +
-      stockPriceRow("오늘 시초가(" + at + ")", o ? o.open : null, o ? o.gapPct : null) +
+      stockPriceRow("기준가 (" + baseShort + " 종가)", p ? p.close : null, p ? p.change : null) +
+      (o ? stockPriceRow("오늘 시초가(" + at + ")", o.open, o.gapPct) : "") +
+      stockPriceRow("목표 (+10%)", p ? p.target : null, null) +
+      stockPriceRow("손절 (" + (isB ? "-7%" : "-5%") + ")", stop, null) +
+      '<div class="stock-kv"><span class="stock-k">다음 거래일 (' + esc(stocksNextShort() || "예정 없음") + ')</span>' +
+        '<span class="stock-v">' + esc(nextVal) + '</span></div>' +
+      '<div class="stock-kv"><span class="stock-k">시초가 규칙</span>' +
+        '<span class="stock-v">' + esc(gapTxt) + '</span></div>' +
     '</div>';
   }
 
-  function renderStocks() {
-    var box = $("#stockList");
-    if (!box) return;
-    var ex = examResultInfo();
-    var list = sortedWatched();
-    var title = $("#stocksTitle");
-    if (title) title.textContent = ex.linkLabel;
-    if (!list.length) {
-      box.innerHTML = '<li class="stock-empty">오늘은 검사한 종목이 없어요.</li>';
-      return;
-    }
+  function stockPickRowHtml(p, track, idx) {
+    var st = (track === "A") ? simplePickStatusA(p) : simplePickStatus(p);
+    var ch = pickChangeInfo(track, p);
+    var id = "stockBody" + track + idx;
     var baseLbl = (D.meta || {}).baseDateLabel || "";
     var stKey = dataSummaryState().key;
     var staleTag = stKey === "expired" ? "(만료) " : (stKey === "unknown" ? "(미확인) " : "");
     var dateStateAttr = (stKey === "expired" || stKey === "unknown") ? ' data-state="' + stKey + '"' : "";
-    box.innerHTML = list.map(function (p, i) {
-      var st = simplePickStatus(p);
-      var id = "stockBody" + i;
-      return '<li class="stock-item">' +
-        '<button type="button" class="stock-row t-' + st.tone + '" aria-expanded="false" aria-controls="' + id + '">' +
-          '<span class="stock-name">' + esc(p.name || "") + '</span>' +
-          '<span class="stock-status">' + esc(st.label) + '</span>' +
-          '<svg class="stock-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
-        '</button>' +
-        '<div class="stock-body" id="' + id + '" hidden>' +
-          '<p class="stock-why">' + esc(simplePickWhy(p)) + '</p>' +
-          stockMetaHtml(p) +
-          ((baseLbl || staleTag) ? '<p class="stock-date"' + dateStateAttr + '>' + esc(staleTag + baseLbl) + '</p>' : '') +
-        '</div>' +
-      '</li>';
-    }).join("");
+    var nextShort = stocksNextShort();
+    var closeTxt = (p && numField(p.close) !== null) ? won(p.close) : "—";
+    var chg = p ? numField(p.change) : null;
+    var rankTxt = (p && p.rank) ? String(p.rank) : String(idx + 1);
+    return '<li class="stock-item" data-track="' + track + '" data-code="' + esc(String((p && p.code) || "")) + '" data-change="' + ch.key + '">' +
+      '<button type="button" class="stock-row t-' + st.tone + '" aria-expanded="false" aria-controls="' + id + '">' +
+        '<span class="stock-rank">' + esc(rankTxt) + '</span>' +
+        '<span class="stock-name">' + esc(p.name || "") + '</span>' +
+        '<span class="stock-badge is-' + ch.key + '">' + esc(ch.label) + '</span>' +
+        '<span class="stock-status">' + esc(st.label) + '</span>' +
+        '<svg class="stock-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '</button>' +
+      '<p class="stock-line">' +
+        '<span class="stock-price">기준가 <b>' + esc(closeTxt) + '</b>' +
+          (chg === null ? "" : ' <em class="' + signCls(chg) + '">' + esc(pct(chg)) + '</em>') + '</span>' +
+        (nextShort ? '<span class="stock-next">다음 거래일 ' + esc(nextShort) + ' 확인</span>' : "") +
+      '</p>' +
+      '<div class="stock-body" id="' + id + '" hidden>' +
+        '<p class="stock-why">' + esc((track === "A") ? simplePickWhyA(p) : simplePickWhy(p)) + '</p>' +
+        stockMetaHtml(p, track) +
+        ((baseLbl || staleTag) ? '<p class="stock-date"' + dateStateAttr + '>' + esc(staleTag + baseLbl) + '</p>' : '') +
+      '</div>' +
+    '</li>';
+  }
+
+  function renderStocks() {
+    var boxA = $("#stockListA"), boxB = $("#stockListB");
+    if (!boxA || !boxB) return;
+    var title = $("#stocksTitle");
+    if (title) title.textContent = stocksBaseTitle();
+    var intro = $("#stocksIntro");
+    if (intro) intro.textContent = "사라는 뜻이 아니에요. 규칙으로 고른 검증용 목록이에요. Track A는 비교용, Track B는 관찰용이에요.";
+    var nextW = stocksNextWhen();
+    $$(".group-next").forEach(function (el) { el.textContent = nextW ? ("다음 확인 " + nextW) : "다음 확인 예정 없음"; });
+    var A = (D.tracks || {}).A || {};
+    var picksA = (A.picks || []).slice(0, 5);
+    boxA.innerHTML = picksA.length
+      ? picksA.map(function (p, i) { return stockPickRowHtml(p, "A", i); }).join("")
+      : '<li class="stock-empty">이번 기준일 Track A 목록이 없어요.</li>';
+    var B = (D.tracks || {}).B || {};
+    var g = kospiGate();
+    var gateOff = gateBlocked(g) || B.entryBlocked === true || B.picksExposed === false;
+    var picksB = gateOff ? [] : (B.picks || []).slice(0, 5);
+    if (gateOff) {
+      boxB.innerHTML = '<li class="stock-empty">KOSPI 20일선 아래라 Track B는 오늘 쉬어요' +
+        (g && g.status ? " · " + esc(g.status) : "") + '</li>';
+    } else {
+      boxB.innerHTML = picksB.length
+        ? picksB.map(function (p, i) { return stockPickRowHtml(p, "B", i); }).join("")
+        : '<li class="stock-empty">이번 기준일 Track B 목록이 없어요.</li>';
+    }
   }
 
   function bindStocks() {
-    var box = $("#stockList");
-    if (!box || box.getAttribute("data-bound") === "1") return;
-    box.setAttribute("data-bound", "1");
-    box.addEventListener("click", function (ev) {
+    var root = $("#view-stocks");
+    if (!root || root.getAttribute("data-bound") === "1") return;
+    root.setAttribute("data-bound", "1");
+    root.addEventListener("click", function (ev) {
       var btn = ev.target && ev.target.closest ? ev.target.closest(".stock-row") : null;
       if (!btn) return;
       var body = document.getElementById(btn.getAttribute("aria-controls"));
       var open = btn.getAttribute("aria-expanded") === "true";
-      $$(".stock-row", box).forEach(function (b) {
+      $$(".stock-row", root).forEach(function (b) {
         b.setAttribute("aria-expanded", "false");
         var bd = document.getElementById(b.getAttribute("aria-controls"));
         if (bd) bd.hidden = true;

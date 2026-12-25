@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 20,
-  "snapshot_id": "20261224T181850-r20-493e08",
-  "generatedAt": "2026-12-24T18:18:50+09:00",
+  "run_id": 21,
+  "snapshot_id": "20261225T104401-r21-38e849",
+  "generatedAt": "2026-12-25T10:44:01+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-24",
   "baseDateLabel": "12/24(목) 종가 기준",
   "session": "close",
   "sessionLabel": "종가 확정",
   "sessionAsOf": "2026-12-24T15:30:00+09:00",
-  "updatedAt": "2026-12-24T18:18:50+09:00",
+  "updatedAt": "2026-12-25T10:44:01+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -79,8 +79,7 @@
     "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
   ],
   "warnings": [
-    "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
-    "A 비에이치(090460) 일봉 무결성: 마지막 봉(2026-12-24) 잠정치 의심 — 거래량 26.0배 · (고가−종가)/종가 2.5% · 확정 전 수치일 수 있음"
+    "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)"
   ],
   "coverage": {
     "total": 10,
@@ -209,23 +208,16 @@
       "openTime": "09:00"
     },
     "charts": {
-      "skipped": false,
+      "skipped": true,
       "changed": 0,
       "failed": 0
     },
     "v4": {
-      "skipped": false,
-      "ok": true,
-      "eligibility": {
-        "passed": 10,
-        "excluded": 0,
-        "unverified": 0,
-        "removed": 0,
-        "entryBlocked": 0
-      }
+      "skipped": true,
+      "ok": null
     },
     "quotes": {
-      "changed": 9,
+      "changed": 0,
       "staleIgnored": 0,
       "outsideSessionIgnored": 0,
       "codes": 58
@@ -241,7 +233,7 @@
       "total": 10
     },
     "sensitivity": {
-      "changed": 2,
+      "changed": 0,
       "computed": [
         "2026-12-21",
         "2026-12-22",
@@ -257,7 +249,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261224T181850-r20-493e08"
+      "snapshot_id": "20261225T104401-r21-38e849"
     }
   },
   "validation": {
@@ -275,6 +267,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261224T181850-r20-493e08"
+    "snapshot_id": "20261225T104401-r21-38e849"
   }
 }

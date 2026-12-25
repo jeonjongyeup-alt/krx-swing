@@ -858,8 +858,14 @@ def apply_track_b_profile(data, regime=None):
         tr["ruleText"] = TRACK_B_RULE_TEXT
         tr["gate"] = dict(regime)
         tr["selection"] = dict(TRACK_B_SELECTION)
-        if "baseStatusLabel" not in tr and tr.get("statusLabel"):
-            tr["baseStatusLabel"] = tr.get("statusLabel")
+        # 2026-12-25: payload 가 새 기준일 statusLabel 을 넣으면 baseStatusLabel 도 함께 갱신한다.
+        # (기존: baseStatusLabel 이 처음 생긴 12/21 값에 고정돼 12/24 화면에도 12/21 라벨이 남던 버그)
+        cur_label = tr.get("statusLabel")
+        if isinstance(cur_label, str) and cur_label.strip() and not cur_label.startswith("관망"):
+            if cur_label != tr.get("baseStatusLabel"):
+                tr["baseStatusLabel"] = cur_label
+        elif "baseStatusLabel" not in tr and cur_label:
+            tr["baseStatusLabel"] = cur_label
         tr["entryBlocked"] = bool(blocked)
         tr["entryStatus"] = str(regime.get("status") or ("관망(신규 진입 보류)" if blocked else "진입 허용"))
         tr["picksExposed"] = not blocked

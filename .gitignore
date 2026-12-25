@@ -6,3 +6,5 @@ payload*.json
 .snapshot.lock
 .snapshot_run_id
 .snapshots/
+
+tests/__pycache__/

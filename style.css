@@ -1284,6 +1284,7 @@ main { padding: 10px 12px calc(var(--main-pad-b, 36px) + env(safe-area-inset-bot
   --t-warn: var(--warn);
   --t-acc: var(--acc);
   --t-dim: var(--dim);
+  --t-ok: var(--ok);
 }
 html[data-theme="light"] {
   /* 라이트 모드에서도 글자 대비 4.5:1 이상 (본문·상태·탭) */
@@ -1292,6 +1293,7 @@ html[data-theme="light"] {
   --t-warn: #8a5a12;
   --t-acc: #175ac2;
   --t-dim: #52627c;
+  --t-ok: #0b7a4c;
 }
 html[data-font="large"] {
   --fs-scale: 1.2;          /* 기존 상세 화면(자세히 탭) 글자도 함께 커짐 */
@@ -1577,3 +1579,39 @@ html[data-font="large"] .today-wrap { padding: 14px 16px 12px; gap: 14px; }
 html[data-font="large"] .tl-row, html[data-font="large"] .tl-link { min-height: 48px; padding: 8px 2px; }
 html[data-font="large"] .stock-row { min-height: 52px; padding: 10px 2px; }
 html[data-font="large"] .stock-body { padding-left: 2px; }
+
+/* ============================================================================
+   2026-12-25 — 종목 탭 검증용 추천 목록(Track A/B) · 성적표 역할 안내
+   ========================================================================== */
+.pick-groups { display: flex; flex-direction: column; gap: 20px; }
+.pick-group { min-width: 0; }
+.group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap;
+  padding: 2px 2px 8px; border-bottom: 2px solid var(--line-2); }
+.group-title { font-size: calc(16.5px * var(--fs-scale, 1)); font-weight: 800; letter-spacing: -.02em; color: var(--txt); }
+.group-role { margin-left: 4px; font-size: var(--t-stock-status); font-weight: 600; color: var(--t-dim); letter-spacing: 0; }
+.group-next { font-size: var(--t-stock-status); font-weight: 600; color: var(--t-dim); }
+.pick-group .stock-list { border-top: 0; }
+.stock-rank { flex: 0 0 auto; min-width: 18px; font-size: var(--t-stock-status); font-weight: 800; color: var(--t-dim);
+  font-variant-numeric: tabular-nums; }
+.stock-badge { flex: 0 0 auto; padding: 1px 7px 2px; border: 1px solid currentColor; border-radius: 999px;
+  font-size: var(--t-stock-status); font-weight: 800; line-height: 1.35; white-space: nowrap; }
+.stock-badge.is-new { color: var(--t-acc); }
+.stock-badge.is-keep { color: var(--t-ok); }
+.stock-line { display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  margin: -4px 2px 10px 30px; font-size: var(--t-stock-status); font-weight: 600; color: var(--t-dim); line-height: 1.45; }
+.stock-price { min-width: 0; word-break: keep-all; }
+.stock-price b { color: var(--txt); font-weight: 800; font-variant-numeric: tabular-nums; }
+.stock-price em { font-style: normal; font-weight: 800; }
+.stock-price em.up { color: var(--t-up); }
+.stock-price em.down { color: var(--t-down); }
+.stock-next { color: var(--t-dim); }
+.stocks-foot { margin: 14px 2px 0; font-size: var(--t-stock-status); font-weight: 600; color: var(--t-dim);
+  line-height: 1.5; word-break: keep-all; }
+.hist-role { margin: 0 0 10px; padding: 9px 11px; border-radius: 10px; background: var(--panel-2);
+  color: var(--txt-2); font-size: var(--t-row-k); line-height: 1.5; word-break: keep-all; }
+.hist-role b { color: var(--txt); }
+html[data-font="large"] .stock-line { margin-left: 30px; }
+
+/* 성적표 KPI 제목 — Track B 역할 배지가 줄바꿈되게 (390px 가로 넘침 수정) */
+.kpi .k { flex-wrap: wrap; row-gap: 2px; }
+.kpi .k .role-badge { white-space: normal; text-align: left; line-height: 1.3; }
