@@ -3569,7 +3569,8 @@
         ret = sret[code];
         if (sclose[code]) cur = sclose[code];
         else if (base) cur = base * (1 + ret / 100);
-        qLabel = evalDate ? (evalDate.slice(5).replace("-", "/") + " 확정종가") : "확정종가";
+        var bWord = histBasis(entry).code === "minute_1530" ? "확정종가" : "시간외 포함 일봉 종가";
+        qLabel = evalDate ? (evalDate.slice(5).replace("-", "/") + " " + bWord) : bWord;
       }
       var verdict = "진행중";
       if (!cur) verdict = "시세 없음";
@@ -3977,7 +3978,7 @@
             : '<div class="tiny" style="margin:4px 0 0;color:var(--warn)" id="histBasisWarn"><b>⚠ 오염 구간</b> — 이 기준일의 기준가·평가는 시간외 단일가가 섞인 네이버 일봉 기준이에요(정규장 15:30 확정 종가 아님). 정규장 기준 성적과 합산하면 안 돼요.</div>') +
         '</div>' +
         '<div class="kpis">' + kpiHtml + '</div>' +
-        '<div class="sec-title" id="histSecTitle">' + esc(isoMdWd(sel.date) + " 추천 종목" + (histJudged ? (histEvalDate ? " → " + isoMdWd(histEvalDate) + " 확정종가 기준 성적" : " 성적") : " · 아직 평가 전 (성적 아님)")) + '</div>' +
+        '<div class="sec-title" id="histSecTitle">' + esc(isoMdWd(sel.date) + " 추천 종목" + (histJudged ? (histEvalDate ? " → " + isoMdWd(histEvalDate) + (selBasis.code === "minute_1530" ? " 확정종가 기준 성적" : " 시간외 포함 일봉 기준 성적") : " 성적") : " · 아직 평가 전 (성적 아님)")) + '</div>' +
         '<div class="tbl-wrap"><table class="min hist-tbl"><thead><tr>' +
           '<th>종목 · 목표/손절</th><th class="r">기준가</th><th class="r">현재가 · 수익률</th><th class="c">판정</th>' +
         '</tr></thead><tbody>' + rows.join("") + '</tbody></table></div>' +

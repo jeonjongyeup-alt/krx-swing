@@ -722,3 +722,36 @@ git -C tmp/stock-deploy push origin main
 - 네이버 분봉 API는 `count` 와 무관하게 **최근 약 6거래일(롤링)** 만 돌려준다 → 그 이전 봉은 네이버 일봉 그대로(시간외 포함, `prior_unconverted · limitNote`). 하루라도 수집을 건너뛰면 그 전날은 되돌릴 수 없어, 매 거래일 저녁 반드시 수집해야 한다(캐시 `minute_regular/` 는 만료 전에 받아 둔 날짜를 보존).
 - 15:30 봉이 없는 저유동 종목은 덮지 않고 `minute_incomplete` 경고(47건 중 43건은 값이 같음 · 4건만 일봉 값과 차이).
 - `hist_source.json` 은 sweep 실행 시점 기준이다 — 12/16 은 79종목(구 12/24 복원 대상 밖)이 fallback.
+
+## 19) 2026-12-25 (2차) — 성적표 오염 구간 분리 태그 · EXP-006 기각 정합 · 구버전 문구 정리
+
+`documents/system-audit-2026-12-25.md` 우선순위 1~3 실행분(사용자 승인 "1~3번 문제여부 확인 후 바로 진행해요").
+
+### 배경
+- 12/24 데이터가 10:44(r21)에 발행된 뒤 12:21 커밋 `83c448b`(분봉 15:30 정규장 전환)가 들어와, 다음 3건이 화면에 그대로 남아 있었다 — `manifest.priceSource` 없음 · 비에이치(090460) '잠정치 의심' 오경보 · `morning.checks[].note`의 "08:52 예상체결가 미수신…" 3중 반복.
+- `history` 11일치 중 평가 79행(평가 완료 8일)이 두 가격 기준을 섞고 있었다 — **11/27~12/22 기록(평가 59행 + 12/21·12/22 review 20행 = 79행)은 시간외 단일가가 섞인 네이버 일봉 종가**, **12/23~ 정규장 15:30 분봉 확정 종가**(data 실측: 12/23·12/24 `pick.close` = hist 분봉 종가 일치, 12/21·12/22는 불일치). 11/27~12/7 Track B 는 2026-12-22 개편 전 구 규칙 픽.
+- `verification.pending` EXP-006 이 `experiments.md`(2026-12-22 실측 기각)와 어긋났고, `tracks.B.entryStatus="진입 허용"` 이 `[매수 금지]` 배너와 병기돼 충돌로 보였다.
+- `weekly` 가 2026-12-04 옛 주간 총평(구 규칙·시간외 포함 일봉 기준)으로 고정 노출, `quotes` 58개 중 27개(12/01~12/10 장중가 · `049630` 포함)가 오래된 값으로 남아 있었다.
+
+### 변경
+- `tools/update_data.py`: `tag_history_basis()` · `tag_performance_basis()` — 매 실행마다 `history[]` 각 항목·`tracks.A/B`·`review` 에 `priceBasis`(`minute_1530` | `daily_after_hours` | `mixed`) · `ruleEpoch`(`legacy` | `verify_1222`) · 라벨을 단다(`PRICE_BASIS_MINUTE_FROM="2026-12-23"` · `RULE_EPOCH_VERIFY_FROM="2026-12-21"`). `backtest` · `walkforward` 에 `priceBasis="daily_after_hours"` · `priceBasisLabel` · `priceBasisNote`. `attach_cohort_sensitivity()` 는 `history[].priceBasis` 가 `daily_after_hours` 면 `sensitivity.priceBasis` 문구를 `"{d} 시간외 포함 일봉 종가 → {ev} 시간외 포함 일봉 종가 (… · 정규장 확정 종가 아님)"` 으로 쓰고 `priceBasisTag` 를 남긴다.
+- `tools/v4_metrics.py`: EXP-006 을 `pending` → `rejected` 로 옮김(pending 은 EXP-007 만). `tracks.B.entryStatus`(게이트 상회) = `"국면 게이트 상회 · 검증 전용(매수 금지)"` (`gate.status` 는 로직·테스트 호환으로 `"진입 허용"` 유지). `winRate1y.priceBasis="daily_after_hours"` · `priceBasisNote` 추가.
+- `tools/migrate_1225_p0.py`(신규, 1회성·멱등): 위 태그 + 오래된 `source:intraday` quotes 27건 제거(12/01~12/10 — 대표가 장중가면 `close_price` 가 함께 있어도 제거) + `weekly.stale=true` · `staleLabel` · `staleNote`.
+- `tools/sync_share_miniapp.py`(신규): 개인 미니앱 → 공유용 미니앱 빌드(제목·공지·`fetchManifestCheck` 비활성·`quotes[049630]` 제거·개인정보 0건 확인).
+- `app.js` · `index.html`(무변경) : 성적표 기준 배지(`#histBasisPill`·`#histEpochPill`·`#histBasisWarn`) · 실전 누적을 **정규장 15:30 분봉(12/23~)** / **시간외 포함 일봉(오염 구간 · 11/30~12/22)** 두 그룹으로 분리(합산 안 함, PF 는 종목별 수익률 근거가 모든 추천에 있는 날만) · 2년 백테스트·워크포워드·1년 승률·통일 성적표에 `⚠ 시간외 포함 일봉 기준 — 정규장 15:30 확정 종가 아님` 고지(`#btBasisWarn`) · 게이트 표시 `진입 허용(검증 전용 · 매수 금지 · 모의 관찰 기록)` · `weekly.stale` 비노출 · EXP-006 fallback 정합 · 오염 구간 표 제목·셀 라벨을 `시간외 포함 일봉 종가` 로.
+- `README.md`: EXP-001~006 기각 · EXP-007 보류.
+- 재빌드: `python3 tools/update_data.py payload_empty_1222.json --no-recover` → **run_id 22 · snapshot_id `20261225T205916-r22-794511`** (baseDate 2026-12-24 유지).
+- 테스트: `tests/test_pipeline.py` **108/108** · `tests/test_minute_regular.py` **17/17** · `tests/verify_1225_sync.py` **338/338**(웹·개인·공유, 12/22 오염 배지·분리 누적·고지 12검사 추가).
+
+### 실측 확인 (r22)
+- `manifest.priceSource.baseDateTag = minute_1530` (고유 9종목 = 10픽, 전부 `minute_1530`) · `pick.priceSource` 10/10 · `manifest.warnings` 1건(08:52 예상체결가 미수신 10종목)만.
+- `dataIntegrity` 10종목 전부 `정상` — 비에이치 `suppressedNote`(15:30 분봉 정규장 확정으로 확인 · 잠정치 아님).
+- `morning.checks[].note` "08:52 예상체결가 미수신" **1회**(3중 반복 해소).
+- `verification.rejected` EXP-001~006 · `pending` EXP-007 만 · `entryStatus` = `국면 게이트 상회 · 검증 전용(매수 금지)`.
+- `quotes` 58 → **31**(모두 `picks` 종가 · 12/21·12/22·12/24) · `049630` 없음 · 공유용 `049630`/`재영솔루텍` 0건.
+- history 태그: `daily_after_hours` 9일(11/27~12/22) · `minute_1530` 2일(12/23·12/24) / `legacy` 7일(11/27~12/7) · `verify_1222` 4일(12/21~12/24).
+
+### 한계
+- 12/21·12/22 review 의 종목별 수익률 숫자 자체는 다시 계산하지 못했다(그날의 네이버 일봉이 hist 분봉으로 덮여 원본 대조 불가) — 태그·문구로 구간만 분리했다.
+- `quotes` 에서 뺀 27건은 최신 시세로 대체된 것이 아니라 `확인 불가` 다(장중 현재가 점검은 paused · 개인 보유 `049630` 은 보유 탭에서 `시세 없음 · 직접 입력`으로 표시).
+- 2년 백테스트·워크포워드·1년 승률은 여전히 **시간외 포함 일봉** 값이다 — 정규장 기준 재검증은 분봉 데이터가 쌓여야 한다(정규장 보정 7거래일 / 500거래일).
