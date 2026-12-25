@@ -646,3 +646,24 @@ git -C tmp/stock-deploy log --oneline -5          # 최근 갱신 확인
 git -C tmp/stock-deploy revert <commit>           # 잘못된 갱신 되돌리기
 git -C tmp/stock-deploy push origin main
 ```
+
+## 17) 2026-12-25 — 종목·성적표 괴리 정리 · 12/24 정합성 (run_id 21 재공개)
+
+### 원인
+- **미니앱 실서비스 미동기화**: `update_data.py` 의 `MIRRORS` 는 로컬 소스 폴더(`mini-apps/krx-swing/data.js`·`data.json`·`manifest.json`)만 갱신하고 `mini-app update`(업로드)는 하지 않는다. 마지막 업로드가 12/23 09:23(`14661f9`)이라 개인·공유 미니앱 모두 r17(`2026-12-22` 기준, 12/23 09:07) 데이터를 계속 서빙 → 만료 표시, 종목 탭(12/22 Track B 5)과 성적표(12/22 A+B 10종목이 0.00%·비용후 -0.30%)가 어긋남. 12/23 저녁(r18)·12/24 아침(r19)·12/24 저녁(r20) 3회 반영 누락.
+- **웹(r20) 내부**: 종목 탭이 Track B 5종목(`검사한 종목`, 가나다순)만 표시하고 Track A 는 `자세히 → 비교 종목 5개`에 숨어 있음 · 성적표 기본 선택이 최신 기준일(12/24, 평가 전)이라 현재 추천 종목이 0.00%/-0.30%·진행중으로 보임 · `tracks.B.statusLabel`/`baseStatusLabel` 이 `12/21 종가 기준 TOP 5 재계산…` 로 고정(`apply_track_b_profile` 이 `baseStatusLabel` 을 갱신하지 않아 payload 라벨이 덮임) · `attach_cohort_sensitivity` 가 `evalDate` 없는 과거 review 에 오늘(`baseDate`)을 평가일로 붙여 history 12/22 민감도 `evalDate: 2026-12-24` · 12/23 추천 중 빠진 8종목 `quotes` 가 12/23 17:57 수집값(시간외) 그대로 `12/23 장 마감 시세` 로 잔존.
+
+### 변경
+- `app.js` · `index.html` · `style.css`
+  - 종목 탭 = **`2026-12-24(목) 기준 · 검증용 추천 목록`** — `Track A TOP 5`(비교 관찰군 · 손절 -5%) / `Track B TOP 5`(관찰 트랙 · 손절 -7%) 분리. 각 행에 `신규/유지` 배지(직전 기준일 history 픽과 종목코드 비교), `기준가 12/24 종가 (+등락률)`, `다음 거래일 12/28(월) 확인` 표시. 펼치면 기준가·목표·손절·다음 거래일 08:52·시초가 금지가(20,895원(+5%) 등)·기준일. Track A 전용 상태 문구(`simplePickStatusA/WhyA`)로 ATR 5% 초과 `출렁임 커서 제외`(Track B 필터 문구) 오용 제거.
+  - 성적표 = 기본 선택을 **직전 평가 완료 기준일(12/23 → 12/24)** 로. 헤더 `📅 직전 추천(12/23(수) → 12/24(목)) 성적` + 역할 안내(`지금 기준 12/24 추천 목록은 종목 탭`) · 표 제목 `12/23(수) 추천 종목 → 12/24(목) 확정종가 기준 성적`. 평가 전 기준일(12/24)은 수익률 `—`·판정 `평가 전`·KPI `—`(0.00%/-0.30% 오해 제거)과 안내 문구. KPI Track B 역할 배지 줄바꿈(390px 7px 넘침 수정).
+  - 라벨: 오늘 탭 링크 `검증용 추천 목록 10종목 보기 ›` · `자세히 → 비교 종목 5개` → `Track A·B 상세 카드`(점수·근거·교체 이력·종목 조회).
+- `tools/v4_metrics.py`: `apply_track_b_profile` 이 새 기준일 `statusLabel`(관망 라벨 제외)을 받으면 `baseStatusLabel` 도 갱신.
+- `tools/update_data.py`: `attach_cohort_sensitivity` 의 review 경로에서 `evalDate` 가 비면 `base`(오늘) 대신 `_add_business_days(date, 1)`(다음 거래일) 사용.
+- `tools/migrate_1225_sync.py`(신규): B 라벨 12/24 정정 · history 12/22 `evalDate=2026-12-23` · 12/23 `evalDate=2026-12-24` · 12/23 추천 중 빠진 8종목 quotes → 12/24 15:30 정규장 확정종가(정본 §2: AP위성 13,950 · 삼표시멘트 7,180 · 동원산업 40,500 · 고려아연 981,000 · LG 108,100 · DL이앤씨 51,200 · 현대해상 45,150 · HL만도 46,200).
+- 재공개: `python3 tools/migrate_1225_sync.py` → `python3 tools/update_data.py payload_empty_1222.json --no-v4 --no-charts --no-push --no-recover` → **run_id 21 · snapshot_id `20261225T104401-r21-38e849`** · `baseDate` 2026-12-24 유지 · `expiresAt` 2026-12-28 17:55.
+- 미니앱: `tools/sync_miniapp.py` → `mini-app update` 개인 `07d1b026-487a-4f8b-b247-59bb234c3f49` · 공유 `4371e02d-3ac3-4b74-9979-e1b670cae753`(공유용 빌드: 제목·`#shareNotice`·`fetchManifestCheck` 비활성·`quotes[049630]` 제거 유지). 두 앱의 `krx-lastgood-v1`(r17, 12/22 스냅샷) 캐시 값 제거 — 열면 새 스냅샷으로 다시 저장.
+- 검증: `python3 tests/verify_1225_sync.py` **326/326 PASS** (웹·개인 미니앱·공유 미니앱, 390×844 다크/라이트·크게, 가로 넘침 0, 콘솔 에러 0). 스크린샷 `downloads/swing-1225-*.png`.
+- 기존 테스트: `tests/test_pipeline.py` 7건 실패는 이번 변경 전(HEAD)과 동일(12/24 데이터로 바뀐 뒤의 픽스처 날짜·값 어긋남). `tests/test_ui.py` 는 이전 60대 4탭 구설계(종목 5개) 기준이어서 새 설계로 미갱신.
+- **남은 일**: 아침·저녁 스케줄 `action.md` 에 미니앱 업로드(`mini-app list` 로 seen 확인 → `mini-app update`) 단계가 없어 12/28 실행에서 같은 누락이 재발할 수 있음.
+
