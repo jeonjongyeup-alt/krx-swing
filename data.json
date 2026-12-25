@@ -5,8 +5,8 @@
     "subtitle": "Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)",
     "baseDate": "2026-12-24",
     "baseDateLabel": "12/24(목) 종가 기준",
-    "updatedAt": "2026-12-25T10:44:01+09:00",
-    "updatedLabel": "2026-12-25 10:44 갱신",
+    "updatedAt": "2026-12-25T20:59:16+09:00",
+    "updatedLabel": "2026-12-25 20:59 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -79,11 +79,11 @@
       "asOf": "2026-12-24",
       "universe": 1215,
       "short": 64.9,
-      "mid": 57.8,
-      "long": 27.7,
-      "above20": 789,
-      "above60": 702,
-      "above200": 336,
+      "mid": 57.6,
+      "long": 27.6,
+      "above20": 788,
+      "above60": 700,
+      "above200": 335,
       "label": "상승 우위",
       "tone": "good",
       "note": "2026-12-24 종가 기준 · 일봉 200개 이상 1215종목의 단순이평 위 비율입니다.",
@@ -112,7 +112,7 @@
       "diffPct": 0.72,
       "label": "KOSPI 20일선 상회",
       "status": "진입 허용",
-      "note": "2026-12-24 KOSPI 종가 5,246.43 > 20SMA 5,208.87 (+0.72%) — Track B 신규 진입 허용(모의 관찰 기록)"
+      "note": "2026-12-24 KOSPI 종가 5,246.43 > 20SMA 5,208.87 (+0.72%) — 게이트 상회 — 모의 관찰 기록만 · 검증 전용(매수 금지)"
     }
   },
   "tracks": {
@@ -734,21 +734,17 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
-            "status": "주의",
-            "issues": [
-              "마지막 봉(2026-12-24) 잠정치 의심 — 거래량 26.0배 · (고가−종가)/종가 2.5% · 확정 전 수치일 수 있음"
-            ],
-            "suspectLast": true,
-            "suspectReason": "마지막 봉(2026-12-24) 잠정치 의심 — 거래량 26.0배 · (고가−종가)/종가 2.5%",
-            "provisional": [],
-            "repaired": false,
-            "rule": "hist 무결성 검증 — 잠정치 봉 격리·의심 경고 · 중복/역순 정리"
+            "status": "정상",
+            "issues": [],
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530",
+            "suppressedNote": "마지막 봉(2026-12-24) 잠정치 의심 — 거래량 26.0배 · (고가−종가)/종가 2.5% · 15:30 분봉 정규장 확정으로 확인(잠정치 아님)"
           },
           "pullbackEntry": {
             "mode": "눌림 대기",
@@ -819,7 +815,9 @@
             "ev": -0.06,
             "evAt35": -0.11,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -832,21 +830,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         },
         {
@@ -1447,15 +1450,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "눌림 대기",
@@ -1526,7 +1530,9 @@
             "ev": 0.72,
             "evAt35": 0.67,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -1539,21 +1545,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         },
         {
@@ -2154,15 +2165,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "눌림 대기",
@@ -2233,7 +2245,9 @@
             "ev": 0.1,
             "evAt35": 0.05,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -2246,21 +2260,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         },
         {
@@ -2860,15 +2879,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "즉시·분할 가능",
@@ -2939,7 +2959,9 @@
             "ev": -0.65,
             "evAt35": -0.7,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -2952,21 +2974,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         },
         {
@@ -3567,15 +3594,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "눌림 대기",
@@ -3646,7 +3674,9 @@
             "ev": -0.05,
             "evAt35": -0.1,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -5.0% / 보유 10거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -3659,21 +3689,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         }
       ],
@@ -4327,15 +4362,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "눌림 대기",
@@ -4439,7 +4475,9 @@
             "ev": 0.71,
             "evAt35": 0.66,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -4452,21 +4490,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         },
         {
@@ -5068,15 +5111,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "눌림 대기",
@@ -5182,7 +5226,9 @@
             "ev": 0.56,
             "evAt35": 0.51,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -5195,21 +5241,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         },
         {
@@ -5811,15 +5862,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "눌림 대기",
@@ -5923,7 +5975,9 @@
             "ev": 0.13,
             "evAt35": 0.08,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -5936,21 +5990,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         },
         {
@@ -6551,15 +6610,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "즉시·분할 가능",
@@ -6664,7 +6724,9 @@
             "ev": 0.34,
             "evAt35": 0.29,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -6677,21 +6739,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         },
         {
@@ -7292,15 +7359,16 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-24",
+          "profitAsOf": "2026-12-25",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
-            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인"
+            "rule": "hist 무결성 검증 — 확정봉·15:30 종가 확인",
+            "lastBarSource": "minute_1530"
           },
           "pullbackEntry": {
             "mode": "즉시·분할 가능",
@@ -7405,7 +7473,9 @@
             "ev": 0.23,
             "evAt35": 0.18,
             "costPct": 0.3,
-            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감"
+            "rule": "종가 진입 · 1차 +5% 절반 익절 후 잔여 본절(종가, 버퍼 0%) · 목표 +10% / 손절 -7.0% / 보유 15거래일 · 왕복비용 0.30% 차감",
+            "priceBasis": "daily_after_hours",
+            "priceBasisNote": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님(최근 12/16~12/24 7거래일만 분봉 정규장)"
           },
           "eligibility": {
             "status": "통과",
@@ -7418,21 +7488,26 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-24",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-24",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-24",
+            "today": "2026-12-25",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
             },
             "rule": "분류 미수신·만료(7일 초과)면 통과 금지(확인 불가) · ETF/ETN/스팩/리츠/우선주/거래정지/관리/투자경고·위험/정리매매 제외"
+          },
+          "priceSource": {
+            "date": "2026-12-24",
+            "tag": "minute_1530",
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
           }
         }
       ],
@@ -7458,7 +7533,7 @@
         "diffPct": 0.72,
         "label": "KOSPI 20일선 상회",
         "status": "진입 허용",
-        "note": "2026-12-24 KOSPI 종가 5,246.43 > 20SMA 5,208.87 (+0.72%) — Track B 신규 진입 허용(모의 관찰 기록)"
+        "note": "2026-12-24 KOSPI 종가 5,246.43 > 20SMA 5,208.87 (+0.72%) — 게이트 상회 — 모의 관찰 기록만 · 검증 전용(매수 금지)"
       },
       "selection": {
         "topN": 5,
@@ -7472,7 +7547,7 @@
       },
       "baseStatusLabel": "12/24 종가 기준 TOP 5 확정(C + KOSPI 20SMA 상회 · 모의 관찰)",
       "entryBlocked": false,
-      "entryStatus": "진입 허용",
+      "entryStatus": "국면 게이트 상회 · 검증 전용(매수 금지)",
       "picksExposed": true,
       "verification": {
         "status": "rejected",
@@ -7502,7 +7577,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7516,7 +7591,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7530,7 +7605,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7544,7 +7619,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7558,7 +7633,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7572,7 +7647,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7586,7 +7661,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7600,7 +7675,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7614,7 +7689,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       },
       {
@@ -7628,7 +7703,7 @@
         "gapPct": null,
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음 · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "note": "네이버 폴링·모바일 통합 API 모두 동시호가 예상체결 미제공(NXT 프리마켓 시세만 존재) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
         "preOpenStatus": "unavailable"
       }
     ],
@@ -8343,7 +8418,8 @@
           "pf": 0.84,
           "label": "4구간"
         }
-      }
+      },
+      "priceBasis": "daily_after_hours"
     },
     "costStress": [
       {
@@ -9046,7 +9122,10 @@
         "2년 전체에서는 기존 절반 비중안(리셋 O·절반 O) PF 1.422·MDD -10.55%·누적 +34.16%, 리셋만 O(20% 고정)는 +71.47%·-10.55%·PF 1.422로 절반 비중이 MDD를 더 줄이지 못하고 수익만 깎았다 → 본안은 리셋 O · 20% 정상 비중 시작(+71.47% / MDD -10.55%).",
         "2×2의 '리셋 O · 절반 비중 X' 칸은 20% 고정이라, 본안의 실전 전환 규칙(PF < 0.90 & 20건 이상 시 10% 축소)은 실측 수치에 포함되지 않은 안전장치다."
       ]
-    }
+    },
+    "priceBasis": "daily_after_hours",
+    "priceBasisLabel": "네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가 아님",
+    "priceBasisNote": "2년 백테스트(500거래일)·워크포워드·비용 스트레스는 전 구간 네이버 일봉 기준입니다 — 일봉 종가·고가·저가·거래량에 시간외 단일가 체결이 포함돼 정규장 15:30 확정 종가가 아닙니다(정규장 보정 0/500거래일)."
   },
   "principles": {
     "buys": [
@@ -9397,7 +9476,9 @@
               "holdB": "15거래일",
               "atr": 6.0
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         },
         "B": {
           "label": "Track B",
@@ -9411,9 +9492,15 @@
             "valueFilter": "100~500억 우선",
             "signal": "매집봉+CMF>0 · RSI<30 · 스퀴즈 발산 (돌파·추격 지표 배제)"
           },
-          "picks": []
+          "picks": [],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         }
-      }
+      },
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "legacy",
+      "ruleEpochLabel": "구 규칙(2026-12-22 개편 전)"
     },
     {
       "date": "2026-11-30",
@@ -9514,7 +9601,9 @@
               "holdB": "15거래일",
               "atr": 6.6
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         },
         "B": {
           "label": "Track B",
@@ -9609,7 +9698,9 @@
               "holdB": "15거래일",
               "atr": 3.5
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         }
       },
       "review": {
@@ -9626,8 +9717,14 @@
           "stop": 0,
           "avgRet": 0.55,
           "note": "12/01: 5종목 전부 -1.3% 이내(삼성증권 +2.20%·삼성카드 +0.35%). 코스피 대비 -0.66%p"
-        }
-      }
+        },
+        "priceBasis": "daily_after_hours",
+        "ruleEpoch": "legacy"
+      },
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "legacy",
+      "ruleEpochLabel": "구 규칙(2026-12-22 개편 전)"
     },
     {
       "date": "2026-12-01",
@@ -9728,7 +9825,9 @@
               "holdB": "15거래일",
               "atr": 6.0
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         },
         "B": {
           "label": "Track B",
@@ -9823,7 +9922,9 @@
               "holdB": "15거래일",
               "atr": 3.5
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         }
       },
       "review": {
@@ -9840,8 +9941,14 @@
           "stop": 0,
           "avgRet": -1.13,
           "note": "12/02: 코리안리 +0.76%·기업은행 +0.26% vs 삼성증권 -2.87%·NH투자증권 -2.77%·삼성카드 -1.03%(증권업 -1.96% 차익실현). 코스닥 +0.07% 대비 -1.20%p"
-        }
-      }
+        },
+        "priceBasis": "daily_after_hours",
+        "ruleEpoch": "legacy"
+      },
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "legacy",
+      "ruleEpochLabel": "구 규칙(2026-12-22 개편 전)"
     },
     {
       "date": "2026-12-02",
@@ -9942,7 +10049,9 @@
               "holdB": "15거래일",
               "atr": 6.1
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         },
         "B": {
           "label": "Track B",
@@ -10037,7 +10146,9 @@
               "holdB": "15거래일",
               "atr": 3.3
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         }
       },
       "review": {
@@ -10054,8 +10165,14 @@
           "stop": 0,
           "avgRet": 0.71,
           "note": "5종목 모두 보유. NH투자증권 +2.24%·삼성증권 +1.60%가 끌었고 삼성카드 -0.93%."
-        }
-      }
+        },
+        "priceBasis": "daily_after_hours",
+        "ruleEpoch": "legacy"
+      },
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "legacy",
+      "ruleEpochLabel": "구 규칙(2026-12-22 개편 전)"
     },
     {
       "date": "2026-12-03",
@@ -10156,7 +10273,9 @@
               "holdB": "15거래일",
               "atr": 5.8
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         },
         "B": {
           "label": "Track B",
@@ -10251,7 +10370,9 @@
               "holdB": "15거래일",
               "atr": 3.3
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         }
       },
       "review": {
@@ -10268,8 +10389,14 @@
           "stop": 0,
           "avgRet": -2.3,
           "note": "급락일 -2.30%. 손절 터치 0건. 금융 5종목이 AI 투매에서 상대 방어 — 4일 만에 Track B 우위."
-        }
-      }
+        },
+        "priceBasis": "daily_after_hours",
+        "ruleEpoch": "legacy"
+      },
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "legacy",
+      "ruleEpochLabel": "구 규칙(2026-12-22 개편 전)"
     },
     {
       "date": "2026-12-04",
@@ -10370,7 +10497,9 @@
               "holdB": "15거래일",
               "atr": 5.8
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         },
         "B": {
           "label": "Track B",
@@ -10465,7 +10594,9 @@
               "holdB": "15거래일",
               "atr": 3.4
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         }
       },
       "review": {
@@ -10482,8 +10613,14 @@
           "stop": 0,
           "avgRet": 1.69,
           "note": "+1.69%. 코리안리 +3.65% 최강. 손절 터치 0건, 전원 유지하다 섹터 2종목 제한으로 3종목 정리."
-        }
-      }
+        },
+        "priceBasis": "daily_after_hours",
+        "ruleEpoch": "legacy"
+      },
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "legacy",
+      "ruleEpochLabel": "구 규칙(2026-12-22 개편 전)"
     },
     {
       "date": "2026-12-07",
@@ -10579,7 +10716,9 @@
               "holdB": "15거래일",
               "atr": 3.7
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         },
         "B": {
           "label": "Track B",
@@ -10653,7 +10792,9 @@
               "holdB": "15거래일",
               "atr": 3.5
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "legacy"
         }
       },
       "review": {
@@ -10670,8 +10811,14 @@
           "stop": 2,
           "avgRet": -4.23,
           "note": "12/08~12/21 10거래일(보유 15거래일 미경과): 익일 시가 진입·장중 터치 기준 목표 1(현대지에프홀딩스)·손절 2(기업은행·CJ CGV)·미청산 1(코리안리 +0.24%), 규칙 기준 평균 -0.94%(왕복 0.30% 비용 전). 12/21 종가 기준 평균 -4.23%. 12/08~12/21 자동 점검 공백 기간(구 기준 픽)."
-        }
-      }
+        },
+        "priceBasis": "daily_after_hours",
+        "ruleEpoch": "legacy"
+      },
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "legacy",
+      "ruleEpochLabel": "구 규칙(2026-12-22 개편 전)"
     },
     {
       "date": "2026-12-21",
@@ -10787,7 +10934,9 @@
               "entryOverheated": true,
               "entryBlockedSignal": true
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "verify_1222"
         },
         "B": {
           "label": "Track B",
@@ -10897,7 +11046,9 @@
               "entryOverheated": false,
               "entryBlockedSignal": true
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "verify_1222"
         }
       },
       "evalDate": "2026-12-22",
@@ -10979,13 +11130,16 @@
             }
           ],
           "note": "12/22 확정종가 기준(종가→종가, 비용 전 · 익일 시가 진입 미적용) 평균 +0.46%. 롯데지주(+6.73%) 1종목 의존 — 제외 평균(ex-top1) -1.11%(마이너스 전환) · 중앙값 -0.68%."
-        }
+        },
+        "priceBasis": "daily_after_hours",
+        "ruleEpoch": "verify_1222"
       },
       "sensitivity": {
         "signalAt": "2026-12-21T15:30:00+09:00",
         "evalAt": "2026-12-22T15:30:00+09:00",
         "evalDate": "2026-12-22",
-        "priceBasis": "2026-12-21 확정종가 → 2026-12-22 확정종가 (종가→종가, 비용 전)",
+        "priceBasisTag": "daily_after_hours",
+        "priceBasis": "2026-12-21 시간외 포함 일봉 종가 → 2026-12-22 시간외 포함 일봉 종가 (종가→종가, 비용 전 · 정규장 확정 종가 아님)",
         "source": "history.review.returns",
         "scope": "추천 종목 단순 평균(체결 규칙·손절 미적용, 종가→종가) — 민감도 진단용",
         "costAssumption": {
@@ -11105,7 +11259,11 @@
             }
           }
         }
-      }
+      },
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "verify_1222",
+      "ruleEpochLabel": "검증 전용 개편(2026-12-22~) — 매수 금지 · 모의 관찰"
     },
     {
       "date": "2026-12-22",
@@ -11221,7 +11379,9 @@
               "eligibilityStatus": "통과",
               "entryBlockedSignal": false
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "verify_1222"
         },
         "B": {
           "label": "Track B",
@@ -11331,7 +11491,9 @@
               "eligibilityStatus": "통과",
               "entryBlockedSignal": false
             }
-          ]
+          ],
+          "priceBasis": "daily_after_hours",
+          "ruleEpoch": "verify_1222"
         }
       },
       "review": {
@@ -11412,13 +11574,16 @@
             }
           ],
           "note": "12/23 확정종가 기준(종가→종가, 비용 전 · 익일 시가 진입 미적용) 평균 +2.58%. 손절(-7%) 터치 0종목, +10% 도달 0종목. 한온시스템 +7.07%(고 3,960원)로 1차 +5% 익절선 도달."
-        }
+        },
+        "priceBasis": "daily_after_hours",
+        "ruleEpoch": "verify_1222"
       },
       "sensitivity": {
         "signalAt": "2026-12-22T15:30:00+09:00",
         "evalAt": "2026-12-23T15:30:00+09:00",
         "evalDate": "2026-12-23",
-        "priceBasis": "2026-12-22 확정종가 → 2026-12-23 확정종가 (종가→종가, 비용 전)",
+        "priceBasisTag": "daily_after_hours",
+        "priceBasis": "2026-12-22 시간외 포함 일봉 종가 → 2026-12-23 시간외 포함 일봉 종가 (종가→종가, 비용 전 · 정규장 확정 종가 아님)",
         "source": "history.review.returns",
         "scope": "추천 종목 단순 평균(체결 규칙·손절 미적용, 종가→종가) — 민감도 진단용",
         "costAssumption": {
@@ -11539,7 +11704,11 @@
           }
         }
       },
-      "evalDate": "2026-12-23"
+      "evalDate": "2026-12-23",
+      "priceBasis": "daily_after_hours",
+      "priceBasisLabel": "시간외 포함 일봉 기준(오염 구간) — 정규장 확정 종가 아님",
+      "ruleEpoch": "verify_1222",
+      "ruleEpochLabel": "검증 전용 개편(2026-12-22~) — 매수 금지 · 모의 관찰"
     },
     {
       "date": "2026-12-23",
@@ -11645,7 +11814,9 @@
               "entryBlockedSignal": false,
               "closeAsReported": 1081000
             }
-          ]
+          ],
+          "priceBasis": "minute_1530",
+          "ruleEpoch": "verify_1222"
         },
         "B": {
           "label": "Track B",
@@ -11745,7 +11916,9 @@
               "entryBlockedSignal": false,
               "closeAsReported": 45500
             }
-          ]
+          ],
+          "priceBasis": "minute_1530",
+          "ruleEpoch": "verify_1222"
         }
       },
       "review": {
@@ -11826,12 +11999,15 @@
             }
           ],
           "note": "12/24 정규장 확정종가(분봉 15:30) 기준(종가→종가, 비용 전 · 익일 시가 진입 미적용) 평균 +0.42% (0.30% 차감 +0.12% · 0.35% 차감 +0.07%). 기준가는 12/23 KRX 정규장 확정종가로 정정(12/23 저녁 보고서 기준가는 네이버 일봉=시간외 단일가 혼입값 — 보고서 기준가로 계산하면 +0.65%(0.30% 차감 +0.35%). 손절(-7%) 터치 0종목, +10% 도달 0종목. HL만도 장중 +6.4%로 1차 +5%선 도달."
-        }
+        },
+        "priceBasis": "minute_1530",
+        "ruleEpoch": "verify_1222"
       },
       "sensitivity": {
         "signalAt": "2026-12-23T15:30:00+09:00",
         "evalAt": "2026-12-24T15:30:00+09:00",
         "evalDate": "2026-12-24",
+        "priceBasisTag": "minute_1530",
         "priceBasis": "2026-12-23 확정종가 → 2026-12-24 확정종가 (종가→종가, 비용 전)",
         "source": "morning.postReview (다음 거래일 확정 종가)",
         "scope": "추천 종목 단순 평균(체결 규칙·손절 미적용, 종가→종가) — 민감도 진단용",
@@ -11963,7 +12139,11 @@
           }
         }
       },
-      "evalDate": "2026-12-24"
+      "evalDate": "2026-12-24",
+      "priceBasis": "minute_1530",
+      "priceBasisLabel": "정규장 15:30 분봉 기준",
+      "ruleEpoch": "verify_1222",
+      "ruleEpochLabel": "검증 전용 개편(2026-12-22~) — 매수 금지 · 모의 관찰"
     },
     {
       "date": "2026-12-24",
@@ -12064,7 +12244,9 @@
               "atr": 3.7,
               "entryBlockedSignal": false
             }
-          ]
+          ],
+          "priceBasis": "minute_1530",
+          "ruleEpoch": "verify_1222"
         },
         "B": {
           "label": "Track B",
@@ -12159,368 +12341,18 @@
               "atr": 4.7,
               "entryBlockedSignal": false
             }
-          ]
+          ],
+          "priceBasis": "minute_1530",
+          "ruleEpoch": "verify_1222"
         }
-      }
+      },
+      "priceBasis": "minute_1530",
+      "priceBasisLabel": "정규장 15:30 분봉 기준",
+      "ruleEpoch": "verify_1222",
+      "ruleEpochLabel": "검증 전용 개편(2026-12-22~) — 매수 금지 · 모의 관찰"
     }
   ],
   "quotes": {
-    "068270": {
-      "price": 217000,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 217000,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "218410": {
-      "price": 65300,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 65300,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "008930": {
-      "price": 56400,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 56400,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "457190": {
-      "price": 72300,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 72300,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "056190": {
-      "price": 27400,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 27400,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "031330": {
-      "price": 7410,
-      "date": "2026-12-01",
-      "label": "12/1(화) 14:35 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-01T14:35:00+09:00",
-      "session": "intraday",
-      "intraday_price": 7410,
-      "intraday_observed_at": "2026-12-01T14:35:00+09:00",
-      "intraday_date": "2026-12-01",
-      "intraday_label": "12/1(화) 14:35 장중"
-    },
-    "050890": {
-      "price": 9830,
-      "date": "2026-12-01",
-      "label": "12/1(화) 14:35 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-01T14:35:00+09:00",
-      "session": "intraday",
-      "intraday_price": 9830,
-      "intraday_observed_at": "2026-12-01T14:35:00+09:00",
-      "intraday_date": "2026-12-01",
-      "intraday_label": "12/1(화) 14:35 장중"
-    },
-    "032830": {
-      "price": 272000,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-04T14:32:00+09:00",
-      "session": "intraday",
-      "intraday_price": 272000,
-      "intraday_observed_at": "2026-12-04T14:32:00+09:00",
-      "intraday_date": "2026-12-04",
-      "intraday_label": "12/4(금) 14:32 장중"
-    },
-    "024110": {
-      "price": 19470,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 19470,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중",
-      "close_price": 18990,
-      "close_observed_at": "2026-12-07T15:30:00+09:00",
-      "close_date": "2026-12-07",
-      "close_label": "12/7(월) 장 마감 시세"
-    },
-    "029780": {
-      "price": 43000,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 43000,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "005940": {
-      "price": 24150,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 24150,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "016360": {
-      "price": 79900,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 79900,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "003690": {
-      "price": 12940,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 12940,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중",
-      "close_price": 12200,
-      "close_observed_at": "2026-12-07T15:30:00+09:00",
-      "close_date": "2026-12-07",
-      "close_label": "12/7(월) 장 마감 시세"
-    },
-    "024850": {
-      "price": 19730,
-      "date": "2026-12-02",
-      "label": "12/2(수) 14:48 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-02T14:48:00+09:00",
-      "session": "intraday",
-      "intraday_price": 19730,
-      "intraday_observed_at": "2026-12-02T14:48:00+09:00",
-      "intraday_date": "2026-12-02",
-      "intraday_label": "12/2(수) 14:48 장중"
-    },
-    "013580": {
-      "price": 29500,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 29500,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중",
-      "close_price": 29000,
-      "close_observed_at": "2026-12-07T15:30:00+09:00",
-      "close_date": "2026-12-07",
-      "close_label": "12/7(월) 장 마감 시세"
-    },
-    "161890": {
-      "price": 141300,
-      "date": "2026-12-03",
-      "label": "12/3(목) 14:35 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-03T14:35:00+09:00",
-      "session": "intraday",
-      "intraday_price": 141300,
-      "intraday_observed_at": "2026-12-03T14:35:00+09:00",
-      "intraday_date": "2026-12-03",
-      "intraday_label": "12/3(목) 14:35 장중"
-    },
-    "103590": {
-      "price": 69500,
-      "date": "2026-12-03",
-      "label": "12/3(목) 14:35 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-03T14:35:00+09:00",
-      "session": "intraday",
-      "intraday_price": 69500,
-      "intraday_observed_at": "2026-12-03T14:35:00+09:00",
-      "intraday_date": "2026-12-03",
-      "intraday_label": "12/3(목) 14:35 장중"
-    },
-    "001250": {
-      "price": 2760,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-04T14:32:00+09:00",
-      "session": "intraday",
-      "intraday_price": 2760,
-      "intraday_observed_at": "2026-12-04T14:32:00+09:00",
-      "intraday_date": "2026-12-04",
-      "intraday_label": "12/4(금) 14:32 장중"
-    },
-    "012030": {
-      "price": 2585,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-04T14:32:00+09:00",
-      "session": "intraday",
-      "intraday_price": 2585,
-      "intraday_observed_at": "2026-12-04T14:32:00+09:00",
-      "intraday_date": "2026-12-04",
-      "intraday_label": "12/4(금) 14:32 장중"
-    },
-    "066570": {
-      "price": 153700,
-      "date": "2026-12-04",
-      "label": "12/4(금) 14:32 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-04T14:32:00+09:00",
-      "session": "intraday",
-      "intraday_price": 153700,
-      "intraday_observed_at": "2026-12-04T14:32:00+09:00",
-      "intraday_date": "2026-12-04",
-      "intraday_label": "12/4(금) 14:32 장중"
-    },
-    "079160": {
-      "price": 5410,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 5410,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중",
-      "close_price": 5600,
-      "close_observed_at": "2026-12-07T15:30:00+09:00",
-      "close_date": "2026-12-07",
-      "close_label": "12/7(월) 장 마감 시세"
-    },
-    "002790": {
-      "price": 29400,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 29400,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중",
-      "close_price": 29700,
-      "close_observed_at": "2026-12-07T15:30:00+09:00",
-      "close_date": "2026-12-07",
-      "close_label": "12/7(월) 장 마감 시세"
-    },
-    "280360": {
-      "price": 143900,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 143900,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중",
-      "close_price": 140000,
-      "close_observed_at": "2026-12-07T15:30:00+09:00",
-      "close_date": "2026-12-07",
-      "close_label": "12/7(월) 장 마감 시세"
-    },
-    "028050": {
-      "price": 67400,
-      "date": "2026-12-07",
-      "label": "12/7(월) 14:38 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-07T14:38:00+09:00",
-      "session": "intraday",
-      "intraday_price": 67400,
-      "intraday_observed_at": "2026-12-07T14:38:00+09:00",
-      "intraday_date": "2026-12-07",
-      "intraday_label": "12/7(월) 14:38 장중"
-    },
-    "003490": {
-      "price": 31550,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 31550,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중",
-      "close_price": 32050,
-      "close_observed_at": "2026-12-07T15:30:00+09:00",
-      "close_date": "2026-12-07",
-      "close_label": "12/7(월) 장 마감 시세"
-    },
-    "005440": {
-      "price": 12740,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 12740,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중",
-      "close_price": 11390,
-      "close_observed_at": "2026-12-07T15:30:00+09:00",
-      "close_date": "2026-12-07",
-      "close_label": "12/7(월) 장 마감 시세"
-    },
-    "049630": {
-      "price": 5920,
-      "date": "2026-12-10",
-      "label": "12/10(목) 12:13 장중",
-      "source": "intraday",
-      "observed_at": "2026-12-10T12:13:00+09:00",
-      "session": "intraday",
-      "intraday_price": 5920,
-      "intraday_observed_at": "2026-12-10T12:13:00+09:00",
-      "intraday_date": "2026-12-10",
-      "intraday_label": "12/10(목) 12:13 장중"
-    },
     "005500": {
       "close_price": 22700,
       "close_observed_at": "2026-12-21T15:30:00+09:00",
@@ -13096,20 +12928,23 @@
         "a": "-0.56%p",
         "b": "-2.56%p (급락일 방어 우위)"
       }
-    ]
+    ],
+    "stale": true,
+    "staleLabel": "구버전 — 2026-12-04 이후 갱신 없음 · 구 규칙·시간외 포함 일봉 기준",
+    "staleNote": "이 주간 총평은 2026-12-04(금) 기준 일회성 기록으로, 2026-12-22 개편 전 구 규칙과 시간외 단일가 포함 일봉 기준으로 계산된 옛 값입니다. 현재 판정·성적에 쓰지 마세요(화면 비노출)."
   },
   "manifest": {
     "schemaVersion": 4,
-    "run_id": 21,
-    "snapshot_id": "20261225T104401-r21-38e849",
-    "generatedAt": "2026-12-25T10:44:01+09:00",
+    "run_id": 22,
+    "snapshot_id": "20261225T205916-r22-794511",
+    "generatedAt": "2026-12-25T20:59:16+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-24",
     "baseDateLabel": "12/24(목) 종가 기준",
     "session": "close",
     "sessionLabel": "종가 확정",
     "sessionAsOf": "2026-12-24T15:30:00+09:00",
-    "updatedAt": "2026-12-25T10:44:01+09:00",
+    "updatedAt": "2026-12-25T20:59:16+09:00",
     "status": "partial",
     "partial": true,
     "stale": false,
@@ -13143,11 +12978,46 @@
     "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
     "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
     "dataSources": [
-      "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz → 없으면 네이버 금융 일별 API",
+      "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz — 최근 거래일은 네이버 분봉 15:30 정규장 OHLCV(시가=네이버 일봉 시가) · 분봉 보관 기간(약 6거래일) 밖 과거 일봉은 네이버 일봉 그대로(시간외 단일가 포함, 한계) · 캐시 없을 때만 네이버 금융 일별 API",
+      "종가 출처 태그: work/quant/data/hist_source.json (minute_1530 · daily_afterhours_fallback · minute_incomplete · prior_unconverted) — 폴백은 manifest.warnings에 경고",
       "재무 배지: 네이버 금융 분기/연간 확정치(isConsensus=N)만 · 조회 실패 시 확인 불가",
       "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
       "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
     ],
+    "priceSource": {
+      "rule": "확정 종가 = 네이버 분봉 1분 15:30 정규장 가격 · 고가/저가 = 분봉 09:00~15:30 최고/최저(정규장 시가 포함) · 시가 = 네이버 일봉 시가(정규장 시가) · 거래량 = 분봉 15:30 누적거래량(정규장) — 시간외 단일가(15:40~)·일봉 종가 혼입 금지",
+      "baseDate": "2026-12-24",
+      "baseDateTag": "minute_1530",
+      "baseDateTagNote": "네이버 분봉 15:30 정규장 확정 OHLCV",
+      "picks": {
+        "090460": "minute_1530",
+        "086280": "minute_1530",
+        "064400": "minute_1530",
+        "036460": "minute_1530",
+        "000270": "minute_1530",
+        "012330": "minute_1530",
+        "005380": "minute_1530",
+        "003380": "minute_1530",
+        "022100": "minute_1530"
+      },
+      "fallback": [],
+      "window": {
+        "from": "2026-12-16",
+        "to": "2026-12-24",
+        "days": [
+          "20261216",
+          "20261217",
+          "20261218",
+          "20261221",
+          "20261222",
+          "20261223",
+          "20261224"
+        ]
+      },
+      "priorUnconvertedBefore": "2026-12-16",
+      "limitNote": "네이버 분봉 보관 기간(약 6거래일 롤링) 이전 봉은 네이버 일봉 그대로(시간외 단일가 포함) — 장기 이평·지표에 소폭 혼입 잔존",
+      "sourceFile": "work/quant/data/hist_source.json"
+    },
     "warnings": [
       "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)"
     ],
@@ -13269,6 +13139,20 @@
     },
     "symbolErrors": [],
     "components": {
+      "historyBasis": {
+        "tagged": 11,
+        "priceBasis": {
+          "daily_after_hours": 9,
+          "minute_1530": 2
+        },
+        "ruleEpoch": {
+          "legacy": 7,
+          "verify_1222": 4
+        }
+      },
+      "performanceBasis": {
+        "backtest": "daily_after_hours"
+      },
       "morning": {
         "checks": 10,
         "unavailable": 10,
@@ -13278,32 +13162,56 @@
         "openTime": "09:00"
       },
       "charts": {
-        "skipped": true,
+        "skipped": false,
         "changed": 0,
         "failed": 0
       },
       "v4": {
-        "skipped": true,
-        "ok": null
+        "skipped": false,
+        "ok": true,
+        "eligibility": {
+          "passed": 10,
+          "excluded": 0,
+          "unverified": 0,
+          "removed": 0,
+          "entryBlocked": 0
+        }
       },
       "quotes": {
         "changed": 0,
         "staleIgnored": 0,
         "outsideSessionIgnored": 0,
-        "codes": 58
+        "codes": 31
       },
       "snapshot": {
         "picksA": 5,
         "picksB": 5,
-        "quotes": 58,
+        "quotes": 31,
         "history": 11
+      },
+      "priceSource": {
+        "baseDateTag": "minute_1530",
+        "fallback": 0,
+        "window": {
+          "from": "2026-12-16",
+          "to": "2026-12-24",
+          "days": [
+            "20261216",
+            "20261217",
+            "20261218",
+            "20261221",
+            "20261222",
+            "20261223",
+            "20261224"
+          ]
+        }
       },
       "coverage": {
         "overall": 100.0,
         "total": 10
       },
       "sensitivity": {
-        "changed": 0,
+        "changed": 3,
         "computed": [
           "2026-12-21",
           "2026-12-22",
@@ -13319,7 +13227,7 @@
         "resume_blocked": false,
         "resume_block_reason": null,
         "transitions": 0,
-        "snapshot_id": "20261225T104401-r21-38e849"
+        "snapshot_id": "20261225T205916-r22-794511"
       }
     },
     "validation": {
@@ -13337,11 +13245,11 @@
       "halt_reason": null,
       "resumeCooldownDays": 10,
       "transitions": 0,
-      "snapshot_id": "20261225T104401-r21-38e849"
+      "snapshot_id": "20261225T205916-r22-794511"
     }
   },
-  "snapshot_id": "20261225T104401-r21-38e849",
-  "run_id": 21,
+  "snapshot_id": "20261225T205916-r22-794511",
+  "run_id": 22,
   "riskState": {
     "schemaVersion": 2,
     "model": "split-peak-hysteresis-v3",
@@ -13400,9 +13308,9 @@
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261225T104401-r21-38e849",
+    "snapshot_id": "20261225T205916-r22-794511",
     "initialized_at": "2026-12-22T10:10:39+09:00",
-    "last_evaluated_at": "2026-12-25T10:44:01+09:00",
+    "last_evaluated_at": "2026-12-25T20:59:16+09:00",
     "last_evaluation_date": "2026-12-24",
     "evaluated_trades": 0,
     "resume_guard": {
@@ -13411,7 +13319,7 @@
       "required_date": null,
       "latest_observation_at": "2026-12-24T15:30:00+09:00",
       "latest_observation_date": "2026-12-24",
-      "checked_at": "2026-12-25T10:44:01+09:00"
+      "checked_at": "2026-12-25T20:59:16+09:00"
     },
     "transitions": []
   },
@@ -13462,6 +13370,14 @@
         "result": "2년 평균 50.0% · PF 1.0%, 2026 1~11 0.0%, 약한 확장 S1 최고(비단조)",
         "verdict": "기각",
         "report": "new-hypotheses-check-2026-12-22.md"
+      },
+      {
+        "id": "EXP-006",
+        "hypothesis": "실적공시 후 표류 (PEAD · OpenDART 실측)",
+        "source": "OpenDART 실측(2026-12-22)",
+        "result": "코호트 A(잠정실적) n=147 평균 -0.451% · PF 0.904 · 13.0백분위 / 코호트 B(정기보고서) n=177 평균 -1.507% · PF 0.569 · 5.5백분위 — 기준선 A 95백분위 미달 · @0.50%에서도 음(-)",
+        "verdict": "기각 (코호트 A·B 모두)",
+        "report": "exp006-pead-check-2026-12-22.md"
       }
     ],
     "frozen": [
@@ -13480,12 +13396,6 @@
     ],
     "pending": [
       {
-        "id": "EXP-006",
-        "name": "실적공시 후 표류 (PEAD · OpenDART 연결 후)",
-        "status": "대기",
-        "note": "OpenDART 인증키 승인 및 point-in-time 데이터 품질·커버리지 확인 완료 후 실행 · SUE 상위 20% · rcept_no 최초 접수시각 기준 · 공시 다음 거래일 진입 · 1차 10거래일(보조 20/60) · 기준선 A 95백분위 미달 또는 0.50% 비용에서 부호 반전 시 즉시 기각"
-      },
-      {
         "id": "EXP-007",
         "name": "수급 / 공매도 단일 팩터 (KIS 연결 후)",
         "status": "보류",
@@ -13498,7 +13408,7 @@
   },
   "summary": {
     "schemaVersion": 2,
-    "dataVersion": "20261225T104401-r21-38e849",
+    "dataVersion": "20261225T205916-r22-794511",
     "asOf": "2026-12-24T15:30:00+09:00",
     "nextUpdateAt": "2026-12-28T08:52:00+09:00",
     "expiresAt": "2026-12-28T17:55:00+09:00",

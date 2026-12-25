@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 21,
-  "snapshot_id": "20261225T104401-r21-38e849",
-  "generatedAt": "2026-12-25T10:44:01+09:00",
+  "run_id": 22,
+  "snapshot_id": "20261225T205916-r22-794511",
+  "generatedAt": "2026-12-25T20:59:16+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-24",
   "baseDateLabel": "12/24(목) 종가 기준",
   "session": "close",
   "sessionLabel": "종가 확정",
   "sessionAsOf": "2026-12-24T15:30:00+09:00",
-  "updatedAt": "2026-12-25T10:44:01+09:00",
+  "updatedAt": "2026-12-25T20:59:16+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -73,11 +73,46 @@
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
-    "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz → 없으면 네이버 금융 일별 API",
+    "일봉: 로컬 캐시 work/quant/data/hist/*.csv.gz — 최근 거래일은 네이버 분봉 15:30 정규장 OHLCV(시가=네이버 일봉 시가) · 분봉 보관 기간(약 6거래일) 밖 과거 일봉은 네이버 일봉 그대로(시간외 단일가 포함, 한계) · 캐시 없을 때만 네이버 금융 일별 API",
+    "종가 출처 태그: work/quant/data/hist_source.json (minute_1530 · daily_afterhours_fallback · minute_incomplete · prior_unconverted) — 폴백은 manifest.warnings에 경고",
     "재무 배지: 네이버 금융 분기/연간 확정치(isConsensus=N)만 · 조회 실패 시 확인 불가",
     "시세: 장중 현재가(09:30·12:10·14:30 네이버 금융)와 확정 종가(기준일 15:30 KRX 정규장)를 분리 보관",
     "유니버스·제외 분류: 네이버 금융 시가총액 목록 스냅샷(endType·tradable·status) + classification.json(관리·투자경고·투자위험·정리매매 확인값)"
   ],
+  "priceSource": {
+    "rule": "확정 종가 = 네이버 분봉 1분 15:30 정규장 가격 · 고가/저가 = 분봉 09:00~15:30 최고/최저(정규장 시가 포함) · 시가 = 네이버 일봉 시가(정규장 시가) · 거래량 = 분봉 15:30 누적거래량(정규장) — 시간외 단일가(15:40~)·일봉 종가 혼입 금지",
+    "baseDate": "2026-12-24",
+    "baseDateTag": "minute_1530",
+    "baseDateTagNote": "네이버 분봉 15:30 정규장 확정 OHLCV",
+    "picks": {
+      "090460": "minute_1530",
+      "086280": "minute_1530",
+      "064400": "minute_1530",
+      "036460": "minute_1530",
+      "000270": "minute_1530",
+      "012330": "minute_1530",
+      "005380": "minute_1530",
+      "003380": "minute_1530",
+      "022100": "minute_1530"
+    },
+    "fallback": [],
+    "window": {
+      "from": "2026-12-16",
+      "to": "2026-12-24",
+      "days": [
+        "20261216",
+        "20261217",
+        "20261218",
+        "20261221",
+        "20261222",
+        "20261223",
+        "20261224"
+      ]
+    },
+    "priorUnconvertedBefore": "2026-12-16",
+    "limitNote": "네이버 분봉 보관 기간(약 6거래일 롤링) 이전 봉은 네이버 일봉 그대로(시간외 단일가 포함) — 장기 이평·지표에 소폭 혼입 잔존",
+    "sourceFile": "work/quant/data/hist_source.json"
+  },
   "warnings": [
     "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)"
   ],
@@ -199,6 +234,20 @@
   },
   "symbolErrors": [],
   "components": {
+    "historyBasis": {
+      "tagged": 11,
+      "priceBasis": {
+        "daily_after_hours": 9,
+        "minute_1530": 2
+      },
+      "ruleEpoch": {
+        "legacy": 7,
+        "verify_1222": 4
+      }
+    },
+    "performanceBasis": {
+      "backtest": "daily_after_hours"
+    },
     "morning": {
       "checks": 10,
       "unavailable": 10,
@@ -208,32 +257,56 @@
       "openTime": "09:00"
     },
     "charts": {
-      "skipped": true,
+      "skipped": false,
       "changed": 0,
       "failed": 0
     },
     "v4": {
-      "skipped": true,
-      "ok": null
+      "skipped": false,
+      "ok": true,
+      "eligibility": {
+        "passed": 10,
+        "excluded": 0,
+        "unverified": 0,
+        "removed": 0,
+        "entryBlocked": 0
+      }
     },
     "quotes": {
       "changed": 0,
       "staleIgnored": 0,
       "outsideSessionIgnored": 0,
-      "codes": 58
+      "codes": 31
     },
     "snapshot": {
       "picksA": 5,
       "picksB": 5,
-      "quotes": 58,
+      "quotes": 31,
       "history": 11
+    },
+    "priceSource": {
+      "baseDateTag": "minute_1530",
+      "fallback": 0,
+      "window": {
+        "from": "2026-12-16",
+        "to": "2026-12-24",
+        "days": [
+          "20261216",
+          "20261217",
+          "20261218",
+          "20261221",
+          "20261222",
+          "20261223",
+          "20261224"
+        ]
+      }
     },
     "coverage": {
       "overall": 100.0,
       "total": 10
     },
     "sensitivity": {
-      "changed": 0,
+      "changed": 3,
       "computed": [
         "2026-12-21",
         "2026-12-22",
@@ -249,7 +322,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261225T104401-r21-38e849"
+      "snapshot_id": "20261225T205916-r22-794511"
     }
   },
   "validation": {
@@ -267,6 +340,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261225T104401-r21-38e849"
+    "snapshot_id": "20261225T205916-r22-794511"
   }
 }
