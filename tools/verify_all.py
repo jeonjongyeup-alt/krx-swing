@@ -1,0 +1,647 @@
+#!/usr/bin/env python3
+"""스윙보드 자동 정합성 게이트 (2026-12-26 — 승인 ③④ 및 ①②⑤⑥ 보강).
+
+한 번에 실행:  python3 tmp/stock-deploy/tools/verify_all.py
+
+검사 항목
+  G1  스냅샷·매니페스트 정합 — data.json/data.js/manifest.json snapshot_id·run_id 일치, 검증 상태
+  G2  데이터 계보(close == hist) — 동일 소스·동일 세션(minute_1530 vs daily_after_hours)일 때만 비교 통과,
+      서로 다른 세션은 비교하지 않고 명시적 경고/분리
+  G3  다중 검정 기록 검사 — experiments.md 실험 등록부 파싱(시도한 가설 수·기각 사유·통과율 분모·누락 ID)
+      + data.json verification 과 교차 일치
+  G4  비용 2배 민감도 헬퍼 — 왕복 0.30/0.35/0.50/0.60% 시나리오와 '0.50·0.60% 양(+)' 게이트
+  G5  미래 정보 차단 — 계산 시각 ≤ 진입 시각, 기준일 > 평가일 금지(history evalDate)
+  G6  TRUTH.md 커밋 해시 낡음 경고 — 기준 커밋 해시 vs git HEAD(불일치 시 '낡음 경고 (STALE)'),
+      parent 커밋·manifest snapshot_id/run_id 병행 검증
+  G7  유니버스 스냅샷 레지스트리(universeSnapshotId) 검증 — 스냅샷 없는 시점은 '재현 불가 (snapshot unavailable)'
+  G8  종이 거래 장부(paper ledger) 검증 — 레코드 규칙 위반 0, 가짜 거래 없음(빈 장부 = 0건 허용)
+  G9  프라이버시 — 공유 미니앱·배포 자산에 개인 보유(049630·재영 등)·PIN·개인정보 0건
+
+종료코드: 0 = 전체 통과, 1 = 실패 또는 낡음 경고(STALE) 존재.
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TOOLS)
+WS = os.path.dirname(os.path.dirname(REPO))
+if TOOLS not in sys.path:
+    sys.path.insert(0, TOOLS)
+
+import paper_ledger as pl  # noqa: E402
+import universe_snapshot as us  # noqa: E402
+
+KST = timezone(timedelta(hours=9))
+STALE_MARK = "낡음 경고 (STALE)"
+
+PRIVACY_SHARE_TOKENS = ("049630", "재영", "전종엽", "계산동", "4793-1703", "010-4793",
+                        "balllol", "jeonjongyeup", "API_KEY")
+PRIVACY_PIN_RE = re.compile(r"(?<!\d)0813(?!\d)")
+PRIVACY_DEPLOY_FILES = ("data.js", "data.json", "manifest.json", "app.js", "index.html", "style.css")
+
+
+# ---------------------------------------------------------------------------
+# G2 데이터 계보
+# ---------------------------------------------------------------------------
+def normalize_session(tag: str | None) -> str:
+    t = str(tag or "").strip()
+    if t == "minute_1530":
+        return "minute_1530"
+    if t in ("daily_after_hours", "daily_afterhours_fallback", "daily_afterhours",
+             "minute_incomplete", "minute_open_first", "prior_unconverted"):
+        return "daily_after_hours"
+    return t or "unavailable"
+
+
+def lineage_compare(pick_close, hist_close, pick_source_tag, hist_session_tag) -> dict:
+    """close == hist 비교 게이트.
+
+    같은 세션(예: 둘 다 minute_1530)일 때만 수치 비교를 통과시킨다.
+    서로 다른 세션(minute_1530 vs daily_after_hours)은 비교 자체를 보류하고 경고/분리한다.
+    """
+    ps, hs = normalize_session(pick_source_tag), normalize_session(hist_session_tag)
+    base = {"pickSource": str(pick_source_tag), "histSession": str(hist_session_tag),
+            "pickClose": pick_close, "histClose": hist_close}
+    if ps != hs:
+        return {**base, "status": "session_mismatch", "pass": False, "warning":
+                f"서로 다른 세션 비교 금지 — pick {ps} vs hist {hs} · 경고/분리(비교 보류)"}
+    if pick_close is None or hist_close is None or float(pick_close) != float(hist_close):
+        return {**base, "status": "mismatch", "pass": False, "warning":
+                f"같은 세션({ps})인데 close 불일치: pick {pick_close} ≠ hist {hist_close}"}
+    return {**base, "status": "match", "pass": True, "warning": ""}
+
+
+def hist_close_of(data_dir: str, code: str, yyyymmdd: str):
+    path = os.path.join(data_dir, "hist", f"{code}.csv.gz")
+    if not os.path.exists(path):
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        for line in f:
+            parts = line.strip().split("|")
+            if parts and parts[0] == yyyymmdd and len(parts) >= 5:
+                try:
+                    return float(parts[4])
+                except ValueError:
+                    return None
+    return None
+
+
+def hist_session_of(hist_source: dict, code: str, yyyymmdd: str) -> str:
+    day = ((hist_source.get("days") or {}).get(yyyymmdd) or {})
+    if code in (day.get("minute_1530") or []):
+        return "minute_1530"
+    for k in ("fallback", "incomplete", "openFirst"):
+        if code in (day.get(k) or []):
+            return "daily_after_hours"
+    if code in (day.get("keptPrev") or []):
+        return "minute_1530"
+    return "unavailable"
+
+
+# ---------------------------------------------------------------------------
+# G3 다중 검정 기록(experiments.md)
+# ---------------------------------------------------------------------------
+def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
+    """experiments.md 실험 등록부를 파싱해 시도 수·기각·보류·동결·통과율 분모를 집계."""
+    if not isinstance(text, str) or not text.strip():
+        return {"ok": False, "issues": ["experiments.md 가 비어 있음"], "ids": {},
+                "attempted": 0, "rejectedIds": [], "pendingIds": [], "frozenIds": [],
+                "missingIds": [], "denominator": 0, "passRatePct": 0.0}
+    exp: dict[str, dict] = {}
+    obs: dict[str, dict] = {}
+    issues: list[str] = []
+    lines = text.splitlines()
+    cur_heading: str | None = None
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("## "):
+            cur_heading = None
+            continue
+        m = re.match(r"^###\s+`(EXP-\d{3})`(.*)$", s)
+        if m:
+            eid, rest = m.group(1), m.group(2)
+            cur_heading = eid
+            rec = exp.setdefault(eid, {"id": eid})
+            rec.setdefault("headings", []).append(rest)
+            if "기각" in rest:
+                rec["verdict"] = rec.get("verdict") or "기각"
+            if "보류" in rest or "pending" in rest.lower():
+                rec["pending"] = True
+            rm = re.search(r"[A-Za-z0-9_\-/\.]+\.md", rest)
+            if rm:
+                rec["report"] = os.path.basename(rm.group(0))
+            continue
+        if s.startswith("### ") or s.startswith("#### "):
+            cur_heading = None
+            continue
+        if cur_heading:
+            rec = exp.setdefault(cur_heading, {"id": cur_heading})
+            rec.setdefault("body", []).append(s)
+            if "핵심 결과" in s or "실측" in s:
+                rec["result"] = (rec.get("result", "") + " " + re.sub(r"\*\*|`", "", s)).strip()
+            rm = re.search(r"[A-Za-z0-9_\-/\.]+\.md", s)
+            if rm and ("보고서" in s or not rec.get("report")):
+                rec["report"] = os.path.basename(rm.group(0))
+        if not s.startswith("|"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if not cells:
+            continue
+        idm = re.match(r"^`?(EXP-\d{3})`?$", cells[0])
+        if idm:
+            eid = idm.group(1)
+            rec = exp.setdefault(eid, {"id": eid})
+            rec["row"] = cells
+            if len(cells) >= 5:
+                rec["hypothesis"] = cells[1]
+                rec["source"] = cells[2]
+                rec["result"] = cells[3]
+                rec["verdict"] = re.sub(r"\*", "", cells[4]).strip()
+            if len(cells) >= 6:
+                rec["report"] = os.path.basename(re.sub(r"[`*\s]", "", cells[5])) or rec.get("report")
+            if "기각" in (rec.get("verdict") or ""):
+                rec["rejected"] = True
+            continue
+        ido = re.match(r"^`?(OBS-\d{3})`?$", cells[0])
+        if ido:
+            oid = ido.group(1)
+            rec = obs.setdefault(oid, {"id": oid, "row": cells})
+            if len(cells) >= 3:
+                rec["definition"] = cells[1]
+                rec["status"] = re.sub(r"\*", "", cells[2]).strip()
+                rec["rule"] = cells[3] if len(cells) >= 4 else ""
+
+    # 상태 판정
+    for eid, rec in exp.items():
+        txt = " ".join(rec.get("headings") or []) + " " + str(rec.get("verdict") or "")
+        if "기각" in txt:
+            rec["rejected"] = True
+            rec["pending"] = False
+        if rec.get("pending") and not rec.get("rejected"):
+            rec["status"] = "pending"
+        elif rec.get("rejected"):
+            rec["status"] = "rejected"
+        else:
+            rec["status"] = "unknown"
+        if rec["status"] == "rejected":
+            if not str(rec.get("result") or "").strip():
+                issues.append(f"{eid}: 기각 사유(result) 없음")
+            rep = str(rec.get("report") or "").strip()
+            if not rep:
+                issues.append(f"{eid}: 보고서 파일 없음")
+            elif docs_dir and not os.path.exists(os.path.join(docs_dir, rep)):
+                issues.append(f"{eid}: 보고서 파일이 실제로 없음 — {rep}")
+        elif rec["status"] == "pending":
+            if not (rec.get("headings") or rec.get("row")):
+                issues.append(f"{eid}: 보류 사유/비고 없음")
+        else:
+            issues.append(f"{eid}: 판정(기각/보류) 불명")
+
+    def _gaps(ids: list[str], prefix: str) -> list[str]:
+        nums = sorted(int(re.search(r"(\d{3})$", i).group(1)) for i in ids if re.search(r"(\d{3})$", i))
+        if not nums:
+            return []
+        miss = []
+        for n in range(1, max(nums) + 1):
+            if n not in nums:
+                miss.append(f"{prefix}-{n:03d}")
+        return miss
+
+    exp_ids = sorted(exp)
+    obs_ids = sorted(obs)
+    missing = _gaps(exp_ids, "EXP") + _gaps(obs_ids, "OBS")
+    for m in missing:
+        issues.append(f"누락 ID: {m}")
+    rejected_ids = [i for i in exp_ids if exp[i].get("status") == "rejected"]
+    pending_ids = [i for i in exp_ids if exp[i].get("status") == "pending"]
+    attempted = len(exp_ids)
+    denominator = attempted  # 통과율 분모 = 사전 등록한 시도 가설 전부(기각 포함)
+    pass_rate = round(100.0 * (attempted - len(rejected_ids) - len(pending_ids)) / attempted, 1) if attempted else 0.0
+    return {
+        "ok": not issues and attempted > 0,
+        "issues": issues,
+        "expIds": exp_ids,
+        "obsIds": obs_ids,
+        "rejectedIds": rejected_ids,
+        "pendingIds": pending_ids,
+        "frozenIds": obs_ids,
+        "missingIds": missing,
+        "attempted": attempted,
+        "registered": attempted,
+        "rejected": len(rejected_ids),
+        "pending": len(pending_ids),
+        "frozen": len(obs_ids),
+        "denominator": denominator,
+        "passRatePct": pass_rate,
+        "ohlcvClosed": ("OHLCV" in text and "종료" in text),
+        "ids": exp,
+        "observations": obs,
+    }
+
+
+def cross_check_experiments_registry(parsed: dict, verification: dict) -> list[str]:
+    """experiments.md 와 data.json verification 대장 교차 일치 검사."""
+    errs: list[str] = []
+    rej = sorted(str(x.get("id")) for x in (verification.get("rejected") or []) if x.get("id"))
+    pnd = sorted(str(x.get("id")) for x in (verification.get("pending") or []) if x.get("id"))
+    frz = sorted(str(x.get("id")) for x in (verification.get("frozen") or []) if x.get("id"))
+    if rej != parsed.get("rejectedIds"):
+        errs.append(f"rejected 불일치: data={rej} vs experiments.md={parsed.get('rejectedIds')}")
+    if pnd != parsed.get("pendingIds"):
+        errs.append(f"pending 불일치: data={pnd} vs experiments.md={parsed.get('pendingIds')}")
+    if frz != parsed.get("frozenIds"):
+        errs.append(f"frozen 불일치: data={frz} vs experiments.md={parsed.get('frozenIds')}")
+    return errs
+
+
+# ---------------------------------------------------------------------------
+# G4 비용 2배 민감도
+# ---------------------------------------------------------------------------
+def cost_sensitivity_gate(sample_gross: float = 1.0) -> dict:
+    """비용 헬퍼 자체 점검 — 0.30/0.35/0.50/0.60% 순으로 순수익률이 단조 감소해야 한다."""
+    sc = pl.cost_scenarios(sample_gross)
+    order = [sc["base"], sc["sensitivity"], sc["stress"], sc["stress_2x"]]
+    ok = all(order[i] > order[i + 1] for i in range(3))
+    ok = ok and abs(sc["base"] - (sample_gross - 0.30)) < 1e-9
+    ok = ok and abs(sc["stress_2x"] - (sample_gross - 0.60)) < 1e-9
+    sp = pl.stress_positive(sample_gross)
+    return {"ok": ok, "scenarios": sc, "stressPositiveSample": sp,
+            "thresholds": [pl.COST_BASE_PCT, pl.COST_SENSITIVITY_PCT, pl.COST_STRESS_PCT, pl.COST_STRESS_2X_PCT]}
+
+
+# ---------------------------------------------------------------------------
+# G5 미래 정보 차단
+# ---------------------------------------------------------------------------
+def check_eval_dates(history: list[dict]) -> list[str]:
+    """기준일(date) > 평가일(evalDate) 금지 — 평가는 기준일 다음 거래일 이후여야 한다."""
+    errs: list[str] = []
+    for h in history or []:
+        d, ev = str(h.get("date") or ""), str(h.get("evalDate") or "")
+        if ev and d and not (ev > d):
+            errs.append(f"history {d}: 평가일 {ev} 가 기준일과 같거나 이전(미래 정보 차단 위반)")
+        sens = h.get("sensitivity") or {}
+        sev = str(sens.get("evalDate") or "")
+        if sev and d and not (sev > d):
+            errs.append(f"history {d} sensitivity: 평가일 {sev} 가 기준일과 같거나 이전")
+        for budget_key in ("baseDate",):
+            pass
+    return errs
+
+
+def check_runtime_order(manifest: dict, summary: dict) -> list[str]:
+    """관측 시각(asOf/sessionAsOf) ≤ 생성 시각(generatedAt) — 계산이 관측보다 앞서지 않는다."""
+    errs: list[str] = []
+
+    def parse(s):
+        try:
+            return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+        except Exception:
+            return None
+
+    gen = parse(manifest.get("generatedAt"))
+    for label, val in (("manifest.sessionAsOf", manifest.get("sessionAsOf")),
+                       ("manifest.latestObservationAt", manifest.get("latestObservationAt")),
+                       ("summary.asOf", summary.get("asOf"))):
+        t = parse(val)
+        if gen and t and t > gen:
+            errs.append(f"{label} {val} > generatedAt {manifest.get('generatedAt')} (계산 시각 < 관측 시각)")
+    return errs
+
+
+# ---------------------------------------------------------------------------
+# G6 TRUTH.md 낡음 경고
+# ---------------------------------------------------------------------------
+def _git(repo: str, *args: str) -> str | None:
+    try:
+        r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, timeout=15)
+    except Exception:
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout.strip()
+
+
+def parse_truth_md(text: str) -> dict:
+    out = {"commit": None, "runId": None, "snapshotId": None}
+    m = re.search(r"기준 커밋 해시[^`\n]*`([0-9a-fA-F]{7,40})`", text or "")
+    if m:
+        out["commit"] = m.group(1).lower()
+    m = re.search(r"run_id\s*[:：]\s*`?(\d+)`?", text or "")
+    if m:
+        out["runId"] = int(m.group(1))
+    m = re.search(r"snapshot_id\s*[:：]\s*`?([A-Za-z0-9\-]+)`?", text or "")
+    if m:
+        out["snapshotId"] = m.group(1)
+    return out
+
+
+def truth_staleness(truth_text: str, *, head_full: str | None, parent_full: str | None,
+                    manifest: dict | None = None) -> dict:
+    """TRUTH.md 기준 커밋 해시 vs git HEAD · 직전(parent) · manifest snapshot/run 병행 검증.
+
+    self-referential 한계 대응: TRUTH.md 가 (레포 밖!) 문서라 커밋 후 해시를 적을 수 있지만,
+    레포 안에 들어가는 경우 자기 커밋 해시를 담을 수 없으므로 parent 커밋 기여를 허용하고
+    manifest 의 snapshot_id·run_id 로도 병행 확인한다.
+    """
+    t = parse_truth_md(truth_text)
+    res = {"status": "ok", "stale": False, "truthCommit": t["commit"], "headCommit": head_full,
+           "parentCommit": parent_full, "snapshotId": t["snapshotId"], "runId": t["runId"],
+           "snapshotMatch": None, "runMatch": None, "message": ""}
+    if manifest:
+        if t["snapshotId"] is not None:
+            res["snapshotMatch"] = (t["snapshotId"] == manifest.get("snapshot_id"))
+        if t["runId"] is not None:
+            res["runMatch"] = (t["runId"] == manifest.get("run_id"))
+    if not t["commit"]:
+        res.update(status="stale", stale=True, message=f"{STALE_MARK}: TRUTH.md 에 '기준 커밋 해시'가 없음")
+        return res
+    if not head_full:
+        res.update(status="unreadable", stale=True, message=f"{STALE_MARK}: git HEAD 를 읽을 수 없음")
+        return res
+    hf = head_full.lower()
+    pf = (parent_full or "").lower()
+    if hf.startswith(t["commit"]) or t["commit"].startswith(hf[:len(t["commit"])]):
+        res["status"] = "ok"
+    elif pf and (pf.startswith(t["commit"]) or t["commit"].startswith(pf[:len(t["commit"])])):
+        res["status"] = "ok_parent"
+        res["message"] = f"TRUTH.md 기준 커밋 {t['commit']} = HEAD^ (문서 커밋만 뒤따름) — 최신 코드 커밋과 일치"
+    else:
+        res["status"] = "stale"
+        res["stale"] = True
+        res["message"] = (f"{STALE_MARK}: TRUTH.md 기준 커밋 해시 {t['commit']} ≠ 현재 HEAD "
+                          f"{(head_full or '')[:7]} — TRUTH.md 를 최신 커밋·스냅샷으로 갱신 필요")
+    # snapshot_id·run_id 병행 검증
+    if manifest and (res["snapshotMatch"] is False or res["runMatch"] is False):
+        res["stale"] = True
+        if res["status"] == "ok":
+            res["status"] = "stale"
+        extra = []
+        if res["snapshotMatch"] is False:
+            extra.append(f"snapshot_id {t['snapshotId']} ≠ manifest {manifest.get('snapshot_id')}")
+        if res["runMatch"] is False:
+            extra.append(f"run_id {t['runId']} ≠ manifest {manifest.get('run_id')}")
+        res["message"] = ((res["message"] + " · ") if res["message"] else "") + \
+            f"{STALE_MARK}: TRUTH.md " + " / ".join(extra)
+    return res
+
+
+# ---------------------------------------------------------------------------
+# G9 프라이버시
+# ---------------------------------------------------------------------------
+def privacy_scan(paths: list[str]) -> list[str]:
+    """토큰 목록으로 개인정보·PIN·개인 보유 종목 누출 검사(위반 목록 반환)."""
+    bad: list[str] = []
+    for p in paths:
+        if not os.path.exists(p) or os.path.isdir(p):
+            continue
+        try:
+            with open(p, encoding="utf-8", errors="ignore") as f:
+                text = f.read()
+        except OSError:
+            continue
+        for tok in PRIVACY_SHARE_TOKENS:
+            if tok in text:
+                bad.append(f"{os.path.relpath(p, WS)}: '{tok}' 발견")
+        if PRIVACY_PIN_RE.search(text):
+            bad.append(f"{os.path.relpath(p, WS)}: PIN 평문 '0813' 발견")
+    return bad
+
+
+# ---------------------------------------------------------------------------
+# 통합 실행
+# ---------------------------------------------------------------------------
+def _load_js(path: str) -> dict:
+    text = open(path, encoding="utf-8").read()
+    m = re.search(r"window\.KRX_DATA\s*=\s*", text)
+    if not m:
+        raise ValueError("window.KRX_DATA 없음")
+    return json.loads(text[m.end():].strip().rstrip(";"))
+
+
+def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> dict:
+    """모든 게이트 실행 → {"gates": [...], "ok": bool, "stale": bool, "counts": {...}}."""
+    gates: list[dict] = []
+    data_dir = os.path.join(workspace, "work", "quant", "data")
+    docs_dir = os.path.join(workspace, "documents", "krx-swing")
+    deploy = os.path.join(repo)
+    share = os.path.join(workspace, "mini-apps", "krx-swing-share")
+
+    def add(gid: str, name: str, ok: bool, detail: str = "", stale: bool = False):
+        gates.append({"id": gid, "name": name, "ok": bool(ok), "stale": bool(stale), "detail": detail})
+
+    dj = json.load(open(os.path.join(deploy, "data.json"), encoding="utf-8"))
+    mj = json.load(open(os.path.join(deploy, "manifest.json"), encoding="utf-8"))
+    sjs = _load_js(os.path.join(deploy, "data.js"))
+    meta, summary, verification = dj.get("meta") or {}, dj.get("summary") or {}, dj.get("verification") or {}
+    base_date = str(meta.get("baseDate") or mj.get("tradeDate") or "")
+
+    # ---- G1 스냅샷·매니페스트 정합
+    g1 = []
+    if not (dj.get("snapshot_id") == mj.get("snapshot_id") == sjs.get("snapshot_id") == summary.get("dataVersion")):
+        g1.append("snapshot_id 불일치: data.json/manifest.json/data.js/summary")
+    if not (dj.get("run_id") == mj.get("run_id") == sjs.get("run_id")):
+        g1.append("run_id 불일치")
+    if str(mj.get("tradeDate") or "") != base_date:
+        g1.append(f"baseDate {base_date} ≠ manifest.tradeDate {mj.get('tradeDate')}")
+    ps = mj.get("priceSource") or {}
+    if ps.get("baseDateTag") != "minute_1530":
+        g1.append(f"manifest.priceSource.baseDateTag = {ps.get('baseDateTag')!r} (minute_1530 아님)")
+    picks = []
+    for tr in ("A", "B"):
+        picks += [("A" if tr == "A" else "B", p) for p in ((dj.get("tracks") or {}).get(tr) or {}).get("picks") or []]
+    if len(picks) != 10:
+        g1.append(f"픽 수 {len(picks)} ≠ 10 (A 5 + B 5 유지)")
+    if not (mj.get("validation") or {}).get("ok"):
+        g1.append("manifest.validation.ok != true")
+    if str(verification.get("status") or "") != "rejected":
+        g1.append(f"verification.status = {verification.get('status')!r} (rejected 아님)")
+    add("G1", "스냅샷·매니페스트 정합 (snapshot_id·run_id·픽 10·검증 상태)", not g1, " / ".join(g1))
+
+    # ---- G2 데이터 계보(close == hist) — 동일 세션일 때만 비교 통과
+    g2_fail, g2_warn, g2_ok = [], [], 0
+    hist_source = {}
+    hs_path = os.path.join(data_dir, "hist_source.json")
+    if os.path.exists(hs_path):
+        hist_source = json.load(open(hs_path, encoding="utf-8"))
+    ymd = base_date.replace("-", "")
+    pick_tags = ps.get("picks") or {}
+    for tr, p in picks:
+        code = str(p.get("code"))
+        pq = p.get("priceSource")
+        ptag = ((pq.get("tag") if isinstance(pq, dict) else pq) or "").strip() or pick_tags.get(code) or ps.get("baseDateTag") or "unavailable"
+        htag = hist_session_of(hist_source, code, ymd)
+        hclose = hist_close_of(data_dir, code, ymd)
+        r = lineage_compare(p.get("close"), hclose, ptag, htag)
+        if r["status"] == "match":
+            g2_ok += 1
+        elif r["status"] == "session_mismatch":
+            g2_warn.append(f"{code}: {r['warning']}")
+        else:
+            g2_fail.append(f"{code}: {r['warning']}")
+    # history 오염 구간은 비교하지 않고 태그로 분리돼 있어야 한다
+    for h in dj.get("history") or []:
+        if h.get("review") and not h.get("priceBasis"):
+            g2_fail.append(f"history {h.get('date')}: priceBasis 태그 없음(세션 분리 불가)")
+    for tr in ("A", "B"):
+        for p in ((dj.get("tracks") or {}).get(tr) or {}).get("picks") or []:
+            if not p.get("priceSource"):
+                g2_fail.append(f"pick {p.get('code')}: priceSource 태그 없음")
+    if g2_warn:
+        add("G2", "데이터 계보(close == hist · 동일 세션만 비교)", False,
+            f"일치 {g2_ok} · 세션 불일치 경고 {len(g2_warn)} · 불일치 {len(g2_fail)} — " + " / ".join(g2_warn[:5] + g2_fail[:5]))
+    else:
+        add("G2", "데이터 계보(close == hist · 동일 세션만 비교)", not g2_fail,
+            f"일치 {g2_ok}/10 · 세션 불일치 경고 0 · 불일치 {len(g2_fail)}" + ((" — " + " / ".join(g2_fail[:5])) if g2_fail else ""))
+
+    # ---- G3 다중 검정 기록 검사
+    exp_path = os.path.join(docs_dir, "experiments.md")
+    exp_text = open(exp_path, encoding="utf-8").read() if os.path.exists(exp_path) else ""
+    parsed = parse_experiments_md(exp_text, docs_dir)
+    g3_errs = list(parsed.get("issues") or [])
+    if not parsed.get("ok") and not g3_errs:
+        g3_errs.append("등록부 파싱 실패")
+    g3_errs += cross_check_experiments_registry(parsed, verification)
+    if not parsed.get("ohlcvClosed"):
+        g3_errs.append("OHLCV 결론(공식 종료) 문구 없음")
+    g3_detail = (f"시도 {parsed.get('attempted')} · 기각 {parsed.get('rejected')} · 보류 {parsed.get('pending')} · "
+                 f"동결 {parsed.get('frozen')} · 통과율 분모 {parsed.get('denominator')} · 통과율 {parsed.get('passRatePct')}% · "
+                 f"누락 ID {len(parsed.get('missingIds') or [])}")
+    add("G3", "다중 검정 기록 검사 (experiments.md 등록부 · 통과율 분모 · 누락 ID 0)", not g3_errs,
+        g3_detail + ((" — " + " / ".join(g3_errs[:5])) if g3_errs else ""))
+
+    # ---- G4 비용 2배 민감도
+    csg = cost_sensitivity_gate(1.0)
+    g4_errs = [] if csg["ok"] else ["비용 시나리오 단조성/값 불일치"]
+    # 실측 history 민감도: 비용 0.30% > 0.35% 순수익률이어야 한다
+    for h in dj.get("history") or []:
+        sens = h.get("sensitivity") or {}
+        for tk in ("A", "B"):
+            t = ((sens.get("tracks") or {}).get(tk)) or {}
+            if t.get("avg") is not None and t.get("avgNet30") is not None and t.get("avgNet35") is not None:
+                if not (t["avgNet30"] > t["avgNet35"]):
+                    g4_errs.append(f"history {h.get('date')} {tk}: 0.30% 순수익률이 0.35%보다 낮음")
+    add("G4", "비용 포함 2배 민감도 (0.30/0.35/0.50/0.60% · 0.50·0.60% 양(+) 게이트 헬퍼)", not g4_errs,
+        f"시나리오 {csg['scenarios']} · 1% 예시 stress(+)={csg['stressPositiveSample']['pass']}" +
+        ((" — " + " / ".join(g4_errs[:3])) if g4_errs else ""))
+
+    # ---- G5 미래 정보 차단
+    g5_errs = check_eval_dates(dj.get("history") or []) + check_runtime_order(mj, summary)
+    for h in dj.get("history") or []:
+        sens = h.get("sensitivity") or {}
+        sa, ea = sens.get("signalAt"), sens.get("evalAt")
+        if sa and ea:
+            try:
+                if datetime.fromisoformat(sa) > datetime.fromisoformat(ea):
+                    g5_errs.append(f"history {h.get('date')}: signalAt > evalAt")
+            except Exception:
+                pass
+    add("G5", "미래 정보 차단 (계산 시각 ≤ 진입 시각 · 기준일 > 평가일 금지)", not g5_errs,
+        "history evalDate·sensitivity signalAt/evalAt·generatedAt 순서 확인" + ((" — " + " / ".join(g5_errs[:5])) if g5_errs else ""))
+
+    # ---- G6 TRUTH.md 낡음 경고
+    truth_path = os.path.join(docs_dir, "TRUTH.md")
+    truth_text = open(truth_path, encoding="utf-8").read() if os.path.exists(truth_path) else ""
+    head = parent = None
+    if use_git:
+        head = _git(repo, "rev-parse", "HEAD")
+        parent = _git(repo, "rev-parse", "HEAD~1")
+    tr = truth_staleness(truth_text, head_full=head, parent_full=parent, manifest=mj)
+    add("G6", "TRUTH.md 커밋 해시 낡음 경고 (STALE)", not tr["stale"], tr["message"] or
+        f"기준 커밋 {tr['truthCommit']} = HEAD {(head or '')[:7]} · snapshot_id/run_id 일치 {tr['snapshotMatch']}/{tr['runMatch']}",
+        stale=tr["stale"])
+
+    # ---- G7 유니버스 스냅샷 레지스트리
+    g7_errs = []
+    reg = None
+    try:
+        reg = us.load_registry(None, data_dir)
+        g7_errs = us.validate_registry(reg, data_dir)
+    except Exception as e:  # noqa: BLE001
+        g7_errs = [f"레지스트리 로드 실패: {e}"]
+    g7_detail = ""
+    if reg:
+        hit = us.lookup(reg, base_date)
+        if hit.get("status") != "available":
+            g7_errs.append(f"기준일 {base_date} 스냅샷 없음")
+        un = us.lookup(reg, "2026-11-30") if reg.get("availableDates") and reg["availableDates"][0] > "2026-11-30" else None
+        if un is not None and un.get("label") != us.UNAVAILABLE_LABEL:
+            g7_errs.append("스냅샷 없는 시점이 '재현 불가 (snapshot unavailable)' 로 표기되지 않음")
+        g7_detail = (f"스냅샷 {len(reg.get('availableDates') or [])}개({reg['coverage']['firstAvailableDate']}~{reg['coverage']['lastAvailableDate']}) · "
+                     f"기준일 {base_date} → {hit.get('universeSnapshotId')} · 이전 구간 '{us.UNAVAILABLE_LABEL}'")
+    add("G7", "유니버스 스냅샷 식별자(universeSnapshotId) · 상장폐지 이력 보존 틀", not g7_errs,
+        g7_detail + ((" — " + " / ".join(g7_errs[:5])) if g7_errs else ""))
+
+    # ---- G8 종이 거래 장부
+    g8_errs = []
+    ledger_path = os.path.join(data_dir, "paper_ledger.jsonl")
+    if not os.path.exists(ledger_path):
+        g8_errs.append(f"장부 파일 없음: {ledger_path}")
+    entries = []
+    try:
+        entries = pl.load_ledger(ledger_path)
+        for r in entries:
+            g8_errs += [f"{r.get('id')}: {e}" for e in pl.validate_entry(r)]
+    except Exception as e:  # noqa: BLE001
+        g8_errs.append(str(e))
+    agg = pl.aggregate(entries)
+    add("G8", "종이 거래 장부(paper ledger) — 비용 포함 · 레코드 규칙 · 가짜 거래 0", not g8_errs,
+        f"n={agg['n']} (청산 {agg['closed']} · 열림 {agg['open']}) · 비용 {pl.COST_BASE_PCT}/{pl.COST_SENSITIVITY_PCT}/{pl.COST_STRESS_PCT}/{pl.COST_STRESS_2X_PCT}%" +
+        ((" — " + " / ".join(g8_errs[:5])) if g8_errs else ""))
+
+    # ---- G9 프라이버시
+    share_files = []
+    if os.path.isdir(share):
+        share_files = [os.path.join(share, f) for f in os.listdir(share)
+                       if os.path.isfile(os.path.join(share, f)) and not f.startswith(".")]
+    deploy_files = [os.path.join(deploy, f) for f in PRIVACY_DEPLOY_FILES]
+    priv = privacy_scan(share_files) + privacy_scan(deploy_files)
+    add("G9", "프라이버시 — 공유 미니앱·배포 자산 개인정보/개인 보유/PIN 0건", not priv,
+        f"검사 {len(share_files) + len(deploy_files)}파일" + ((" — " + " / ".join(priv[:5])) if priv else ""))
+
+    stale_any = any(g["stale"] for g in gates)
+    ok_any = all(g["ok"] for g in gates)
+    return {"gates": gates, "ok": ok_any, "stale": stale_any,
+            "counts": {"passed": sum(1 for g in gates if g["ok"]), "total": len(gates),
+                       "stale": sum(1 for g in gates if g["stale"])},
+            "experiments": {k: v for k, v in parsed.items() if k not in ("ids", "observations")},
+            "truth": tr, "universe": {"snapshots": (reg or {}).get("availableDates")},
+            "paperLedger": agg}
+
+
+def print_report(res: dict) -> None:
+    for g in res["gates"]:
+        tag = "STALE" if g["stale"] else ("PASS" if g["ok"] else "FAIL")
+        print(f"[{tag}] {g['id']} {g['name']}")
+        if g["detail"]:
+            print(f"       {g['detail']}")
+        if g["stale"] and STALE_MARK not in g["detail"]:
+            print(f"       {STALE_MARK}")
+    c = res["counts"]
+    print(f"\n===== verify_all {c['passed']}/{c['total']} PASS · STALE {c['stale']} → {'OK' if res['ok'] and not res['stale'] else 'BLOCKED'} =====")
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="스윙보드 자동 정합성 게이트")
+    ap.add_argument("--repo", default=REPO)
+    ap.add_argument("--workspace", default=WS)
+    ap.add_argument("--no-git", action="store_true")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    res = run_all(repo=a.repo, workspace=a.workspace, use_git=not a.no_git)
+    if a.json:
+        print(json.dumps(res, ensure_ascii=False, indent=1, default=str))
+    else:
+        print_report(res)
+    return 0 if (res["ok"] and not res["stale"]) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

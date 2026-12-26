@@ -1349,6 +1349,30 @@ html[data-font="large"] {
 .fs-btn[aria-pressed="true"] { background: var(--acc); color: #04101f; }
 html[data-theme="light"] .fs-btn[aria-pressed="true"] { color: #fff; }
 
+/* --- 전 화면 공통 기준 띠 (2026-12-26) — 매수 금지·검증 전용 · 손실 방지·후보 압축기 · 출처·세션·n·기준시각 --- */
+.truth-strip {
+  max-width: var(--app-max); margin: 0 auto; padding: 12px 18px 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0;
+}
+.ts-banner {
+  display: inline-block; max-width: 100%;
+  background: #2b1820;
+  border: 1px solid #6a3441;
+  color: var(--t-up); font-size: calc(13.5px * var(--fs-scale, 1)); font-weight: 800;
+  padding: 4px 10px; border-radius: 8px; line-height: 1.35; word-break: keep-all;
+  letter-spacing: -.005em;
+}
+html[data-theme="light"] .ts-banner { background: #fdecee; border-color: #e7b5bb; }
+.ts-meta {
+  font-size: calc(11.8px * var(--fs-scale, 1)); color: var(--t-dim); line-height: 1.45;
+  word-break: keep-all; overflow-wrap: anywhere; min-width: 0; max-width: 100%;
+}
+.ts-meta .ts-seg { display: inline; }
+.ts-meta .ts-seg + .ts-seg::before { content: " · "; color: var(--dim-2); }
+.ts-meta .ts-line { display: block; }
+.ts-meta .ts-line::before { content: none !important; }
+.ts-meta b { color: var(--txt-2); font-weight: 700; }
+
 /* --- 화면(뷰) 전환 --- */
 #views { padding-bottom: calc(var(--nav-h) + 18px + env(safe-area-inset-bottom)); min-width: 0; }
 .view { display: none; min-width: 0; }

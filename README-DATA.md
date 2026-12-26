@@ -755,3 +755,57 @@ git -C tmp/stock-deploy push origin main
 - 12/21·12/22 review 의 종목별 수익률 숫자 자체는 다시 계산하지 못했다(그날의 네이버 일봉이 hist 분봉으로 덮여 원본 대조 불가) — 태그·문구로 구간만 분리했다.
 - `quotes` 에서 뺀 27건은 최신 시세로 대체된 것이 아니라 `확인 불가` 다(장중 현재가 점검은 paused · 개인 보유 `049630` 은 보유 탭에서 `시세 없음 · 직접 입력`으로 표시).
 - 2년 백테스트·워크포워드·1년 승률은 여전히 **시간외 포함 일봉** 값이다 — 정규장 기준 재검증은 분봉 데이터가 쌓여야 한다(정규장 보정 7거래일 / 500거래일).
+
+## 20) 2026-12-26 — 스윙방 승인 6건 일괄 구현 (역할 재정의 · 자동 게이트 9종 · 유니버스/장부 틀 · 전 화면 기준 띠)
+
+2026-12-26 09:45 스윙방 새벽 회의(`#133~#136`) 승인 6건("다 진행해요")을 r22(`e705aec`) 위에 구현했다. **데이터(data.js·data.json·manifest.json)·픽 10종목·기존 규칙은 변경하지 않았다**(run_id 22 유지).
+
+### ① 유니버스 스냅샷 식별자 · 상장폐지/거래정지 이력 보존 틀 — `tools/universe_snapshot.py`
+- `work/quant/data/universe_raw*.json` → `work/quant/data/universe_snapshots.json` 레지스트리.
+- `universeSnapshotId = us1-<YYYYMMDD>-<구성 종목 해시 12자>` (코드·시장·상품유형·거래가능·상태만 해시 — 가격 등 일변동 값 제외).
+- 스냅샷 5개: `2026-12-02` `us1-20261202-01eacf3bd1cd` · `12-07` `us1-20261207-3f5bd1198e53` · `12-22` `us1-20261222-d0b462bac59d` · `12-23` `us1-20261223-631d0490cd2d` · `12-24` `us1-20261224-7eb12999b36b`(구성 4,345 · 보통주 2,777 · 거래정지 120).
+- 스냅샷이 없는 `2026-12-02` 이전 구간과 상장폐지 이력은 가짜로 채우지 않고 **`재현 불가 (snapshot unavailable)`** 로만 표기한다(`lookup()` · `delistingHistory`).
+- 실행: `python3 tools/universe_snapshot.py build | check | lookup YYYY-MM-DD`.
+
+### ② 비용 포함 종이 거래 장부(paper trading) — `tools/paper_ledger.py`
+- 장부 파일 `work/quant/data/paper_ledger.jsonl` 은 **빈 장부(0건)** 로 초기화(가짜 거래 금지). 기존 추천·성적표(`data.js history`)와 분리(합산 금지).
+- 비용 가정: 왕복 **0.30%** 기본 · **0.35%** 민감도 · **0.50%** 스트레스 · **0.60%** 2배 스트레스.
+- 필드: `signalDate` · `calcTime` · `entryDate` · `entryTime` · `entryRefBasis`(`09:02_open` | `unavailable`) · `entryRefPrice`(unavailable 이면 null) · `exitDate` · `exitPrice` · `exitReason` · `grossReturnPct` · `netReturnPct` · `slippageMemo` · `status`.
+- 미래 정보 차단 가드: `calcTime ≤ entryTime`, `signalDate < entryDate`, `exitDate ≥ entryDate` — 위반 레코드는 저장 거부.
+- 호환 진입점 `work/quant/paper_ledger.py` · 실행: `python3 tools/paper_ledger.py init | summary | list`.
+
+### ③ 자동 게이트 확장 — `tools/verify_all.py` (G1~G9) + `tests/test_gates.py`
+| 게이트 | 내용 |
+|---|---|
+| G1 | snapshot_id/run_id/data.js·manifest·summary 일치 · 픽 10(A5+B5) · `baseDateTag = minute_1530` · validation.ok · verification rejected |
+| G2 | `close == hist`: **동일 소스·동일 세션(minute_1530 vs daily_after_hours)일 때만 비교 통과** — 다른 세션은 `session_mismatch` 경고/분리(비교 보류) · history `priceBasis` 태그 누락 0 |
+| G3 | `experiments.md` 파싱: 시도 7 · 기각 6(사유·보고서 존재) · 보류 1 · 동결 2 · **통과율 분모 7**(통과율 0.0%) · 누락/중복 ID 0 · data.json verification 교차 일치 |
+| G4 | 비용 2배 민감도 헬퍼(`paper_ledger.cost_scenarios`) 0.30→0.35→0.50→0.60 단조 · 0.50/0.60% 양(+) 게이트 · 실측 민감도 avgNet30 > avgNet35 |
+| G5 | 미래 정보 차단: history `evalDate > date`(기준일 > 평가일 금지) · sensitivity `signalAt ≤ evalAt` · `sessionAsOf/latestObservationAt/summary.asOf ≤ generatedAt` |
+| G6 | `TRUTH.md` 기준 커밋 해시 vs `git rev-parse HEAD` — 불일치 시 **`낡음 경고 (STALE)`** (HEAD^·manifest snapshot_id/run_id 병행 검증) |
+| G7 | 유니버스 스냅샷 레지스트리 검증 · 스냅샷 없는 시점 `재현 불가 (snapshot unavailable)` |
+| G8 | 종이 거래 장부 레코드 규칙 위반 0 · 가짜 거래 0(빈 장부 n=0 허용) |
+| G9 | 프라이버시 — 공유 미니앱 전 파일 + 웹 배포 자산 6파일에 개인 보유·PIN 평문(`0813`)·개인정보 0건 |
+
+- 실행: `python3 tmp/stock-deploy/tools/verify_all.py` (실패 또는 STALE 존재 시 종료코드 1) · `--json` 지원.
+- G6 self-reference: `TRUTH.md` 는 git 레포 밖 문서라 커밋 후 최신 해시를 적으면 HEAD 와 일치한다. 레포 안으로 옮기는 경우 자기 커밋 해시를 담을 수 없어 HEAD^ 일치를 허용하고 snapshot_id/run_id 로 병행 검증한다.
+
+### ④ TRUTH.md 낡음 경고 — G6
+- `기준 커밋 해시`(문서 상단) 와 현재 HEAD 가 다르면 `낡음 경고 (STALE): TRUTH.md 기준 커밋 해시 … ≠ 현재 HEAD …` 출력. snapshot_id·run_id 가 manifest 와 다를 때도 STALE.
+
+### ⑤ 역할 재정의 + OpenDART 축 이동
+- `TRUTH.md`·`experiments.md`·앱 문구: 공식 역할 = **'수익 신호기'가 아닌 '손실 방지 · 후보 압축기'**. OHLCV 단일 지표 `EXP-001~006` 6연속 기각 후 다음 신규 가설 축은 **`OpenDART` 공시·재무 중심**, `EXP-007`(수급/공매도)은 KIS 연결 후.
+- **불변**: `매수 금지 · 파이프라인 검증 전용` · 하루 10종목(A 5 + B 5).
+
+### ⑥ 전 화면 공통 기준 띠 — `index.html` · `app.js` · `style.css` → 개인·공유 미니앱 동기화
+- 헤더 아래 `#truthStrip` 이 모든 탭(오늘·종목·내 보유·자세히 허브/상세) 상단에 표시:
+  - `#tsBanner`: `매수 금지 · 검증 전용 (손실 방지 · 후보 압축기)`
+  - `#tsMeta`: `기준시각 2026-12-24 15:30 KST` · `세션 minute_1530 정규장` · `출처 네이버 분봉 15:30 정규장 OHLCV` · `표본 n=89행 (A 45 · B 44 · 정규장 10 · daily_after_hours 시간외 포함 일봉 79)` · `스냅샷 20261225T205916-r22-794511`
+- 표본 n 은 `history[]` 의 평가완료(`review` 존재) 행에서 계산(하드코딩 아님). 라이트/다크 대비 ≥4.5:1, `[보통/크게]` 양쪽에서 가로 넘침·잘림 0.
+- 기존 상세 배너 `[매수 금지 · 파이프라인 검증 전용]` 은 그대로 유지.
+
+### 테스트 · 검증
+- `tests/test_pipeline.py` **108/108** · `tests/test_minute_regular.py` **17/17** · `tests/test_gates.py` **48/48** (신규)
+- `tests/verify_1225_sync.py` **338/338** · `tests/verify_1226_banner.py` **205/205** (신규 — 3개 앱 × 4탭+상세 × 다크/라이트/[크게])
+- `tools/verify_all.py` **9/9 PASS**
+- 스크린샷: `downloads/swing-1226-{web,personal,share}-*.png`

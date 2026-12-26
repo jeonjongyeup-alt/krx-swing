@@ -337,6 +337,56 @@
       '<span class="vb-sub">' + esc(v.summary) + '</span></div>';
   }
 
+  /* ---- 2026-12-26 승인 ⑤⑥: 공식 역할(손실 방지 · 후보 압축기) + 전 화면 공통 기준 띠 ---- */
+  var ROLE_BANNER_TEXT = "매수 금지 · 검증 전용 (손실 방지 · 후보 압축기)";
+  function sessionTagLabel(tag) {
+    var t = String(tag || "");
+    if (t === "minute_1530") return "minute_1530 정규장";
+    if (t === "daily_after_hours" || t === "daily_afterhours_fallback" || t === "prior_unconverted")
+      return "daily_after_hours 시간외 포함 일봉";
+    return t || "확인 불가";
+  }
+  function historySampleStats() {
+    var hs = Array.isArray(D.history) ? D.history : [];
+    var nA = 0, nB = 0, nMinute = 0, nDaily = 0, nEvalDays = 0;
+    hs.forEach(function (h) {
+      if (!h || !h.review) return;
+      nEvalDays++;
+      var basis = (h.priceBasis === "minute_1530") ? "minute" : (h.priceBasis === "daily_after_hours" ? "daily" : "other");
+      ["A", "B"].forEach(function (tk) {
+        var pk = (h.tracks && h.tracks[tk] && h.tracks[tk].picks) || [];
+        pk.forEach(function () {
+          if (tk === "A") nA++; else nB++;
+          if (basis === "minute") nMinute++; else if (basis === "daily") nDaily++;
+        });
+      });
+    });
+    return { n: nA + nB, nA: nA, nB: nB, nMinute: nMinute, nDaily: nDaily, evalDays: nEvalDays };
+  }
+  function renderTruthStrip() {
+    var banner = $("#tsBanner");
+    if (banner) banner.textContent = ROLE_BANNER_TEXT;
+    var box = $("#tsMeta");
+    if (!box) return;
+    var m = D.manifest || {};
+    var ps = m.priceSource || {};
+    var baseDate = (D.meta || {}).baseDate || "확인 불가";
+    var baseTag = ps.baseDateTag || "unavailable";
+    var st = historySampleStats();
+    var snap = D.snapshot_id || m.snapshot_id || "확인 불가";
+    var asOf = String(m.sessionAsOf || (D.summary || {}).asOf || "");
+    var hhmm = asOf ? asOf.replace("T", " ").slice(11, 16) : "15:30";
+    var clock = baseDate + " " + hhmm + " KST";
+    var srcLabel = (baseTag === "minute_1530") ? "네이버 분봉 15:30 정규장 OHLCV" : "확인 불가";
+    box.innerHTML =
+      '<span class="ts-seg"><b>기준시각</b> ' + esc(clock) + '</span>' +
+      '<span class="ts-seg"><b>세션</b> ' + esc(sessionTagLabel(baseTag)) + '</span>' +
+      '<span class="ts-seg"><b>출처</b> ' + esc(srcLabel) + '</span>' +
+      '<span class="ts-seg ts-line"><b>표본</b> n=' + esc(String(st.n)) + '행 (A ' + esc(String(st.nA)) + ' · B ' + esc(String(st.nB)) +
+        ' · 정규장 ' + esc(String(st.nMinute)) + ' · daily_after_hours 시간외 포함 일봉 ' + esc(String(st.nDaily)) + ')</span>' +
+      '<span class="ts-seg ts-line"><b>스냅샷</b> ' + esc(String(snap)) + '</span>';
+  }
+
   function riskRules() {
     var rr = (D.principles || {}).riskRules;
     if (Array.isArray(rr) && rr.length) return rr;
@@ -2613,6 +2663,7 @@
       '<div class="sec-title" style="margin-top:10px">대기 중인 다음 실험</div>' +
       '<div class="tbl-wrap"><table class="min exp-tbl"><thead><tr><th>ID</th><th>실험</th><th>상태</th><th>비고</th></tr></thead><tbody>' + pnd + '</tbody></table></div>' +
       '<p class="tiny muted" style="margin:8px 0 0">' + esc(v.ohlcvConclusion) + ' 새 신호 가설은 기준선 A(같은 날짜·같은 건수 무작위 · 95백분위)를 통과하기 전까지 매수 금지입니다 — ' + esc(v.banner) + '</p>' +
+      '<p class="tiny muted" style="margin:6px 0 0"><b>공식 역할</b>: 수익 신호기가 아니라 <b>손실 방지 · 후보 압축기</b> — 기대값 0 이하 거래·저품질 후보를 거르고 기준을 통과한 소수만 관찰합니다. <b>다음 신규 가설 축</b>: OpenDART 공시·재무 중심(EXP-007 수급·공매도는 KIS 연결 후). 매수 금지 · 파이프라인 검증 전용 · 하루 10종목(A 5+B 5) 기준은 그대로입니다.</p>' +
       '</div>';
   }
 
@@ -4927,7 +4978,7 @@
     var title = $("#stocksTitle");
     if (title) title.textContent = stocksBaseTitle();
     var intro = $("#stocksIntro");
-    if (intro) intro.textContent = "사라는 뜻이 아니에요. 규칙으로 고른 검증용 목록이에요. Track A는 비교용, Track B는 관찰용이에요.";
+    if (intro) intro.textContent = "사라는 뜻이 아니에요. 규칙으로 고른 검증용 목록이에요. 이 보드는 수익 신호기가 아니라 손실 방지 · 후보 압축기예요. Track A는 비교용, Track B는 관찰용이에요.";
     var nextW = stocksNextWhen();
     $$(".group-next").forEach(function (el) { el.textContent = nextW ? ("다음 확인 " + nextW) : "다음 확인 예정 없음"; });
     var A = (D.tracks || {}).A || {};
@@ -5209,6 +5260,7 @@
   function renderAll() {
     applyGloss();
     TRACK = loadTrack();
+    renderTruthStrip();
     if (!D.meta) {
       document.getElementById("marketBox").innerHTML = '<div class="card"><div class="empty">데이터(data.js)를 읽지 못했습니다.</div></div>';
       renderToday();
