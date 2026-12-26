@@ -395,9 +395,10 @@ class VerifyAllIntegrationTest(unittest.TestCase):
     def setUpClass(cls):
         cls.res = va.run_all(use_git=False)
 
-    def test_ten_gates_present(self):
+    def test_fourteen_gates_present(self):
         self.assertEqual([g["id"] for g in self.res["gates"]],
-                         ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10"])
+                         ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10",
+                          "G11", "G12", "G13", "G14"])
 
     def test_all_but_git_hash_pass(self):
         failed = [g["id"] for g in self.res["gates"] if not g["ok"] and g["id"] != "G6"]

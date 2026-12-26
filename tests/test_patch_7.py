@@ -319,8 +319,8 @@ class GateExtensionTest(unittest.TestCase):
         cls.res = va.run_all(use_git=False)
         cls.by_id = {g["id"]: g for g in cls.res["gates"]}
 
-    def test_ten_gates_all_pass_except_git(self):
-        self.assertEqual(len(self.res["gates"]), 10)
+    def test_fourteen_gates_all_pass_except_git(self):
+        self.assertEqual(len(self.res["gates"]), 14)
         failed = [g["id"] for g in self.res["gates"] if not g["ok"] and g["id"] != "G6"]
         self.assertEqual(failed, [])
 
@@ -365,7 +365,7 @@ class GateManifestTest(unittest.TestCase):
     def test_build_manifest_and_verify(self):
         gm = va.build_gate_manifest()
         self.assertRegex(gm["gateRunId"], r"^gr-\d{8}T\d{6}Z-[0-9a-f]{8}$")
-        self.assertEqual(gm["gateVersion"], "gates-10")
+        self.assertEqual(gm["gateVersion"], "gates-14")
         self.assertEqual(len(gm["assets"]["web"]), 6)
         self.assertGreaterEqual(len(gm["assets"]["personal"]), 9)
         self.assertGreaterEqual(len(gm["assets"]["share"]), 6)
@@ -406,7 +406,7 @@ class GateManifestTest(unittest.TestCase):
         self.assertTrue(os.path.exists(path))
         back = json.load(open(path, encoding="utf-8"))
         self.assertEqual(va.verify_gate_manifest(back), [])
-        self.assertEqual(back["gateVersion"], "gates-10")
+        self.assertEqual(back["gateVersion"], "gates-14")
 
 
 class BannerStripSevenTest(unittest.TestCase):

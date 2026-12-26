@@ -469,17 +469,37 @@
     ];
   }
 
+  /* 2026-12-26 스윙방 #150 ④: 안전장치 '실전 발동 횟수' — 실제 riskState 전이 기록(trigger)만 센다.
+     실전 발동 0회면 '실전 발동 0회 = 미검증' 라벨(근거 없이 검증됨 표기 금지 · 합성 리허설은 상태 전이만 확인). */
+  function haltTriggerStats() {
+    var rs = D.riskState || {};
+    var tr = Array.isArray(rs.transitions) ? rs.transitions : [];
+    var s1 = 0, s2 = 0;
+    tr.forEach(function (e) {
+      if (!e || typeof e !== "object") return;
+      if (e.type === "stage1_trigger") s1++;
+      else if (e.type === "stage2_trigger") s2++;
+    });
+    var live = s1 + s2;
+    return { stage1: s1, stage2: s2, live: live,
+             label: live === 0 ? "실전 발동 0회 = 미검증" : ("실전 발동 " + live + "회 (1단계 " + s1 + " · 2단계 " + s2 + ")") };
+  }
+
   function renderRiskStrip() {
     var box = $("#riskBox");
     if (!box) return;
     var rr = riskRules();
+    var hs = haltTriggerStats();
     var short = rr.map(function (r) { return r.short || (r.name + " " + r.value); }).join(" · ");
     box.innerHTML =
       '<details class="risk-strip"><summary>' +
         '<span class="rs-ico" aria-hidden="true">🛡️</span><b>리스크 규칙</b>' +
-        '<span class="rs-sum">' + esc(short) + '</span></summary>' +
+        '<span class="rs-sum">' + esc(short) + '</span>' +
+        '<span class="pill sm warn live-trigger-pill" id="riskLiveLabel">' + esc(hs.label) + '</span></summary>' +
         '<div class="risk-list">' + rr.map(function (r) {
-          return '<div class="risk-item"><b>' + esc(r.name) + '</b>' +
+          var haltTag = (r.id === "halt_stage1" || r.id === "halt_stage2")
+            ? ' <span class="pill sm warn live-trigger-pill">' + esc(hs.label) + '</span>' : '';
+          return '<div class="risk-item"><b>' + esc(r.name) + '</b>' + haltTag +
             '<span class="ri-val">' + esc(r.value || "") + '</span>' +
             '<span class="pill sm ' + (/적용/.test(String(r.status || "")) ? "ok" : "warn") + '">' + esc(r.status || "잠정") + '</span>' +
             '<span class="ri-desc">' + esc(r.desc || "") + '</span></div>';
@@ -2621,6 +2641,7 @@
   function riskStateCardHtml() {
     var rs = D.riskState;
     if (!rs || typeof rs !== "object") return "";
+    var hs = haltTriggerStats();
     var stMap = { normal: ["정상", "ok"], stage1: ["1단계 중단 · 신규 진입 중지", "warn"], stage2: ["2단계 중단 · 전량 청산", "up"] };
     var st = stMap[rs.halt_state] || [String(rs.halt_state || "—"), "warn"];
     var guard = rs.resume_guard || {};
@@ -2639,7 +2660,8 @@
     var snapOk = !!(rs.snapshot_id && D.snapshot_id && rs.snapshot_id === D.snapshot_id);
     var rows = [
       ["기준 트랙", esc(rs.appliesTo || "Track B 관찰 트랙 (EXP-001 기각) 단독 기준 (Track A 모의 기록 분리)")],
-      ["중단 상태", '<span class="pill sm ' + st[1] + '">' + esc(st[0]) + '</span>' + (rs.halt_since ? ' <span class="tiny muted">' + esc(rs.halt_since) + ' 발동' + (rs.resume_eligible_after ? ' · 재개 가능일 ' + esc(rs.resume_eligible_after) : ' · 수동 재개 대기') + '</span>' : '')],
+      ["중단 상태", '<span class="pill sm ' + st[1] + '">' + esc(st[0]) + '</span> <span class="pill sm warn live-trigger-pill" id="haltLiveBadge">' + esc(hs.label) + '</span>' + (rs.halt_since ? ' <span class="tiny muted">' + esc(rs.halt_since) + ' 발동' + (rs.resume_eligible_after ? ' · 재개 가능일 ' + esc(rs.resume_eligible_after) : ' · 수동 재개 대기') + '</span>' : '')],
+      ["안전장치 실전 발동 횟수", '<b>' + esc(String(hs.live)) + '회</b> <span class="tiny muted">1단계(-10%) ' + esc(String(hs.stage1)) + '회 · 2단계(-18%) ' + esc(String(hs.stage2)) + '회 — 실제 전이 기록 기준' + (hs.live === 0 ? ' · 합성 리허설 6종은 격리 통과(상태 전이만 확인, 실전 검증 아님)' : '') + '</span>'],
       ["운영 고점 (1단계 기준 · 재개 시 리셋)", '<b>' + esc(pnum(rs.peak_equity)) + '</b> <span class="tiny muted">리셋 ' + esc(rs.peak_reset_count || 0) + '회' + (rs.last_peak_reset_at ? ' · 최근 ' + esc(rs.last_peak_reset_at) : '') + '</span>'],
       ["전역 고점 (2단계 기준 · 리셋 없음)", '<b>' + esc(pnum(rs.global_peak)) + '</b> <span class="tiny muted">리셋하지 않음</span>'],
       ["비중 모드", '<b>' + esc(Number(rs.frac_pct || 0).toFixed(0)) + '%</b> <span class="tiny muted">(' + ((rs.frac_mode === "full" || rs.frac_mode === "high") ? '20% 정상' : '10% 축소') + ')</span> · 구간 표본 ' + esc(nf(rs.segment_trades || 0)) + '건 · PF ' + esc(pfTxt(rs.segment_pf))],
@@ -4043,6 +4065,34 @@
     cumBlock("실전 누적 · 시간외 포함 일봉 기준(오염 구간 · 2026-11-30~12-22 · 구 규칙 11/30~12/7 포함 · 참고용 — 위 정규장 성적과 합산 금지)", cumGroups.dirty);
 
     var kA = st.A, kB = st.B;
+    /* 2026-12-26 스윙방 #150 ①: 독립 거래일 수 · 거래 건수 · 최대 동시보유(미제공 시 확인 불가) · 평균 노출 일치 비교 라벨 */
+    var basisClean = { dates: {}, n: 0 }, basisDirty = { dates: {}, n: 0 };
+    list.forEach(function (e) {
+      if (!histEntryJudged(e)) return;
+      var bk = histBasis(e).code === "minute_1530" ? basisClean : basisDirty;
+      var evd = histEntryEvalDate(e) || String(e.date || "");
+      if (evd) bk.dates[evd] = 1;
+      ["A", "B"].forEach(function (tk) {
+        bk.n += ((e.tracks && e.tracks[tk] && e.tracks[tk].picks) || []).length;
+      });
+    });
+    var cleanDaysN = Object.keys(basisClean.dates).length;
+    var dirtyDaysN = Object.keys(basisDirty.dates).length;
+    var cleanDatesStr = Object.keys(basisClean.dates).sort().join(", ") || "—";
+    var btA = btRow("plan") || {}, btB = btRow("improved") || {};
+    var maxHoldTxt = "확인 불가";
+    var sampleBasisHtml =
+      '<div class="sample-basis" id="sampleBasisBox">' +
+        '<div class="sec-title" style="margin-top:4px">표본 크기 · 독립 거래일 수 · 최대 동시보유</div>' +
+        '<div class="tbl-wrap"><table class="min cmp sample-basis-tbl" id="sampleBasisTable">' +
+          '<thead><tr><th>표본 구분</th><th class="r">독립 거래일 수</th><th class="r">거래 건수</th><th class="r">최대 동시보유</th></tr></thead><tbody>' +
+          '<tr><td>실전 누적 · 정규장 15:30 (평가일 ' + esc(cleanDatesStr) + ')</td><td class="r num"><b>' + esc(String(cleanDaysN)) + '일</b></td><td class="r num">' + esc(String(basisClean.n)) + '건</td><td class="r num">' + esc(maxHoldTxt) + '</td></tr>' +
+          '<tr><td>실전 누적 · 시간외 포함 일봉 (오염 구간)</td><td class="r num">' + esc(String(dirtyDaysN)) + '일</td><td class="r num">' + esc(String(basisDirty.n)) + '건</td><td class="r num">' + esc(maxHoldTxt) + '</td></tr>' +
+          '<tr><td>2년 백테스트 (' + esc((D.backtest || {}).windowLabel || "500거래일") + ' 창)</td><td class="r num">확인 불가</td><td class="r num">A ' + esc(nTxt(btA.n)) + '건 · B ' + esc(nTxt(btB.n)) + '건</td><td class="r num">' + esc(maxHoldTxt) + '</td></tr>' +
+        '</tbody></table></div>' +
+        '<p class="tiny muted" style="margin:6px 0 0" id="sampleBasisNote"><b>독립 거래일 수</b>는 거래 건수와 별개로 평가한 기준일(평가일) 수입니다 — 같은 날 10종목이면 독립 거래일은 1일입니다. <b>최대 동시보유</b>는 실측 보유 원장이 없어 <b>확인 불가</b>(규칙 상한 4종목)로 둡니다 — 미제공 수치를 지어내지 않습니다.</p>' +
+        '<p class="tiny" style="margin:6px 0 0" id="exposureMatchLabel"><b>평균 노출 일치 비교</b> — EXP-008 변동성 타게팅(A1)은 같은 평균 노출의 고정 비중 대조군과 비교해 MDD·샤프·ES95·회복기간·최근구간 전부 열위로 기각(미채택) · 실전 누적의 동일기간 평균 노출 일치 벤치마크 수치는 <b>확인 불가(미측정)</b>.</p>' +
+      '</div>';
     var kpiHtml =
       '<div class="kpi"><div class="k">Track A ' + roleBadge("A", true) + ' 적중률</div><div class="v num ok">' + (histJudged ? rateOf(kA) : "—") + '</div>' +
         '<div class="s">' + (histJudged ? (kA.hit + '/' + kA.n + ' 목표 도달') : '아직 평가 전') + '</div></div>' +
@@ -4080,6 +4130,7 @@
       '<div class="card scorecard" id="scorecardCard">' +
         '<div class="card-head"><h2>📊 Track A vs Track B 통일 성적표</h2><span class="aside">같은 체결 가정 · 2년 검증 + 실전 누적</span></div>' +
         '<p class="tiny muted" style="margin:0 0 8px">두 트랙을 <b>같은 체결 가정</b>(익일 시가 진입 · 동시 목표/손절 터치 시 손절 우선)으로 나란히 비교합니다. <b style="color:var(--warn)">⚠ 2년 백테스트·워크포워드·1년 승률은 네이버 일봉(시간외 단일가 포함) 기준 — 정규장 15:30 확정 종가가 아닙니다.</b> 2년 백테스트는 기존 기준 <b>왕복 0.23%</b> 차감값이며, 2026-12-22 개선판의 기본 가정은 <b>왕복 0.30%</b>(세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p)이고 <b>0.35% 민감도</b>를 병기합니다. 워크포워드(6개월×4구간 · 파라미터 고정)와 비용 스트레스(0.23 → 0.30 → 0.345 → 0.35 → 0.46%)는 2년 원본 데이터(1,166종목)로 실측한 값입니다. 실제 계산이 불가능하거나 아직 데이터가 없는 항목은 허수 없이 <b>미집계(재개 후 누적)</b>·<b>비용 미반영(기준표시)</b>로 둡니다. 실전 누적은 <b>정규장 15:30 분봉 기준(12/23~)</b>과 <b>시간외 포함 일봉 기준(11/30~12/22 · 오염 구간)</b>을 나눠 표시하며 합산하지 않습니다.</p>' +
+        sampleBasisHtml +
         '<div class="tbl-wrap"><table class="min cmp score-tbl"><thead><tr>' +
           '<th>지표</th><th class="r">Track A ' + roleBadge("A", true) + '</th><th class="r">Track B ' + roleBadge("B", true) + '</th>' +
         '</tr></thead><tbody>' + scoreRows.join("") + '</tbody></table></div>' +

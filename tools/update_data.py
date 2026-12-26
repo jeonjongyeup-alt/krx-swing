@@ -1598,6 +1598,30 @@ def _latest_observation(data):
     return max(times) if times else None
 
 
+def _latest_price_observation(data):
+    """실제 시세 관측 시각만(meta.baseDate 라벨 제외) — quotes.observed_at · intraday.asOf · morning.lastRun.
+
+    2026-12-26 합성 리허설에서 발견: 기준일 라벨(meta.baseDate 15:30)을 관측으로 세면,
+    기준일만 새 날짜로 바뀌고 시세 관측이 낡은 경우 '낡은 시세 재개 차단' 가드가 통과됐다.
+    재개 가드(risk_state_freshness)는 실제 관측 시각으로 판정하고, 관측이 하나도 없을 때만 baseDate 로 대체한다.
+    """
+    times = []
+    mo = data.get("morning") or {}
+    t = parse_kst(mo.get("lastRun"))
+    if t:
+        times.append(t)
+    it = data.get("intraday") or {}
+    t = parse_kst(it.get("asOf")) or parse_kst(it.get("observedAt"))
+    if t:
+        times.append(t)
+    for q in (data.get("quotes") or {}).values():
+        if isinstance(q, dict):
+            t = parse_kst(q.get("observed_at"))
+            if t:
+                times.append(t)
+    return max(times) if times else None
+
+
 def _is_trading_day(d):
     """KRX 매매거래일 여부 — 평일이면서 KRX_HOLIDAYS(휴장일)가 아닌 날."""
     return d.weekday() < 5 and d.isoformat() not in KRX_HOLIDAYS
@@ -1712,8 +1736,12 @@ def default_risk_state(now=None, snapshot_id=None):
 
 
 def risk_state_freshness(data, required_date):
-    """낡은 시세 감지 — 최신 관측(observed_at) 날짜가 required_date 보다 이전이면 stale."""
-    obs = _latest_observation(data)
+    """낡은 시세 감지 — 최신 관측(observed_at) 날짜가 required_date 보다 이전이면 stale.
+
+    관측 시각은 실제 시세 관측(quotes.observed_at · intraday.asOf · morning.lastRun)만 사용하고,
+    그것이 전혀 없을 때만 meta.baseDate 로 대체한다(rehearsal_sim 2026-12-26 수정).
+    """
+    obs = _latest_price_observation(data) or _latest_observation(data)
     if obs is None:
         return {"fresh": False, "reason": "no_observation",
                 "latestObservationAt": None, "latestObservationDate": None,

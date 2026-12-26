@@ -21,6 +21,14 @@
   G9  프라이버시 — 공유 미니앱·배포 자산에 개인 보유(049630·재영 등)·PIN·개인정보 0건
   G10 배포 지문 + gateRunId 연결 — gate_manifest.json 생성/대조(웹·개인·공유 미니앱 SHA-256,
       파생 동기화 재계산 일치, snapshot_id/run_id 결속) — 옛 파일/게이트 전 원본 차단
+  G11 원천-파생 신선도 게이트 (fail-closed) — 파생 sourceSnapshotId·baseDate·generatedAt(KST +09:00 명시)·
+      KRX 거래일 달력(hd·휴장일·범위)을 원천 manifest.json·hist_source.json 과 대조 · 어긋나면 계산·검증 차단
+  G12 실험별 append-only 해시 체인 — experiments_chain.jsonl(EXP-001~008 · OBS-001~002) SHA-256 체인
+      verify_chain(과거 1바이트 변조 탐지) + experiments.md 파싱(G3)과 교차 일치
+  G13 안전장치 합성 리허설 6종(격리 실행) — -10%/-18% 중단 전이 · G11 fail-closed · 중복 신호 멱등 ·
+      체인 변조 탐지 · heartbeat 누락/지연 · 종이장부 대사 불일치 · 실전 발동 0회 = 미검증 라벨 근거
+  G14 수집 성공 생존 신호(heartbeat) — hist_source updatedAt·기준일 checkedAt·manifest generatedAt(KST) ·
+      장 마감 후 수집 · 게시 순서 · 지연 임계(staleThresholdBusinessDays) 차단
 
 종료코드: 0 = 전체 통과, 1 = 실패 또는 낡음 경고(STALE) 존재.
 """
@@ -42,9 +50,12 @@ WS = os.path.dirname(os.path.dirname(REPO))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
+import experiments_chain as ec  # noqa: E402
+import freshness_gate as fg  # noqa: E402
 import opendart_asof as oda  # noqa: E402
 import paper_ledger as pl  # noqa: E402
 import quarantine as qa  # noqa: E402
+import rehearsal_sim as rsim  # noqa: E402
 import sync_miniapp as sm  # noqa: E402
 import sync_share_miniapp as ss  # noqa: E402
 import universe_snapshot as us  # noqa: E402
@@ -52,7 +63,7 @@ import universe_snapshot as us  # noqa: E402
 KST = timezone(timedelta(hours=9))
 STALE_MARK = "낡음 경고 (STALE)"
 GATE_MANIFEST_NAME = "gate_manifest.json"
-GATE_VERSION = "gates-10"
+GATE_VERSION = "gates-14"
 GATE_RUN_ID_RE = re.compile(r"^gr-\d{8}T\d{6}Z-[0-9a-f]{8}$")
 WEB_ASSET_FILES = ("app.js", "style.css", "index.html", "data.js", "data.json", "manifest.json")
 
@@ -845,8 +856,16 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     except Exception as e:  # noqa: BLE001
         g8_errs.append(str(e))
     agg = pl.aggregate(entries)
-    add("G8", "종이 거래 장부(paper ledger) — 비용 포함 · 레코드 규칙 · 가짜 거래 0", not g8_errs,
-        f"n={agg['n']} (청산 {agg['closed']} · 열림 {agg['open']}) · 비용 {pl.COST_BASE_PCT}/{pl.COST_SENSITIVITY_PCT}/{pl.COST_STRESS_PCT}/{pl.COST_STRESS_2X_PCT}%" +
+    try:
+        rec_res = pl.reconcile(entries, history=dj.get("history") or [], as_of=base_date)
+        if not rec_res.get("ok"):
+            g8_errs.append("일일 대사(reconcile) 불일치: " + " / ".join((rec_res.get("issues") or [])[:3]))
+    except Exception as e:  # noqa: BLE001
+        rec_res = {"ok": False, "issues": [str(e)], "n": len(entries), "note": "대사 실패"}
+        g8_errs.append(f"일일 대사(reconcile) 실패: {e}")
+    add("G8", "종이 거래 장부(paper ledger) — 비용 포함 · 레코드 규칙 · 가짜 거래 0 · 일일 대사(reconcile)", not g8_errs,
+        f"n={agg['n']} (청산 {agg['closed']} · 열림 {agg['open']}) · 비용 {pl.COST_BASE_PCT}/{pl.COST_SENSITIVITY_PCT}/{pl.COST_STRESS_PCT}/{pl.COST_STRESS_2X_PCT}% · "
+        f"reconcile {'PASS' if rec_res.get('ok') else 'FAIL'} ({rec_res.get('note', '')})" +
         ((" — " + " / ".join(g8_errs[:5])) if g8_errs else ""))
 
     # ---- G9 프라이버시
@@ -883,6 +902,65 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     add("G10", "배포 지문 + gateRunId 연결 (gate_manifest.json · 웹/개인/공유 SHA-256 · 옛 원본 차단)", not g10_errs,
         gm_detail + ((" — " + " / ".join(g10_errs[:5])) if g10_errs else ""))
 
+    # ---- G11 원천-파생 신선도 게이트 (fail-closed)
+    now_kst = datetime.now(KST)
+    fgr: dict = {}
+    try:
+        fgr = fg.validate_deployed(deploy, data_dir, now=now_kst)
+    except Exception as e:  # noqa: BLE001
+        fgr = {"ok": False, "blocked": True, "reasons": ["error"],
+               "detail": f"신선도 검증 실패(fail-closed): {type(e).__name__}: {e}"}
+    g11_errs = [] if fgr.get("ok") else [fgr.get("detail") or "신선도 차단"]
+    add("G11", "원천-파생 신선도 게이트 (sourceSnapshotId·baseDate·generatedAt KST·KRX 거래일 달력 · fail-closed)", not g11_errs,
+        fgr.get("detail", "") + ((" — " + " / ".join(g11_errs[:5])) if g11_errs else ""))
+
+    # ---- G12 실험별 append-only 해시 체인
+    g12_errs: list[str] = []
+    chain_entries: list[dict] = []
+    chain_path = os.path.join(data_dir, "experiments_chain.jsonl")
+    try:
+        chain_entries = ec.load_chain(chain_path)
+        g12_errs += ec.verify_chain(chain_entries)
+        g12_errs += ec.verify_against_records(chain_entries, parsed, exp_text)
+        chain_ids = [str(e.get("id")) for e in chain_entries]
+        need_ids = [f"EXP-{i:03d}" for i in range(1, 9)] + ["OBS-001", "OBS-002"]
+        miss_ids = [x for x in need_ids if x not in chain_ids]
+        if miss_ids:
+            g12_errs.append("체인 누락 ID: " + ", ".join(miss_ids))
+    except Exception as e:  # noqa: BLE001
+        g12_errs.append(f"해시 체인 로드/검증 실패: {e}")
+    g12_detail = (f"체인 {len(chain_entries)}건 (EXP-001~008 · OBS-001~002) · head {str(ec.chain_head(chain_entries) or '—')[:12]}… · "
+                  f"prevHash 연결 · SHA-256 64자 · append-only · experiments.md 교차 일치 · 과거 1바이트 변조 탐지")
+    add("G12", "실험별 append-only 해시 체인 (experiments_chain.jsonl · verify_chain · 변조 탐지)", not g12_errs,
+        g12_detail + ((" — " + " / ".join(g12_errs[:5])) if g12_errs else ""))
+
+    # ---- G13 안전장치 합성 리허설 6종 (격리 실행) · 실전 발동 라벨
+    try:
+        rh = rsim.run_all()
+    except Exception as e:  # noqa: BLE001
+        rh = {"ok": False, "passed": 0, "total": 6, "detail": f"리허설 실행 실패: {type(e).__name__}: {e}"}
+    real_rs = dj.get("riskState") if isinstance(dj.get("riskState"), dict) else {}
+    live_tr = real_rs.get("transitions") if isinstance(real_rs.get("transitions"), list) else []
+    live_s1 = sum(1 for x in live_tr if isinstance(x, dict) and x.get("type") == "stage1_trigger")
+    live_s2 = sum(1 for x in live_tr if isinstance(x, dict) and x.get("type") == "stage2_trigger")
+    live_total = live_s1 + live_s2
+    live_label = ("실전 발동 0회 = 미검증" if live_total == 0
+                  else f"실전 발동 {live_total}회 (1단계 {live_s1} · 2단계 {live_s2})")
+    g13_errs = [] if rh.get("ok") else [rh.get("detail") or "합성 리허설 실패"]
+    add("G13", "안전장치 합성 리허설 6종 (격리 실행) · 실전 발동 0회 = 미검증 라벨 근거", not g13_errs,
+        f"{rh.get('detail', '')} · 실제 riskState {real_rs.get('halt_state') or '—'} · {live_label} (전이 {len(live_tr)}건)" +
+        ((" — " + " / ".join(g13_errs[:5])) if g13_errs else ""))
+
+    # ---- G14 수집 성공 생존 신호(heartbeat)
+    try:
+        _mj_hb, _hs_hb = fg.load_deployed_inputs(deploy, data_dir)
+        hb = fg.check_heartbeat(_mj_hb, _hs_hb, now=now_kst)
+    except Exception as e:  # noqa: BLE001
+        hb = {"ok": False, "detail": f"heartbeat 입력 읽기 실패(fail-closed): {type(e).__name__}: {e}"}
+    g14_errs = [] if hb.get("ok") else [hb.get("detail") or "heartbeat 차단"]
+    add("G14", "수집 성공 생존 신호 heartbeat (마지막 수집·checkedAt·게시 KST · 지연 임계)", not g14_errs,
+        hb.get("detail", "") + ((" — " + " / ".join(g14_errs[:5])) if g14_errs else ""))
+
     stale_any = any(g["stale"] for g in gates)
     ok_any = all(g["ok"] for g in gates)
     return {"gates": gates, "ok": ok_any, "stale": stale_any,
@@ -892,9 +970,13 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
             "truth": tr, "universe": {"snapshots": (reg or {}).get("availableDates")},
             "quarantine": {k: v for k, v in qeval.items() if k != "rows"},
             "gateManifest": {"gateRunId": (gate_manifest or {}).get("gateRunId"),
+                             "gateVersion": (gate_manifest or {}).get("gateVersion"),
                              "fingerprintDigest": (gate_manifest or {}).get("fingerprintDigest"),
                              "syncOk": ((gate_manifest or {}).get("sync") or {}).get("ok")},
-            "paperLedger": agg}
+            "paperLedger": agg,
+            "freshness": fgr, "heartbeat": hb, "rehearsal": rh,
+            "experimentsChain": {"n": len(chain_entries), "head": ec.chain_head(chain_entries)},
+            "liveHaltLabel": live_label}
 
 
 def print_report(res: dict) -> None:

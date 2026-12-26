@@ -860,3 +860,49 @@ git -C tmp/stock-deploy push origin main
 - `tests/test_pipeline.py` **108/108** · `tests/test_minute_regular.py` **17/17** · `tests/test_gates.py` **48/48** · `tests/test_patch_7.py` **43/43** (신규)
 - `tests/verify_1225_sync.py` **338/338** · `tests/verify_1226_banner.py` **277/277** (205 → 277, 분리 표기·격리 검사 추가)
 - 합계 **831/831 PASS** · `tools/verify_all.py` **10/10 PASS · STALE 0** · `universe_snapshot.py check` PASS(5 snapshots) · `opendart_asof.py selftest` PASS · `quarantine.py show` 헤드라인 10행 / 격리 79행
+
+---
+
+## 22) 2026-12-26 (3차) — 스윙방 #150 4건 구현 · 합성 리허설 (G11~G14 · gates-14)
+
+### ① 독립 거래일 수 · 최대 동시보유 · 평균 노출 일치 비교 라벨 — `app.js` · `style.css` → 개인·공유 미니앱 동기화
+- 성적표 탭 `scorecardCard` 안에 `#sampleBasisBox` (`#sampleBasisTable`) 추가: 표본 구분 · **독립 거래일 수** · **거래 건수** · **최대 동시보유**.
+  - 실전 누적 · 정규장 15:30: 독립 거래일 수 **1일**(평가일 2026-12-24) · 거래 건수 **10건** · 최대 동시보유 **확인 불가**
+  - 실전 누적 · 시간외 포함 일봉(오염 구간): 독립 거래일 수 **8일** · 거래 건수 **79건** · 최대 동시보유 **확인 불가**
+  - 2년 백테스트(500거래일 창): 독립 거래일 수 **확인 불가** · 거래 건수 A 17,798건 · B 1,348건 · 최대 동시보유 **확인 불가**
+  - 최대 동시보유는 실측 보유 원장이 없어 **확인 불가**(규칙 상한 4종목) — 미제공 수치를 지어내지 않는다.
+  - **`평균 노출 일치 비교`** 라벨: EXP-008 변동성 타게팅(A1)은 평균 노출 일치 고정 비중 대조 대비 전부 열위로 기각 · 실전 누적 동일기간 벤치마크 수치는 확인 불가(미측정).
+- `data.js`·추천 10종목·정규장 10행 / 시간외 79행 분리 표기·기존 성적 수치는 무변경.
+
+### ② 실험별 append-only 해시 체인 (G12) — `tools/experiments_chain.py` · `work/quant/data/experiments_chain.jsonl`
+- `EXP-001`~`EXP-008` + `OBS-001`·`OBS-002` 10건을 체인 등록: `seq · id · version · status · summary · codeCommit(b91193d) · snapshotId(20261225T205916-r22-794511) · recordedAt(KST) · prevHash · entryHash(SHA-256)`.
+- `entryHash` = 항목(entryHash 제외) 정규화 JSON SHA-256, `prevHash` = 직전 `entryHash`(첫 항목은 64자 0). 과거 항목 1바이트 변조 → `verify_chain()` 즉시 FAIL(자기 해시 불일치·다음 항목 prevHash 절단).
+- `append_experiment()` 는 기존 줄을 수정하지 않고 뒤에만 append(같은 id 는 version 을 올려 새 항목). 변조된 체인에는 append 거부. `verify_against_records()` 로 experiments.md(G3 파서)와 id·status 교차 대조(EXP-008 은 본문 근거 확인).
+- `tools/paper_ledger.py` 에 `reconcile(entries, history=..., as_of=...)` 일일 대사 헬퍼 추가(빈 장부 0건 PASS · gross/net 재계산 불일치 · 고아 거래 · 중복 id · 미래 거래 탐지) → G8 에서 호출.
+
+### ③ 원천-파생 신선도 게이트 (G11 · fail-closed) — `tools/freshness_gate.py`
+- 파생 레코드(`sourceSnapshotId` · `baseDate` · `generatedAt` · KRX 달력)를 원천 `manifest.json` · `hist_source.json` 과 대조.
+- `generatedAt` 은 **+09:00 KST 명시만** 허용(UTC `Z`/`+00:00` · 오프셋 없음 거부). `baseDate`·`source baseDate`·`hist_source.window.days` 는 KRX 매매거래일(주말·휴장일·달력 범위 밖 차단 · 2027-01-04 특별 개장 10:00 인식). 달력 메타(버전·연도·휴장일 수 26) 위변조 차단.
+- 불일치·누락·휴장일·시간대 오류·파생이 원천보다 낡음·경과 매매거래일 초과(staleThresholdBusinessDays) 시 차단 + 사유 코드 반환. history date/evalDate 도 매매거래일·evalDate ≤ baseDate 검사.
+- **G14 heartbeat** (`check_heartbeat`): `hist_source.updatedAt` · 기준일 `checkedAt` · `manifest.generatedAt` KST · 장 마감(15:30) 후 수집 · 게시 ≥ 수집 · 미래 시각 아님 · 지연 매매거래일 ≤ 허용.
+
+### ④ 「실전 발동 0회 = 미검증」 라벨 + 합성 장애 리허설 6종 (G13) — `tools/rehearsal_sim.py`
+- UI: 실제 `riskState.transitions` 의 `stage1_trigger`/`stage2_trigger` 횟수가 0이면 오늘 탭 리스크 띠(`#riskLiveLabel` · halt_stage1/2 항목)와 `#riskStateCard` (`#haltLiveBadge` · "안전장치 실전 발동 횟수 0회")에 **`실전 발동 0회 = 미검증`**. 0회가 아니면 실전 발동 N회 표시.
+- `rehearsal_sim.py` 는 임시 디렉토리·합성 입력·mock 브로커/신호 저장소만 사용(실데이터·실규칙 파일·주문 경로 0건 접촉):
+  - (a) `-10.0%`(90/100) 1단계 중단(신규 진입 차단·보유 유지) → `-18.0%`(82/100) 2단계 전량 청산(mock 보유 0) · 1단계 10거래일 재개(운영 고점만 리셋) · 2단계 manualResume 없이 자동 재개 금지 · 1단계 낡은 시세 재개 차단
+  - (b) 낡은 스냅샷 · 파생 < 원천 · hist_source 창 어긋남 · 휴장일(12-25) · 주말(12-26) · UTC/오프셋 없음 · 필수 필드 누락 · 경과 초과 · 달력 메타 변조 · history 휴장일 평가일 → G11 fail-closed 차단
+  - (c) 동일 신호 2·3회 입력 → 멱등 무시(줄 수 1) · 같은 키 다른 내용 → 충돌 거부(덮어쓰지 않음)
+  - (d) 체인 과거 1글자 변조 → entryHash 불일치 · entryHash 재계산 변조 → 다음 prevHash 절단 · 변조 체인 append 거부 · 정상 append 시 기존 prefix 불변
+  - (e) heartbeat 누락 · UTC · 4거래일 지연 · 수집 0건 · 창 어긋남 · 장 전 수집 → G14 차단
+  - (f) 빈 장부 0건 PASS · 정상 1건 PASS · grossReturnPct 변조 · 고아 거래 · 중복 id · 미래 거래 → reconcile 탐지
+
+### 리허설에서 실제 발견·수정한 문제점
+1. **낡은 시세 재개 차단 우회 빈틈** — `risk_state_freshness` 가 `meta.baseDate` 라벨(15:30)을 관측 시각으로 세어, 기준일만 새 날짜이고 시세 관측이 낡으면 1단계 재개·운영 고점 리셋이 통과되던 문제 → `_latest_price_observation`(실제 시세 관측: quotes.observed_at · intraday.asOf · morning.lastRun) 우선, 관측이 없을 때만 baseDate 대체로 수정(`tools/update_data.py`). 기존 RiskStateMachineTest·AuditRiskBoundaryTest 13/13 유지.
+2. **같은 실험 새 version append 거부 모순** — `append_experiment` 가 오류 메시지("version 으로 새 항목 append")와 달리 같은 id 를 무조건 거부 · `verify_chain` 도 중복 id 로 판정 → 같은 id 는 version 이 증가할 때만 허용, 같은 (id, version) 중복은 거부하도록 수정(`tools/experiments_chain.py`).
+3. **hist_source window.days 날짜 형식 불일치** — `hist_source.json` 의 `window.days` 는 `20261224`(YYYYMMDD) 인데 G11 이 `YYYY-MM-DD` 로만 비교해 실제 배포본이 첫 실행에서 차단됨 → `norm_day()` 정규화 추가(`tools/freshness_gate.py`).
+4. **리허설 검증 기대 오류** — 내용만 1글자 변조하면 저장된 entryHash 는 그대로라 "prevHash 절단"은 일어나지 않고 entryHash 불일치로 잡힘 → 링크 절단 검증은 entryHash 재계산 변조 케이스를 따로 추가.
+
+### 게이트 · 테스트 (반영 후)
+- `tools/verify_all.py` **G1~G14 (gates-14) 14/14 PASS · STALE 0** · G8 에 reconcile PASS 추가
+- `tests/test_g11_g14.py` 38/38 (신규) · `test_pipeline.py` 108/108 · `test_minute_regular.py` 17/17 · `test_gates.py` 48/48 · `test_patch_7.py` 43/43
+- `tests/verify_1225_sync.py` 338/338 · `tests/verify_1226_banner.py` 277/277 · `tests/verify_1226_g150_labels.py` 48/48 (신규 · 웹/개인/공유)

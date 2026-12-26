@@ -457,10 +457,92 @@ def aggregate(entries: list[dict], cost_pct: float = COST_BASE_PCT) -> dict:
     return out
 
 
+def reconcile(entries: list[dict], *, history: list[dict] | None = None,
+              as_of: str | None = None) -> dict:
+    """일일 대사 — 종이 장부 ↔ 추천 기록(data.history) · 수익률 재계산 · 중복/고아 거래 검사.
+
+    · 빈 장부(0건)도 PASS — '거래 없음'을 오류로 만들지 않는다(가짜 거래 금지).
+    · 각 레코드 validate_entry 규칙 위반 · 중복 id · 청산 수익률 재계산(gross/net) 불일치 ·
+      진입일이 기준일 as_of 이후(미래 거래) · history 가 있으면 신호일 기록/종목 대조(고아 거래 탐지).
+    · 반환 {ok, n, empty, closed, open, unavailable, issues[], warnings[], checked{}}
+    """
+    issues: list[str] = []
+    warnings: list[str] = []
+    entries = entries if isinstance(entries, list) else []
+    hist = None
+    if history is not None:
+        hist = [h for h in history if isinstance(h, dict)]
+    seen: set[str] = set()
+    dup_count = 0
+    linked = 0
+    for i, r in enumerate(entries, 1):
+        if not isinstance(r, dict):
+            issues.append(f"#{i}: 레코드가 dict 아님")
+            continue
+        rid = str(r.get("id") or f"#{i}")
+        for e in validate_entry(r):
+            issues.append(f"{rid}: {e}")
+        if r.get("id") in seen:
+            dup_count += 1
+            issues.append(f"{rid}: 중복 id")
+        seen.add(r.get("id"))
+        st = r.get("status")
+        if st == "closed":
+            ref, ex = r.get("entryRefPrice"), r.get("exitPrice")
+            gp = r.get("grossReturnPct")
+            if _num(ref) and _num(ex) and ref > 0 and gp is not None:
+                calc = round((float(ex) / float(ref) - 1.0) * 100.0, 4)
+                if abs(calc - float(gp)) > 0.05:
+                    issues.append(f"{rid}: grossReturnPct {gp} ≠ 재계산 {calc} (청산가/기준가 불일치)")
+            if gp is not None and r.get("netReturnPct") is not None:
+                want = net_return_pct(float(gp), float(r.get("costPct", COST_BASE_PCT)))
+                if abs(want - float(r["netReturnPct"])) > 0.05:
+                    issues.append(f"{rid}: netReturnPct {r['netReturnPct']} ≠ 재계산 {want} (비용 반영 불일치)")
+        ed = str(r.get("entryDate") or "")
+        if as_of and ed and st in ("open", "closed") and ed > str(as_of):
+            issues.append(f"{rid}: 진입일 {ed} 이 기준일 {as_of} 이후(미래 거래)")
+        if hist is not None:
+            sd = str(r.get("signalDate") or "")
+            hit = None
+            for h in hist:
+                if str(h.get("date") or "") == sd:
+                    hit = h
+                    break
+            if hit is None:
+                issues.append(f"{rid}: 신호일 {sd} 기록이 history 에 없음(고아 거래)")
+            else:
+                linked += 1
+                tk, code = str(r.get("track") or ""), str(r.get("code") or "")
+                picks = (((hit.get("tracks") or {}).get(tk) or {}).get("picks") or [])
+                codes = {str(p.get("code")) for p in picks if isinstance(p, dict)}
+                if code not in codes:
+                    issues.append(f"{rid}: history {sd} Track {tk} 추천에 {code} 없음(불일치)")
+        if st == "open" and as_of and ed and ed < str(as_of):
+            warnings.append(f"{rid}: 진입일 {ed} · 기준일 {as_of} — 청산 기록 없음(계속 보유 중)")
+    agg = aggregate(entries)
+    if agg["n"] != len(entries):
+        issues.append(f"집계 건수 {agg['n']} ≠ 장부 {len(entries)}건")
+    return {
+        "ok": not issues,
+        "n": len(entries),
+        "empty": len(entries) == 0,
+        "closed": agg.get("closed", 0),
+        "open": agg.get("open", 0),
+        "unavailable": agg.get("unavailable", 0),
+        "issues": issues,
+        "warnings": warnings,
+        "checked": {"duplicates": dup_count, "historyLinked": linked if hist is not None else None,
+                    "historyProvided": hist is not None, "asOf": as_of},
+        "note": "빈 장부 0건 PASS(가짜 거래 없음)" if not entries else ("대사 PASS" if not issues else "대사 불일치"),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="비용 포함 종이 거래 장부")
-    ap.add_argument("cmd", choices=["init", "summary", "list"])
+    ap.add_argument("cmd", choices=["init", "summary", "list", "reconcile"])
     ap.add_argument("--file", default=None)
+    ap.add_argument("--history", default=None, help="대사용 data.json 경로(선택)")
+    ap.add_argument("--as-of", default=None, help="대사 기준일 YYYY-MM-DD(선택)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     path = a.file or default_ledger_path()
@@ -477,6 +559,23 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{r.get('id')} · {r.get('name')} · 진입 {r.get('entryDate')} {r.get('entryRefPrice', 'unavailable')} · {r.get('status')}")
             print(f"total {len(entries)}건")
         return 0
+    if a.cmd == "reconcile":
+        entries = load_ledger(path)
+        history = None
+        if a.history:
+            dj = json.load(open(a.history, encoding="utf-8"))
+            history = dj.get("history") if isinstance(dj, dict) else dj
+        rec = reconcile(entries, history=history, as_of=a.as_of)
+        if a.json:
+            print(json.dumps(rec, ensure_ascii=False))
+        else:
+            tag = "PASS" if rec["ok"] else "FAIL"
+            print(f"[{tag}] paper ledger reconcile — n={rec['n']} (청산 {rec['closed']} · 열림 {rec['open']} · 확인 불가 {rec['unavailable']}) · {rec['note']}")
+            for x in rec["issues"][:10]:
+                print("  - " + x)
+            for x in rec["warnings"][:5]:
+                print("  ! " + x)
+        return 0 if rec["ok"] else 1
     entries = load_ledger(path)
     agg = aggregate(entries)
     if a.json:
