@@ -1372,6 +1372,8 @@ html[data-theme="light"] .ts-banner { background: #fdecee; border-color: #e7b5bb
 .ts-meta .ts-line { display: block; }
 .ts-meta .ts-line::before { content: none !important; }
 .ts-meta b { color: var(--txt-2); font-weight: 700; }
+/* 2026-12-26 #138+#139 — 데이터 행 수 분리 표기(정규장/시간외 · 합산 해석 금지)를 먼저 보이게 */
+.ts-meta .ts-split { color: var(--txt-2); font-weight: 600; }
 
 /* --- 화면(뷰) 전환 --- */
 #views { padding-bottom: calc(var(--nav-h) + 18px + env(safe-area-inset-bottom)); min-width: 0; }

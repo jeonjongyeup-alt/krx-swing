@@ -5,7 +5,11 @@
 
   · 입력: work/quant/data/universe_raw*.json (네이버 금융 시가총액 목록 스냅샷)
   · 출력: work/quant/data/universe_snapshots.json (기계용 레지스트리)
-  · universeSnapshotId = "us1-<YYYYMMDD>-<구성 종목 해시 12자>"
+  · universeSnapshotId = "us1-<YYYYMMDD>-<구성 종목 해시 12자>" (표시용)
+  · 레지스트리에는 전체 64자 SHA-256 해시(`fullHash`)를 함께 저장한다(표시 ID 앞 12자와 일치 검증).
+  · 스키마(universe-snapshot-v2) 필드: effectiveFrom·effectiveTo·listedDate·delistedDate·
+    haltReason·priceAdjustFactor·source·collectedAt·calendarVersion — 원천에 값이 없으면
+    지어내지 않고 null + `unavailableFields` 로 정직하게 표기한다.
   · 스냅샷이 없는 시점은 절대 가짜 구성 종목으로 채우지 않고
     `재현 불가 (snapshot unavailable)` 로 표시한다.
   · 상장폐지 이력은 로컬에 원천 목록이 없으므로 `재현 불가 (snapshot unavailable)` 로 유지한다.
@@ -27,9 +31,12 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 
-SCHEMA_VERSION = "universe-snapshot-v1"
+SCHEMA_VERSION = "universe-snapshot-v2"
 REGISTRY_NAME = "universe_snapshots.json"
 UNAVAILABLE_LABEL = "재현 불가 (snapshot unavailable)"
+DEFAULT_CALENDAR_VERSION = None   # manifest.json 의 krxCalendarVersion 이 있을 때만 채운다
+SCHEMA_FIELDS = ("effectiveFrom", "effectiveTo", "listedDate", "delistedDate",
+                 "haltReason", "priceAdjustFactor", "source", "collectedAt", "calendarVersion")
 KST = timezone(timedelta(hours=9))
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -97,23 +104,75 @@ def effective_date_of(rows: list[dict], source_file: str = "") -> str:
     raise ValueError("유효일을 판정할 수 없는 스냅샷 (traded·파일명 모두 없음)")
 
 
-def build_snapshot_entry(rows: list[dict], source_file: str) -> dict:
+def full_hash_of(c_hash: str) -> str:
+    """constituentHash('sha256:<64hex>') 에서 전체 64자 SHA-256 해시(hex)만 꺼낸다."""
+    hexpart = str(c_hash).split(":", 1)[-1].strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", hexpart):
+        raise ValueError(f"전체 SHA-256 해시(64자) 형식 오류: {c_hash!r}")
+    return hexpart
+
+
+def _collected_at(source_file: str) -> str | None:
+    """수집 시각 — 원본 파일이 실제로 있으면 파일 mtime(KST)을 쓰고, 없으면 null(추정 금지)."""
+    try:
+        if source_file and os.path.exists(source_file):
+            ts = datetime.fromtimestamp(os.path.getmtime(source_file), tz=KST)
+            return ts.isoformat(timespec="seconds")
+    except OSError:
+        return None
+    return None
+
+
+def manifest_calendar_version(repo: str | None = None) -> str | None:
+    """tmp/stock-deploy/manifest.json 의 krxCalendarVersion (없으면 null)."""
+    path = os.path.join(repo or REPO, "manifest.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = json.load(f)
+        v = m.get("krxCalendarVersion") or (m.get("krxCalendar") or {}).get("version")
+        return str(v) if v else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def build_snapshot_entry(rows: list[dict], source_file: str,
+                         calendar_version: str | None = DEFAULT_CALENDAR_VERSION) -> dict:
     """universe_raw 목록 → 시점 스냅샷 메타 엔트리."""
     if not isinstance(rows, list) or not rows:
         raise ValueError("빈 유니버스 스냅샷은 등록하지 않는다")
     eff = effective_date_of(rows, source_file)
     c_hash = constituent_hash(rows)
+    full_hash = full_hash_of(c_hash)
     stocks = [r for r in rows if r.get("endType") == "stock"]
     halt = [r for r in rows if r.get("tradable") == "halt"]
     stopped = [r for r in rows if r.get("tradable") in ("stop", "stopped")]
     tradable = [r for r in rows if r.get("tradable") == "tradable"]
+    # 원천(universe_raw)에 없는 필드는 지어내지 않고 null — 스키마 필드는 항상 키를 둔다
+    unavailable_fields = ["effectiveTo", "listedDate", "delistedDate", "haltReason", "priceAdjustFactor"]
+    if _collected_at(source_file) is None:
+        unavailable_fields.append("collectedAt")
+    if not calendar_version:
+        unavailable_fields.append("calendarVersion")
     return {
         "universeSnapshotId": make_universe_snapshot_id(eff, c_hash),
+        "fullHash": full_hash,
         "effectiveDate": eff,
+        "effectiveFrom": eff,
+        "effectiveTo": None,
+        "listedDate": None,
+        "delistedDate": None,
+        "haltReason": None,
+        "priceAdjustFactor": None,
         "status": "available",
         "sourcePublishedAt": _max_traded(rows),
         "sourceFile": os.path.basename(source_file),
         "source": "네이버 금융 시가총액 목록 스냅샷(work/quant/data/universe_raw*.json)",
+        "collectedAt": _collected_at(source_file),
+        "collectedAtBasis": "원본 파일 mtime(KST) · 파일이 없으면 null",
+        "calendarVersion": calendar_version,
+        "calendarVersionBasis": "tmp/stock-deploy/manifest.json krxCalendarVersion" if calendar_version else "원천 없음 — null",
+        "unavailableFields": unavailable_fields,
+        "unavailableLabel": UNAVAILABLE_LABEL,
         "constituentCount": len(rows),
         "stockCount": len(stocks),
         "etfCount": sum(1 for r in rows if r.get("endType") == "etf"),
@@ -130,7 +189,7 @@ def build_snapshot_entry(rows: list[dict], source_file: str) -> dict:
                  "tradable": str(r.get("tradable") or "")}
                 for r in sorted(halt + stopped, key=lambda x: str(x.get("code")))
             ],
-            "note": "스냅샷 시점의 거래정지(halt)·거래중지(stop) 종목 — 시점별 파일로 누적 보존해야 이력이 된다",
+            "note": "스냅샷 시점의 거래정지(halt)·거래중지(stop) 종목 — 시점별 파일로 누적 보존해야 이력이 된다 (원천에 정지 사유가 없어 haltReason 은 null)",
         },
         "delistingHistory": {
             "status": "unavailable",
@@ -164,12 +223,13 @@ def _candidate_files(data_dir: str) -> list[str]:
 
 def build_registry(data_dir: str | None = None, now: datetime | None = None) -> dict:
     data_dir = data_dir or default_data_dir()
+    cal_ver = manifest_calendar_version()
     by_date: dict[str, dict] = {}
     aliases: list[str] = []
     for path in _candidate_files(data_dir):
         with open(path, encoding="utf-8") as f:
             rows = json.load(f)
-        entry = build_snapshot_entry(rows, path)
+        entry = build_snapshot_entry(rows, path, calendar_version=cal_ver)
         eff = entry["effectiveDate"]
         if eff in by_date:
             # 같은 유효일이면 먼저(_YYYYMMDD 파일) 등록을 유지하고 별칭만 기록
@@ -265,6 +325,40 @@ def validate_registry(registry: dict, data_dir: str | None = None, recompute: bo
                 errors.append(f"{d}: 필드 {k} 누락")
         if not str(e.get("constituentHash", "")).startswith("sha256:"):
             errors.append(f"{d}: constituentHash 형식 오류")
+        # fullHash(64자) — 표시 ID 12자와 같은 해시여야 한다
+        fh = e.get("fullHash")
+        if not isinstance(fh, str) or not re.fullmatch(r"[0-9a-f]{64}", fh):
+            errors.append(f"{d}: fullHash(64자 SHA-256) 누락 또는 형식 오류")
+        else:
+            if isinstance(e.get("constituentHash"), str) and e["constituentHash"] != "sha256:" + fh:
+                errors.append(f"{d}: fullHash 가 constituentHash 와 불일치")
+            if re.fullmatch(r"us1-\d{8}-[0-9a-f]{12}", str(usid or "")) and not str(usid).endswith(fh[:12]):
+                errors.append(f"{d}: universeSnapshotId 12자가 fullHash 앞 12자와 불일치")
+        # 스키마 필드 — 원천에 없으면 null 로 정직하게 두되 키는 반드시 있어야 한다
+        for k in SCHEMA_FIELDS:
+            if k not in e:
+                errors.append(f"{d}: 스키마 필드 {k} 누락")
+        if e.get("effectiveFrom") != e.get("effectiveDate"):
+            errors.append(f"{d}: effectiveFrom 이 effectiveDate 와 불일치")
+        for dk in ("effectiveTo", "listedDate", "delistedDate", "haltReason", "priceAdjustFactor"):
+            v = e.get(dk)
+            if v is not None and not isinstance(v, str):
+                errors.append(f"{d}: {dk} 는 문자열 또는 null")
+            if dk in ("listedDate", "delistedDate") and v is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+                errors.append(f"{d}: {dk} 날짜 형식 오류")
+        uf = e.get("unavailableFields")
+        if not isinstance(uf, list):
+            errors.append(f"{d}: unavailableFields 목록 누락")
+        else:
+            for dk in ("effectiveTo", "listedDate", "delistedDate", "haltReason", "priceAdjustFactor"):
+                if e.get(dk) is None and dk not in uf:
+                    errors.append(f"{d}: null 필드 {dk} 가 unavailableFields 에 없음")
+                if e.get(dk) is not None and dk in uf:
+                    errors.append(f"{d}: 값이 있는 {dk} 가 unavailableFields 에 있음")
+        if e.get("collectedAt") is not None and not isinstance(e.get("collectedAt"), str):
+            errors.append(f"{d}: collectedAt 은 ISO 문자열 또는 null")
+        if e.get("calendarVersion") is not None and not isinstance(e.get("calendarVersion"), str):
+            errors.append(f"{d}: calendarVersion 은 문자열 또는 null")
         if e.get("universeSnapshotId") and isinstance(e.get("constituentHash"), str):
             want = make_universe_snapshot_id(d, e["constituentHash"])
             if usid != want:

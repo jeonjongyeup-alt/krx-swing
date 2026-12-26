@@ -6,16 +6,21 @@
 검사 항목
   G1  스냅샷·매니페스트 정합 — data.json/data.js/manifest.json snapshot_id·run_id 일치, 검증 상태
   G2  데이터 계보(close == hist) — 동일 소스·동일 세션(minute_1530 vs daily_after_hours)일 때만 비교 통과,
-      서로 다른 세션은 비교하지 않고 명시적 경고/분리
+      서로 다른 세션은 비교하지 않고 명시적 경고/분리 + 정규장 헤드라인에 타 세션 행 재합산 0건 단정(assert)
   G3  다중 검정 기록 검사 — experiments.md 실험 등록부 파싱(시도한 가설 수·기각 사유·통과율 분모·누락 ID)
-      + data.json verification 과 교차 일치
+      + data.json verification 과 교차 일치 + 격리(quarantine) 행 헤드라인 집계 0건 단정(제외 건수 별도)
   G4  비용 2배 민감도 헬퍼 — 왕복 0.30/0.35/0.50/0.60% 시나리오와 '0.50·0.60% 양(+)' 게이트
-  G5  미래 정보 차단 — 계산 시각 ≤ 진입 시각, 기준일 > 평가일 금지(history evalDate)
+      + 비용 상승 시 거래 선택 불변성(동일 거래 집합) + 스트레스 부호 유지
+  G5  미래 정보 차단 — 계산 시각 < 진입 시각(엄격) · 기준일 > 평가일 금지(history evalDate)
+      + OpenDART as-of(filedAt ≤ signalAt · 정정공시 소급 누수 차단) 헬퍼 자체검증
   G6  TRUTH.md 커밋 해시 낡음 경고 — 기준 커밋 해시 vs git HEAD(불일치 시 '낡음 경고 (STALE)'),
       parent 커밋·manifest snapshot_id/run_id 병행 검증
-  G7  유니버스 스냅샷 레지스트리(universeSnapshotId) 검증 — 스냅샷 없는 시점은 '재현 불가 (snapshot unavailable)'
+  G7  유니버스 스냅샷 레지스트리(universeSnapshotId · fullHash 64자 · 스키마 필드) 검증 —
+      스냅샷 없는 시점은 '재현 불가 (snapshot unavailable)'
   G8  종이 거래 장부(paper ledger) 검증 — 레코드 규칙 위반 0, 가짜 거래 없음(빈 장부 = 0건 허용)
   G9  프라이버시 — 공유 미니앱·배포 자산에 개인 보유(049630·재영 등)·PIN·개인정보 0건
+  G10 배포 지문 + gateRunId 연결 — gate_manifest.json 생성/대조(웹·개인·공유 미니앱 SHA-256,
+      파생 동기화 재계산 일치, snapshot_id/run_id 결속) — 옛 파일/게이트 전 원본 차단
 
 종료코드: 0 = 전체 통과, 1 = 실패 또는 낡음 경고(STALE) 존재.
 """
@@ -23,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -36,11 +42,19 @@ WS = os.path.dirname(os.path.dirname(REPO))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
+import opendart_asof as oda  # noqa: E402
 import paper_ledger as pl  # noqa: E402
+import quarantine as qa  # noqa: E402
+import sync_miniapp as sm  # noqa: E402
+import sync_share_miniapp as ss  # noqa: E402
 import universe_snapshot as us  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 STALE_MARK = "낡음 경고 (STALE)"
+GATE_MANIFEST_NAME = "gate_manifest.json"
+GATE_VERSION = "gates-10"
+GATE_RUN_ID_RE = re.compile(r"^gr-\d{8}T\d{6}Z-[0-9a-f]{8}$")
+WEB_ASSET_FILES = ("app.js", "style.css", "index.html", "data.js", "data.json", "manifest.json")
 
 PRIVACY_SHARE_TOKENS = ("049630", "재영", "전종엽", "계산동", "4793-1703", "010-4793",
                         "balllol", "jeonjongyeup", "API_KEY")
@@ -52,13 +66,7 @@ PRIVACY_DEPLOY_FILES = ("data.js", "data.json", "manifest.json", "app.js", "inde
 # G2 데이터 계보
 # ---------------------------------------------------------------------------
 def normalize_session(tag: str | None) -> str:
-    t = str(tag or "").strip()
-    if t == "minute_1530":
-        return "minute_1530"
-    if t in ("daily_after_hours", "daily_afterhours_fallback", "daily_afterhours",
-             "minute_incomplete", "minute_open_first", "prior_unconverted"):
-        return "daily_after_hours"
-    return t or "unavailable"
+    return qa.normalize_session(tag)
 
 
 def lineage_compare(pick_close, hist_close, pick_source_tag, hist_session_tag) -> dict:
@@ -265,15 +273,21 @@ def cross_check_experiments_registry(parsed: dict, verification: dict) -> list[s
 # ---------------------------------------------------------------------------
 # G4 비용 2배 민감도
 # ---------------------------------------------------------------------------
-def cost_sensitivity_gate(sample_gross: float = 1.0) -> dict:
-    """비용 헬퍼 자체 점검 — 0.30/0.35/0.50/0.60% 순으로 순수익률이 단조 감소해야 한다."""
+def cost_sensitivity_gate(sample_gross: float = 1.0, entries: list[dict] | None = None) -> dict:
+    """비용 헬퍼 자체 점검 — 0.30/0.35/0.50/0.60% 순으로 순수익률이 단조 감소해야 한다.
+
+    추가로 비용 상승 시 거래 선택 불변성(동일 거래 집합)과 0.50/0.60% 부호 유지를 점검한다.
+    """
     sc = pl.cost_scenarios(sample_gross)
     order = [sc["base"], sc["sensitivity"], sc["stress"], sc["stress_2x"]]
     ok = all(order[i] > order[i + 1] for i in range(3))
     ok = ok and abs(sc["base"] - (sample_gross - 0.30)) < 1e-9
     ok = ok and abs(sc["stress_2x"] - (sample_gross - 0.60)) < 1e-9
     sp = pl.stress_positive(sample_gross)
+    inv = pl.cost_selection_invariance(entries or [])
+    sign = pl.cost_sign_gate(entries or [])
     return {"ok": ok, "scenarios": sc, "stressPositiveSample": sp,
+            "selectionInvariance": inv, "stressSign": sign,
             "thresholds": [pl.COST_BASE_PCT, pl.COST_SENSITIVITY_PCT, pl.COST_STRESS_PCT, pl.COST_STRESS_2X_PCT]}
 
 
@@ -416,6 +430,201 @@ def privacy_scan(paths: list[str]) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
+# G10 배포 지문 · gateRunId 연결
+# ---------------------------------------------------------------------------
+def sha256_file(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _read_text(path: str) -> str:
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def fingerprint_web(deploy: str) -> dict:
+    out = {}
+    for name in WEB_ASSET_FILES:
+        p = os.path.join(deploy, name)
+        if os.path.exists(p):
+            out[name] = {"sha256": sha256_file(p), "bytes": os.path.getsize(p)}
+        else:
+            out[name] = {"sha256": None, "bytes": None, "missing": True}
+    return out
+
+
+def fingerprint_dir(directory: str) -> dict:
+    out = {}
+    if not os.path.isdir(directory):
+        return out
+    for name in sorted(os.listdir(directory)):
+        if name.startswith("."):
+            continue
+        p = os.path.join(directory, name)
+        if os.path.isfile(p):
+            out[name] = {"sha256": sha256_file(p), "bytes": os.path.getsize(p)}
+    return out
+
+
+def check_miniapp_sync(web_dir: str, personal_dir: str, share_dir: str) -> dict:
+    """개인·공유 미니앱이 웹 배포본에서 파생된 그대로인지 재계산 대조한다."""
+    mismatches: list[str] = []
+    checked = 0
+
+    def eq(label: str, actual, expected) -> None:
+        nonlocal checked
+        checked += 1
+        if actual != expected:
+            mismatches.append(label)
+
+    def read_opt(path):
+        try:
+            return _read_text(path)
+        except OSError:
+            return None
+
+    def read_bin_opt(path):
+        try:
+            with open(path, "rb") as f:
+                return f.read()
+        except OSError:
+            return None
+
+    web_app = read_opt(os.path.join(web_dir, "app.js"))
+    web_idx = read_opt(os.path.join(web_dir, "index.html"))
+    try:
+        exp_p_app = sm.build_app_js(web_app)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        exp_p_app = f"__build_error__{e}"
+        mismatches.append(f"personal/app.js: 빌드 오류 {e}")
+    try:
+        exp_p_idx = sm.build_index_html(web_idx)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        exp_p_idx = f"__build_error__{e}"
+        mismatches.append(f"personal/index.html: 빌드 오류 {e}")
+    p_app = read_opt(os.path.join(personal_dir, "app.js"))
+    p_idx = read_opt(os.path.join(personal_dir, "index.html"))
+    eq("personal/app.js", p_app, exp_p_app)
+    eq("personal/index.html", p_idx, exp_p_idx)
+    for name in ("style.css", "data.js", "data.json", "manifest.json"):
+        eq(f"personal/{name}", read_bin_opt(os.path.join(personal_dir, name)),
+           read_bin_opt(os.path.join(web_dir, name)))
+    for name in ("icon.svg", "icon-192.png", "icon-512.png"):
+        eq(f"personal/{name}", read_bin_opt(os.path.join(personal_dir, name)),
+           read_bin_opt(os.path.join(web_dir, name)))
+    # 공유용은 "실제 개인 미니앱 파일"에서 파생돼야 한다
+    try:
+        exp_s_app = ss.build_app_js(p_app or "")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        exp_s_app = f"__build_error__{e}"
+        mismatches.append(f"share/app.js: 빌드 오류 {e}")
+    try:
+        exp_s_idx = ss.build_index_html(p_idx or "")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        exp_s_idx = f"__build_error__{e}"
+        mismatches.append(f"share/index.html: 빌드 오류 {e}")
+    p_css = read_opt(os.path.join(personal_dir, "style.css")) or ""
+    exp_s_css = p_css if ".share-notice" in p_css else p_css.rstrip() + "\n" + ss.SHARE_CSS
+    try:
+        exp_s_data, _removed = ss.build_data_js(read_opt(os.path.join(personal_dir, "data.js")) or "")
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        exp_s_data = f"__build_error__{e}"
+        mismatches.append(f"share/data.js: 빌드 오류 {e}")
+    eq("share/app.js", read_opt(os.path.join(share_dir, "app.js")), exp_s_app)
+    eq("share/index.html", read_opt(os.path.join(share_dir, "index.html")), exp_s_idx)
+    eq("share/style.css", read_opt(os.path.join(share_dir, "style.css")), exp_s_css)
+    eq("share/data.js", read_opt(os.path.join(share_dir, "data.js")), exp_s_data)
+    for name in ("icon.svg", "icon-192.png", "icon-512.png"):
+        eq(f"share/{name}", read_bin_opt(os.path.join(share_dir, name)),
+           read_bin_opt(os.path.join(personal_dir, name)))
+    return {"ok": not mismatches, "checked": checked, "mismatches": mismatches[:30]}
+
+
+def _fingerprint_digest(web: dict, personal: dict, share: dict) -> str:
+    blob = json.dumps({"web": web, "personal": personal, "share": share},
+                      sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def build_gate_manifest(repo: str = REPO, workspace: str = WS, now: datetime | None = None) -> dict:
+    """배포 자산 SHA-256 지문 + 파생 동기화 + gateRunId(gr-<UTC>-<hash8>) 를 담은 레코드 생성."""
+    deploy = repo
+    personal = os.path.join(workspace, "mini-apps", "krx-swing")
+    share = os.path.join(workspace, "mini-apps", "krx-swing-share")
+    web = fingerprint_web(deploy)
+    pers = fingerprint_dir(personal)
+    shr = fingerprint_dir(share)
+    digest = _fingerprint_digest(web, pers, shr)
+    ts = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    gate_run_id = f"gr-{ts.strftime('%Y%m%dT%H%M%SZ')}-{digest[:8]}"
+    mj = json.load(open(os.path.join(deploy, "manifest.json"), encoding="utf-8"))
+    dj = json.load(open(os.path.join(deploy, "data.json"), encoding="utf-8"))
+    return {
+        "schemaVersion": "gate-manifest-v1",
+        "gateVersion": GATE_VERSION,
+        "gateRunId": gate_run_id,
+        "generatedAt": ts.isoformat(timespec="seconds"),
+        "fingerprintDigest": digest,
+        "bound": {"snapshot_id": mj.get("snapshot_id"), "run_id": mj.get("run_id"),
+                  "dataVersion": (dj.get("summary") or {}).get("dataVersion"),
+                  "tradeDate": mj.get("tradeDate")},
+        "assets": {"web": web, "personal": pers, "share": shr},
+        "sync": check_miniapp_sync(deploy, personal, share),
+    }
+
+
+def write_gate_manifest(manifest: dict, path: str | None = None) -> str:
+    path = path or os.path.join(REPO, GATE_MANIFEST_NAME)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    os.replace(tmp, path)
+    return path
+
+
+def verify_gate_manifest(manifest: dict, repo: str = REPO, workspace: str = WS) -> list[str]:
+    """기록된 gate_manifest 를 현재 디스크와 다시 대조 — 불일치 목록 반환."""
+    errs: list[str] = []
+    if not isinstance(manifest, dict):
+        return ["gate_manifest 가 dict 아님"]
+    if manifest.get("schemaVersion") != "gate-manifest-v1":
+        errs.append(f"gate_manifest schemaVersion 오류: {manifest.get('schemaVersion')!r}")
+    gid = str(manifest.get("gateRunId") or "")
+    if not GATE_RUN_ID_RE.fullmatch(gid):
+        errs.append(f"gateRunId 형식 오류: {gid!r}")
+    current = build_gate_manifest(repo, workspace)
+    assets = manifest.get("assets") or {}
+    for scope in ("web", "personal", "share"):
+        rec = assets.get(scope) or {}
+        cur = current["assets"].get(scope) or {}
+        if set(rec) != set(cur):
+            errs.append(f"{scope} 자산 목록 불일치 — 기록 {len(rec)} vs 현재 {len(cur)}")
+        for name, meta in rec.items():
+            cm = cur.get(name)
+            if not cm or (meta or {}).get("sha256") != cm.get("sha256"):
+                errs.append(f"{scope}/{name}: 지문 불일치(옛 파일·변조 가능)")
+    digest = _fingerprint_digest(assets.get("web") or {}, assets.get("personal") or {},
+                                 assets.get("share") or {})
+    if manifest.get("fingerprintDigest") != digest:
+        errs.append("fingerprintDigest 불일치")
+    if not gid.endswith("-" + digest[:8]):
+        errs.append("gateRunId 해시8 이 지문 요약과 불일치")
+    if not (manifest.get("sync") or {}).get("ok"):
+        errs.append("개인·공유 미니앱 동기화 재계산 불일치: " +
+                   " / ".join((manifest.get("sync") or {}).get("mismatches") or [])[:5])
+    if not current["sync"]["ok"]:
+        errs.append("현재 개인·공유 미니앱 동기화 불일치: " + " / ".join(current["sync"]["mismatches"][:5]))
+    for k in ("snapshot_id", "run_id", "dataVersion", "tradeDate"):
+        if (manifest.get("bound") or {}).get(k) != current["bound"].get(k):
+            errs.append(f"bound.{k} 불일치 — 기록 {(manifest.get('bound') or {}).get(k)!r} vs 현재 {current['bound'].get(k)!r}")
+    return errs
+
+
+# ---------------------------------------------------------------------------
 # 통합 실행
 # ---------------------------------------------------------------------------
 def _load_js(path: str) -> dict:
@@ -442,6 +651,14 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     sjs = _load_js(os.path.join(deploy, "data.js"))
     meta, summary, verification = dj.get("meta") or {}, dj.get("summary") or {}, dj.get("verification") or {}
     base_date = str(meta.get("baseDate") or mj.get("tradeDate") or "")
+    reg = None
+    try:
+        reg = us.load_registry(None, data_dir)
+    except Exception:  # noqa: BLE001
+        reg = None
+    earliest_snap = (((reg or {}).get("coverage") or {}).get("firstAvailableDate")
+                     or qa.EARLIEST_SNAPSHOT_DATE)
+    history_rows = dj.get("history") or []
 
     # ---- G1 스냅샷·매니페스트 정합
     g1 = []
@@ -494,12 +711,22 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
         for p in ((dj.get("tracks") or {}).get(tr) or {}).get("picks") or []:
             if not p.get("priceSource"):
                 g2_fail.append(f"pick {p.get('code')}: priceSource 태그 없음")
+    # (2026-12-26 #138+#139 5건) 정규장 헤드라인 숫자에 다른 세션 행이 재합산 0건인지 명시 단정
+    qeval = qa.evaluate_history(history_rows, earliest_snapshot_date=earliest_snap)
+    headline_foreign = qeval["quarantineRowsInHeadline"]
+    if headline_foreign != 0:
+        g2_fail.append(f"정규장 헤드라인 숫자에 타 세션 행 재합산 {headline_foreign}건 (0건이어야 함)")
+    for d in qeval["quarantined"]["dates"]:
+        if d in qeval["headline"]["dates"]:
+            g2_fail.append(f"{d}: 정규장 헤드라인과 격리 행이 같은 날짜에 혼재")
+    g2_summary = (f"일치 {g2_ok}/10 · 세션 불일치 경고 {len(g2_warn)} · 불일치 {len(g2_fail)} · "
+                  f"정규장 헤드라인 재합산 타 세션 {headline_foreign}건 (격리 제외 {qeval['excludedCount']}행)")
     if g2_warn:
-        add("G2", "데이터 계보(close == hist · 동일 세션만 비교)", False,
-            f"일치 {g2_ok} · 세션 불일치 경고 {len(g2_warn)} · 불일치 {len(g2_fail)} — " + " / ".join(g2_warn[:5] + g2_fail[:5]))
+        add("G2", "데이터 계보(close == hist · 동일 세션만 비교 · 정규장 헤드라인 타 세션 재합산 0건)", False,
+            g2_summary + " — " + " / ".join(g2_warn[:5] + g2_fail[:5]))
     else:
-        add("G2", "데이터 계보(close == hist · 동일 세션만 비교)", not g2_fail,
-            f"일치 {g2_ok}/10 · 세션 불일치 경고 0 · 불일치 {len(g2_fail)}" + ((" — " + " / ".join(g2_fail[:5])) if g2_fail else ""))
+        add("G2", "데이터 계보(close == hist · 동일 세션만 비교 · 정규장 헤드라인 타 세션 재합산 0건)", not g2_fail,
+            g2_summary + ((" — " + " / ".join(g2_fail[:5])) if g2_fail else ""))
 
     # ---- G3 다중 검정 기록 검사
     exp_path = os.path.join(docs_dir, "experiments.md")
@@ -511,15 +738,33 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     g3_errs += cross_check_experiments_registry(parsed, verification)
     if not parsed.get("ohlcvClosed"):
         g3_errs.append("OHLCV 결론(공식 종료) 문구 없음")
+    # (1건 G3 확장) 격리(quarantine) 행은 헤드라인 집계에서 자동 제외 — 격리 행 0건 단정
+    g3_errs += qa.assert_headline_clean(history_rows, earliest_snapshot_date=earliest_snap)
+    qagg = qa.headline_aggregate(history_rows, earliest_snapshot_date=earliest_snap)
+    if qagg["quarantineRowsInHeadline"] != 0:
+        g3_errs.append(f"헤드라인 집계에 격리 행 {qagg['quarantineRowsInHeadline']}건")
     g3_detail = (f"시도 {parsed.get('attempted')} · 기각 {parsed.get('rejected')} · 보류 {parsed.get('pending')} · "
                  f"동결 {parsed.get('frozen')} · 통과율 분모 {parsed.get('denominator')} · 통과율 {parsed.get('passRatePct')}% · "
-                 f"누락 ID {len(parsed.get('missingIds') or [])}")
-    add("G3", "다중 검정 기록 검사 (experiments.md 등록부 · 통과율 분모 · 누락 ID 0)", not g3_errs,
+                 f"누락 ID {len(parsed.get('missingIds') or [])} · "
+                 f"격리(quarantine) 제외 {qeval['excludedCount']}행 "
+                 f"[정규장 헤드라인 {qeval['headline']['rows']}행 (A {qeval['headline']['byTrack']['A']} · B {qeval['headline']['byTrack']['B']} · 평가일 {qeval['headline']['evalDays']}일) · "
+                 f"격리 행 헤드라인 포함 0건 · 사유 {qeval['quarantined']['byReason']}]")
+    add("G3", "다중 검정 기록 검사 (experiments.md 등록부 · 통과율 분모 · 누락 ID 0 · 격리 헤드라인 0건)", not g3_errs,
         g3_detail + ((" — " + " / ".join(g3_errs[:5])) if g3_errs else ""))
 
     # ---- G4 비용 2배 민감도
-    csg = cost_sensitivity_gate(1.0)
+    cost_ledger = []
+    try:
+        cost_ledger = pl.load_ledger(os.path.join(data_dir, "paper_ledger.jsonl"))
+    except Exception:  # noqa: BLE001
+        cost_ledger = []
+    csg = cost_sensitivity_gate(1.0, cost_ledger)
     g4_errs = [] if csg["ok"] else ["비용 시나리오 단조성/값 불일치"]
+    inv, sign = csg["selectionInvariance"], csg["stressSign"]
+    if not inv["invariant"]:
+        g4_errs.append(f"비용 상승 시 거래 선택 불변성 위반 — 같은 거래 집합 아님: {inv['changed']}")
+    if sign["ok"] is False:
+        g4_errs.append(f"0.50/0.60% 스트레스 양(+) 부호 유지 실패: {sign['stress_0_50']}% / {sign['stress_0_60']}%")
     # 실측 history 민감도: 비용 0.30% > 0.35% 순수익률이어야 한다
     for h in dj.get("history") or []:
         sens = h.get("sensitivity") or {}
@@ -528,8 +773,10 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
             if t.get("avg") is not None and t.get("avgNet30") is not None and t.get("avgNet35") is not None:
                 if not (t["avgNet30"] > t["avgNet35"]):
                     g4_errs.append(f"history {h.get('date')} {tk}: 0.30% 순수익률이 0.35%보다 낮음")
-    add("G4", "비용 포함 2배 민감도 (0.30/0.35/0.50/0.60% · 0.50·0.60% 양(+) 게이트 헬퍼)", not g4_errs,
-        f"시나리오 {csg['scenarios']} · 1% 예시 stress(+)={csg['stressPositiveSample']['pass']}" +
+    add("G4", "비용 포함 2배 민감도 (0.30/0.35/0.50/0.60% · 거래 선택 불변성 · 0.50/0.60% 양(+) 유지)", not g4_errs,
+        f"시나리오 {csg['scenarios']} · 1% 예시 stress(+)={csg['stressPositiveSample']['pass']} · "
+        f"거래 선택 불변성(동일 거래 집합) {inv['invariant']} (청산 {inv['closedCount']}건) · "
+        f"0.50/0.60% 부호 유지 {sign['ok']} ({sign['note']})" +
         ((" — " + " / ".join(g4_errs[:3])) if g4_errs else ""))
 
     # ---- G5 미래 정보 차단
@@ -543,8 +790,12 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
                     g5_errs.append(f"history {h.get('date')}: signalAt > evalAt")
             except Exception:
                 pass
-    add("G5", "미래 정보 차단 (계산 시각 ≤ 진입 시각 · 기준일 > 평가일 금지)", not g5_errs,
-        "history evalDate·sensitivity signalAt/evalAt·generatedAt 순서 확인" + ((" — " + " / ".join(g5_errs[:5])) if g5_errs else ""))
+    asof_errs = oda.asof_self_check()
+    g5_errs += asof_errs
+    add("G5", "미래 정보 차단 (계산 시각 < 진입 시각 · 기준일 > 평가일 금지 · OpenDART as-of)", not g5_errs,
+        "history evalDate·sensitivity signalAt/evalAt·generatedAt 순서 확인 · "
+        f"OpenDART as-of(filedAt ≤ signalAt · 정정공시 소급 누수 차단) 자체검증 {'PASS' if not asof_errs else 'FAIL'}" +
+        ((" — " + " / ".join(g5_errs[:5])) if g5_errs else ""))
 
     # ---- G6 TRUTH.md 낡음 경고
     truth_path = os.path.join(docs_dir, "TRUTH.md")
@@ -560,9 +811,9 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
 
     # ---- G7 유니버스 스냅샷 레지스트리
     g7_errs = []
-    reg = None
     try:
-        reg = us.load_registry(None, data_dir)
+        if reg is None:
+            reg = us.load_registry(None, data_dir)
         g7_errs = us.validate_registry(reg, data_dir)
     except Exception as e:  # noqa: BLE001
         g7_errs = [f"레지스트리 로드 실패: {e}"]
@@ -574,9 +825,11 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
         un = us.lookup(reg, "2026-11-30") if reg.get("availableDates") and reg["availableDates"][0] > "2026-11-30" else None
         if un is not None and un.get("label") != us.UNAVAILABLE_LABEL:
             g7_errs.append("스냅샷 없는 시점이 '재현 불가 (snapshot unavailable)' 로 표기되지 않음")
+        fh = str(hit.get("fullHash") or "")
         g7_detail = (f"스냅샷 {len(reg.get('availableDates') or [])}개({reg['coverage']['firstAvailableDate']}~{reg['coverage']['lastAvailableDate']}) · "
-                     f"기준일 {base_date} → {hit.get('universeSnapshotId')} · 이전 구간 '{us.UNAVAILABLE_LABEL}'")
-    add("G7", "유니버스 스냅샷 식별자(universeSnapshotId) · 상장폐지 이력 보존 틀", not g7_errs,
+                     f"기준일 {base_date} → {hit.get('universeSnapshotId')} (fullHash {len(fh)}자 · {fh[:12]}…) · "
+                     f"스키마 필드 {len(us.SCHEMA_FIELDS)}종(원천 없는 값 null/unavailable) · 이전 구간 '{us.UNAVAILABLE_LABEL}'")
+    add("G7", "유니버스 스냅샷 식별자(universeSnapshotId · fullHash 64자 · 스키마 필드) · 상장폐지 이력 보존 틀", not g7_errs,
         g7_detail + ((" — " + " / ".join(g7_errs[:5])) if g7_errs else ""))
 
     # ---- G8 종이 거래 장부
@@ -606,6 +859,30 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     add("G9", "프라이버시 — 공유 미니앱·배포 자산 개인정보/개인 보유/PIN 0건", not priv,
         f"검사 {len(share_files) + len(deploy_files)}파일" + ((" — " + " / ".join(priv[:5])) if priv else ""))
 
+    # ---- G10 배포 지문 + gateRunId 연결
+    g10_errs = []
+    gate_manifest = None
+    try:
+        gate_manifest = build_gate_manifest(repo, workspace)
+        gm_path = write_gate_manifest(gate_manifest, os.path.join(repo, GATE_MANIFEST_NAME))
+        with open(gm_path, encoding="utf-8") as f:
+            gm_back = json.load(f)
+        if gm_back.get("gateRunId") != gate_manifest.get("gateRunId"):
+            g10_errs.append("gate_manifest.json 되읽기 불일치")
+        g10_errs += verify_gate_manifest(gm_back, repo, workspace)
+    except Exception as e:  # noqa: BLE001
+        g10_errs.append(f"gate_manifest 생성/검증 실패: {e}")
+    gm_detail = ""
+    if gate_manifest:
+        na = sum(len(v) for v in (gate_manifest.get("assets") or {}).values())
+        sync = gate_manifest.get("sync") or {}
+        gm_detail = (f"gateRunId {gate_manifest['gateRunId']} · 자산 지문 {na}파일 "
+                     f"(웹 {len(gate_manifest['assets']['web'])} · 개인 {len(gate_manifest['assets']['personal'])} · 공유 {len(gate_manifest['assets']['share'])}) · "
+                     f"동기화 재계산 {sync.get('checked', 0)}항목 일치 {sync.get('ok')} · "
+                     f"결속 snapshot {gate_manifest['bound'].get('snapshot_id')} / run {gate_manifest['bound'].get('run_id')}")
+    add("G10", "배포 지문 + gateRunId 연결 (gate_manifest.json · 웹/개인/공유 SHA-256 · 옛 원본 차단)", not g10_errs,
+        gm_detail + ((" — " + " / ".join(g10_errs[:5])) if g10_errs else ""))
+
     stale_any = any(g["stale"] for g in gates)
     ok_any = all(g["ok"] for g in gates)
     return {"gates": gates, "ok": ok_any, "stale": stale_any,
@@ -613,6 +890,10 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
                        "stale": sum(1 for g in gates if g["stale"])},
             "experiments": {k: v for k, v in parsed.items() if k not in ("ids", "observations")},
             "truth": tr, "universe": {"snapshots": (reg or {}).get("availableDates")},
+            "quarantine": {k: v for k, v in qeval.items() if k != "rows"},
+            "gateManifest": {"gateRunId": (gate_manifest or {}).get("gateRunId"),
+                             "fingerprintDigest": (gate_manifest or {}).get("fingerprintDigest"),
+                             "syncOk": ((gate_manifest or {}).get("sync") or {}).get("ok")},
             "paperLedger": agg}
 
 

@@ -346,22 +346,57 @@
       return "daily_after_hours 시간외 포함 일봉";
     return t || "확인 불가";
   }
-  function historySampleStats() {
+  /* ---- 2026-12-26 #138+#139 통합 7건: 격리(quarantine) 플래그 전파 + 데이터 행 수 / 성과 표본 분리 표기 ----
+     · 재현 불가 구간(시점 유니버스 스냅샷 부재: 2026-12-02 이전) 또는 세션 불일치(정규장 아님) 행은 quarantine.
+     · 헤드라인 성과 표본에는 격리 행을 넣지 않고, 제외 건수는 따로 표기한다.
+     · tools/quarantine.py 와 같은 규칙. */
+  var QUARANTINE_SNAPSHOT_START = "2026-12-02";
+  var HEADLINE_SESSION_TAG = "minute_1530";
+  function historyRowSession(h) {
+    var t = String((h && h.priceBasis) || "");
+    if (t === "minute_1530") return "minute_1530";
+    if (t === "daily_after_hours" || t === "daily_afterhours_fallback" || t === "daily_afterhours" ||
+        t === "minute_incomplete" || t === "minute_open_first" || t === "prior_unconverted") return "daily_after_hours";
+    return t || "unavailable";
+  }
+  function historyQuarantineReasons(h) {
+    var rs = [];
+    if (historyRowSession(h) !== HEADLINE_SESSION_TAG) rs.push("session_mismatch");
+    if (h && h.date && String(h.date) < QUARANTINE_SNAPSHOT_START) rs.push("snapshot_unavailable");
+    return rs;
+  }
+  function historyQuarantineStats() {
     var hs = Array.isArray(D.history) ? D.history : [];
-    var nA = 0, nB = 0, nMinute = 0, nDaily = 0, nEvalDays = 0;
+    var out = { allRows: 0, allDays: 0,
+                headlineRows: 0, headlineA: 0, headlineB: 0, headlineDays: 0, headlineDates: [],
+                quarantineRows: 0, quarantineA: 0, quarantineB: 0, quarantineDays: 0, quarantineDates: [],
+                reasonSession: 0, reasonSnapshot: 0 };
     hs.forEach(function (h) {
       if (!h || !h.review) return;
-      nEvalDays++;
-      var basis = (h.priceBasis === "minute_1530") ? "minute" : (h.priceBasis === "daily_after_hours" ? "daily" : "other");
+      out.allDays++;
+      var reasons = historyQuarantineReasons(h);
+      var quar = reasons.length > 0;
+      var rowTotal = 0;
       ["A", "B"].forEach(function (tk) {
-        var pk = (h.tracks && h.tracks[tk] && h.tracks[tk].picks) || [];
-        pk.forEach(function () {
-          if (tk === "A") nA++; else nB++;
-          if (basis === "minute") nMinute++; else if (basis === "daily") nDaily++;
-        });
+        var n = ((h.tracks && h.tracks[tk] && h.tracks[tk].picks) || []).length;
+        rowTotal += n;
+        out.allRows += n;
+        if (quar) { if (tk === "A") out.quarantineA += n; else out.quarantineB += n; }
+        else { if (tk === "A") out.headlineA += n; else out.headlineB += n; }
       });
+      if (quar) {
+        out.quarantineDays++; out.quarantineRows += rowTotal;
+        out.quarantineDates.push(String(h.date || ""));
+        if (reasons.indexOf("session_mismatch") >= 0) out.reasonSession += rowTotal;
+        if (reasons.indexOf("snapshot_unavailable") >= 0) out.reasonSnapshot += rowTotal;
+      } else {
+        out.headlineDays++; out.headlineRows += rowTotal;
+        out.headlineDates.push(String(h.date || ""));
+      }
     });
-    return { n: nA + nB, nA: nA, nB: nB, nMinute: nMinute, nDaily: nDaily, evalDays: nEvalDays };
+    out.headlineDates.sort();
+    out.quarantineDates.sort();
+    return out;
   }
   function renderTruthStrip() {
     var banner = $("#tsBanner");
@@ -372,18 +407,24 @@
     var ps = m.priceSource || {};
     var baseDate = (D.meta || {}).baseDate || "확인 불가";
     var baseTag = ps.baseDateTag || "unavailable";
-    var st = historySampleStats();
+    var qs = historyQuarantineStats();
     var snap = D.snapshot_id || m.snapshot_id || "확인 불가";
     var asOf = String(m.sessionAsOf || (D.summary || {}).asOf || "");
     var hhmm = asOf ? asOf.replace("T", " ").slice(11, 16) : "15:30";
     var clock = baseDate + " " + hhmm + " KST";
     var srcLabel = (baseTag === "minute_1530") ? "네이버 분봉 15:30 정규장 OHLCV" : "확인 불가";
+    var hDates = qs.headlineDates.length ? qs.headlineDates.join(", ") : "확인 불가";
     box.innerHTML =
+      '<span class="ts-seg"><b>기준일</b> ' + esc(baseDate) + '</span>' +
       '<span class="ts-seg"><b>기준시각</b> ' + esc(clock) + '</span>' +
       '<span class="ts-seg"><b>세션</b> ' + esc(sessionTagLabel(baseTag)) + '</span>' +
       '<span class="ts-seg"><b>출처</b> ' + esc(srcLabel) + '</span>' +
-      '<span class="ts-seg ts-line"><b>표본</b> n=' + esc(String(st.n)) + '행 (A ' + esc(String(st.nA)) + ' · B ' + esc(String(st.nB)) +
-        ' · 정규장 ' + esc(String(st.nMinute)) + ' · daily_after_hours 시간외 포함 일봉 ' + esc(String(st.nDaily)) + ')</span>' +
+      '<span class="ts-seg ts-line ts-split"><b>데이터 행 수</b> 정규장 ' + esc(String(qs.headlineRows)) + '행 / 시간외 ' + esc(String(qs.quarantineRows)) +
+        '행 (합산 해석 금지 · 데이터 행 수)</span>' +
+      '<span class="ts-seg ts-line"><b>성과 표본(독립)</b> 정규장 평가일 ' + esc(String(qs.headlineDays)) + '일(' + esc(hDates) + ') · ' +
+        esc(String(qs.headlineRows)) + '종목 (A ' + esc(String(qs.headlineA)) + ' · B ' + esc(String(qs.headlineB)) + ')</span>' +
+      '<span class="ts-seg ts-line"><b>제외(격리)</b> ' + esc(String(qs.quarantineRows)) + '행 — 시간외 세션 ' +
+        esc(String(qs.reasonSession)) + ' · 스냅샷 부재(재현 불가) ' + esc(String(qs.reasonSnapshot)) + '</span>' +
       '<span class="ts-seg ts-line"><b>스냅샷</b> ' + esc(String(snap)) + '</span>';
   }
 

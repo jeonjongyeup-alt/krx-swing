@@ -8,3 +8,5 @@ payload*.json
 .snapshots/
 
 tests/__pycache__/
+
+gate_manifest.json

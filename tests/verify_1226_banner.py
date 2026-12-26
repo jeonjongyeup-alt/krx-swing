@@ -3,8 +3,10 @@
 
 대상: 웹(tmp/stock-deploy) · 개인 미니앱(mini-apps/krx-swing) · 공유 미니앱(mini-apps/krx-swing-share)
 탭: 오늘 / 종목 / 내 보유 / 자세히(허브 + 상세) — 모든 탭 상단에 #truthStrip 이 보이고
-    [매수 금지 · 검증 전용 (손실 방지 · 후보 압축기)] · 기준시각 · 세션(minute_1530 정규장 /
-    daily_after_hours 시간외 포함 일봉) · 출처 · 표본 n=89행 · 스냅샷 ID 가 같은 내용으로 표시되는지 확인.
+    [매수 금지 · 검증 전용 (손실 방지 · 후보 압축기)] · 기준일 · 기준시각 · 세션 · 출처 ·
+    데이터 행 수 분리 표기(정규장 10행 / 시간외 79행 · 합산 해석 금지) · 성과 표본(독립) ·
+    제외(격리) 79행 · 스냅샷 ID 가 같은 내용으로 표시되는지 확인.
+    (2026-12-26 #138+#139 통합 7건 — 큰 n=89 를 먼저 보이지 않게 분리 표기)
 
 실행: python3 tmp/stock-deploy/tests/verify_1226_banner.py
 """
@@ -124,11 +126,20 @@ def assert_strip(pg, tag, where):
     check(f'[{tag}] {where}: 공통 기준 띠 #truthStrip 보임', s and s['visible'], s)
     t = txt(pg, '#truthStrip')
     check(f'[{tag}] {where}: 배너 = {BANNER}', BANNER in t or txt(pg, '#tsBanner') == BANNER, t[:200])
+    check(f'[{tag}] {where}: 기준일 2026-12-24', '기준일 2026-12-24' in t, t[:300])
     check(f'[{tag}] {where}: 기준시각 2026-12-24 15:30 KST', '기준시각 2026-12-24 15:30 KST' in t, t[:300])
     check(f'[{tag}] {where}: 세션 minute_1530 정규장', '세션 minute_1530 정규장' in t, t[:300])
     check(f'[{tag}] {where}: 출처 네이버 분봉 15:30 정규장 OHLCV', '출처 네이버 분봉 15:30 정규장 OHLCV' in t, t[:300])
-    check(f'[{tag}] {where}: 표본 n=89행 (A 45 · B 44)', 'n=89행' in t and 'A 45' in t and 'B 44' in t, t[:400])
-    check(f'[{tag}] {where}: 세션 분리 표기 daily_after_hours 시간외 포함 일봉 79', 'daily_after_hours 시간외 포함 일봉 79' in t and '정규장 10' in t, t[:400])
+    check(f'[{tag}] {where}: 데이터 행 수 분리 표기 — 정규장 10행 / 시간외 79행 (합산 해석 금지 · 데이터 행 수)',
+          '정규장 10행 / 시간외 79행 (합산 해석 금지 · 데이터 행 수)' in t, t[:500])
+    check(f'[{tag}] {where}: 성과 표본(독립) — 정규장 평가일 1일(2026-12-23) · 10종목 (A 5 · B 5)',
+          '성과 표본(독립)' in t and '정규장 평가일 1일(2026-12-23)' in t and '10종목 (A 5 · B 5)' in t, t[:500])
+    check(f'[{tag}] {where}: 제외(격리) 79행 — 시간외 세션 79 · 스냅샷 부재(재현 불가) 20',
+          '제외(격리) 79행' in t and '시간외 세션 79' in t and '스냅샷 부재(재현 불가) 20' in t, t[:500])
+    check(f'[{tag}] {where}: 큰 n=89 먼저 보이지 않음', 'n=89' not in t, t[:400])
+    check(f'[{tag}] {where}: 분리 표기가 성과 표본보다 앞에 배치',
+          ('정규장 10행 / 시간외 79행' in t) and ('성과 표본(독립)' in t) and
+          (t.index('정규장 10행 / 시간외 79행') < t.index('성과 표본(독립)')), t[:500])
     check(f'[{tag}] {where}: 스냅샷 {SNAP}', SNAP in t, t[:400])
 
 

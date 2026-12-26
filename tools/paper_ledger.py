@@ -8,8 +8,14 @@ KIS(한투) API 연결 전에도 실전 대비 슬리피지·수수료·세금 �
   · 처음에는 빈 장부(0건)다 — 가짜 거래를 지어내지 않는다.
   · 기본 비용 가정: 왕복 0.30% · 민감도 0.35% · 스트레스 0.50% · 2배 스트레스 0.60%
   · 필드: 진입일 · 진입기준가(09:02 시초가 또는 unavailable) · 청산일 · 사유 ·
-          순수익률 · 실측 슬리피지 메모
-  · 미래 정보 차단: 계산 시각(calcTime) ≤ 진입 시각(entryTime), 신호일 < 진입일
+          순수익률 · 실측 슬리피지 메모 · 진입가 출처시각(entryPriceSourceAt) ·
+          호가(bid/ask) · 거래가능(tradable) · 정지·잠김 상태(haltOrLockStatus) ·
+          미체결 사유(unfilledReason) · 체결비율(fillRatio 0~1) ·
+          비용 분해(costBreakdown: feePct/taxPct/spreadPct/slippagePct)
+  · 미래 정보 차단: 계산 시각(calcTime) < 진입 시각(entryTime) 엄격 부등호(같음 '=' 저장 거부),
+    신호일 < 진입일, 진입가 출처시각 <= 진입 시각
+  · 2026-12-26 #138+#139 통합 2건: calcTime < entryTime 엄격화 · 체결 필드 확장 ·
+    비용 상승 시 거래 선택 불변성(동일 거래 집합) + 0.50/0.60% 양(+) 부호 유지 검사
 
 실행:
   python3 tmp/stock-deploy/tools/paper_ledger.py init        # 빈 장부 생성(있으면 유지)
@@ -42,6 +48,12 @@ DEFAULT_COSTS = {
 ENTRY_BASIS_OPEN_0902 = "09:02_open"
 ENTRY_BASIS_UNAVAILABLE = "unavailable"
 EXIT_REASONS = ("target", "stop", "hold", "stage1_halt", "stage2_halt", "manual", "unavailable")
+HALT_OR_LOCK_STATUSES = ("정상", "거래정지", "상한가잠김", "하한가잠김", "거래중지", "확인 불가")
+STATUSES = ("open", "closed", "unavailable", "unfilled")
+
+# 기본 비용 분해(왕복 0.30%p) — 세금 0.20% + 비대면 HTS 수수료 0.015%×2 + 슬리피지 0.07%p
+COST_BREAKDOWN_KEYS = ("feePct", "taxPct", "spreadPct", "slippagePct")
+DEFAULT_COST_BREAKDOWN = {"feePct": 0.03, "taxPct": 0.20, "spreadPct": 0.0, "slippagePct": 0.07}
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TOOLS)
@@ -89,6 +101,50 @@ def stress_positive(gross_pct: float) -> dict:
     }
 
 
+def cost_selection_invariance(entries: list[dict], threshold_pct: float = 0.0) -> dict:
+    """비용 상승 시 거래 선택 불변성 — 단계별 '선택되는 거래 집합'이 같은지 확인.
+
+    선택 규칙: 청산 거래 중 순수익률(netReturnPct) > threshold_pct 인 거래.
+    비용이 0.30 → 0.35 → 0.50 → 0.60% 로 올라도 같은 거래가 선택돼야 한다.
+    임계 근처 거래가 비용 가정에 따라 들고 나면 `changed` 에 남고 invariant=False.
+    """
+    closed = [(str(r.get("id") or f"row{i}"), float(r["grossReturnPct"]))
+              for i, r in enumerate(entries or [])
+              if isinstance(r, dict) and r.get("status") == "closed"
+              and r.get("grossReturnPct") is not None]
+    sets: dict[str, list[str]] = {}
+    for name, c in DEFAULT_COSTS.items():
+        sets[name] = sorted(rid for rid, g in closed if net_return_pct(g, c) > threshold_pct)
+    base = sets["base"]
+    changed = sorted({rid for name, ids in sets.items() for rid in set(base) ^ set(ids)})
+    return {
+        "invariant": all(ids == base for ids in sets.values()),
+        "sets": sets,
+        "changed": changed,
+        "thresholdPct": threshold_pct,
+        "closedCount": len(closed),
+    }
+
+
+def cost_sign_gate(entries: list[dict]) -> dict:
+    """실장부의 0.50% · 0.60% 스트레스 순수익률 부호(양+) 유지 검사.
+
+    청산 표본이 없으면 ok=None(확인 대상 없음) — 0건을 통과로 지어내지 않는다.
+    """
+    closed = [r for r in (entries or []) if isinstance(r, dict) and r.get("status") == "closed"
+              and r.get("grossReturnPct") is not None]
+    if not closed:
+        return {"ok": None, "n": 0, "stress_0_50": None, "stress_0_60": None,
+                "note": "청산 표본 0건 — 부호 확인 대상 없음"}
+    a50 = [net_return_pct(r["grossReturnPct"], COST_STRESS_PCT) for r in closed]
+    a60 = [net_return_pct(r["grossReturnPct"], COST_STRESS_2X_PCT) for r in closed]
+    m50 = round(sum(a50) / len(a50), 4)
+    m60 = round(sum(a60) / len(a60), 4)
+    return {"ok": bool(m50 > 0 and m60 > 0), "n": len(closed),
+            "stress_0_50": m50, "stress_0_60": m60,
+            "note": "청산 표본 평균 순수익률 — 0.50%·0.60% 모두 양(+)이어야 통과"}
+
+
 # ---------------------------------------------------------------------------
 # 미래 정보 차단 가드
 # ---------------------------------------------------------------------------
@@ -107,14 +163,20 @@ def _parse_iso(s) -> datetime | None:
     return dt
 
 
-def check_calc_le_entry(calc_time, entry_time) -> tuple[bool, str]:
-    """계산 시각 ≤ 진입 시각 (미래 정보 차단)."""
+def check_calc_lt_entry(calc_time, entry_time) -> tuple[bool, str]:
+    """계산 시각 < 진입 시각 — 엄격 부등호(같음 '=' 도 거부, 미래 정보 차단)."""
     c, e = _parse_iso(calc_time), _parse_iso(entry_time)
     if c is None or e is None:
         return False, "calcTime/entryTime 형식을 읽을 수 없음"
+    if c == e:
+        return False, f"미래 정보 차단 위반: 계산 시각 == 진입 시각({entry_time}) — 같음도 저장 거부"
     if c > e:
         return False, f"미래 정보 차단 위반: 계산 시각 {calc_time} > 진입 시각 {entry_time}"
     return True, "ok"
+
+
+def _num(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 # ---------------------------------------------------------------------------
@@ -123,15 +185,30 @@ def check_calc_le_entry(calc_time, entry_time) -> tuple[bool, str]:
 REQUIRED_FIELDS = (
     "id", "track", "code", "name", "signalDate", "calcTime",
     "entryDate", "entryTime", "entryRefBasis", "entryRefPrice",
+    "entryPriceSourceAt", "bid", "ask", "tradable", "haltOrLockStatus",
+    "unfilledReason", "fillRatio", "costBreakdown",
 )
 
 
 def make_entry(*, track: str, code: str, name: str, signal_date: str, calc_time: str,
                entry_date: str, entry_time: str, entry_ref_price=None,
-               entry_ref_basis: str | None = None, memo: str = "") -> dict:
-    """새 종이 거래 레코드(열린 상태) 생성."""
+               entry_ref_basis: str | None = None, memo: str = "",
+               entry_price_source_at: str | None = None, bid=None, ask=None,
+               tradable: bool | None = None, halt_or_lock_status: str | None = None,
+               unfilled_reason: str | None = None, fill_ratio: float | None = None,
+               cost_breakdown: dict | None = None) -> dict:
+    """새 종이 거래 레코드(열린 상태) 생성.
+
+    값이 없는 원천(호가·거래가능 여부·정지 사유)은 지어내지 않고 null / '확인 불가'로 둔다.
+    """
     if entry_ref_basis is None:
         entry_ref_basis = ENTRY_BASIS_OPEN_0902 if entry_ref_price is not None else ENTRY_BASIS_UNAVAILABLE
+    if halt_or_lock_status is None:
+        halt_or_lock_status = "정상" if tradable is True else "확인 불가"
+    if fill_ratio is None:
+        fill_ratio = 1.0 if entry_ref_price is not None else None
+    if cost_breakdown is None:
+        cost_breakdown = dict(DEFAULT_COST_BREAKDOWN)
     rec = {
         "schemaVersion": SCHEMA_VERSION,
         "id": f"PT-{entry_date.replace('-', '')}-{track}-{code}",
@@ -144,6 +221,14 @@ def make_entry(*, track: str, code: str, name: str, signal_date: str, calc_time:
         "entryTime": str(entry_time),
         "entryRefBasis": entry_ref_basis,
         "entryRefPrice": None if entry_ref_price is None else float(entry_ref_price),
+        "entryPriceSourceAt": str(entry_price_source_at or entry_time),
+        "bid": None if bid is None else float(bid),
+        "ask": None if ask is None else float(ask),
+        "tradable": tradable,
+        "haltOrLockStatus": str(halt_or_lock_status),
+        "unfilledReason": unfilled_reason,
+        "fillRatio": None if fill_ratio is None else float(fill_ratio),
+        "costBreakdown": {k: float(cost_breakdown.get(k, 0.0)) for k in COST_BREAKDOWN_KEYS},
         "exitDate": None,
         "exitPrice": None,
         "exitReason": None,
@@ -185,9 +270,56 @@ def validate_entry(rec: dict) -> list[str]:
         errs.append("signalDate/entryDate 는 YYYY-MM-DD")
     elif not (sd < ed):
         errs.append(f"신호일({sd}) < 진입일({ed}) 이어야 함(익일 진입)")
-    ok, why = check_calc_le_entry(rec.get("calcTime"), rec.get("entryTime"))
+    ok, why = check_calc_lt_entry(rec.get("calcTime"), rec.get("entryTime"))
     if not ok:
         errs.append(why)
+    if rec.get("status") not in STATUSES:
+        errs.append(f"status 허용값 아님: {rec.get('status')!r}")
+    # 진입가 출처 시각 <= 진입 시각 (가격 관측이 진입보다 늦을 수 없다)
+    eps, ent = _parse_iso(rec.get("entryPriceSourceAt")), _parse_iso(rec.get("entryTime"))
+    if eps is None:
+        errs.append("entryPriceSourceAt 형식을 읽을 수 없음")
+    elif ent is not None and eps > ent:
+        errs.append(f"entryPriceSourceAt {rec.get('entryPriceSourceAt')} > entryTime {rec.get('entryTime')}")
+    # 호가 — 없으면 null 허용, 있으면 양수 · ask >= bid
+    bid, ask = rec.get("bid"), rec.get("ask")
+    if bid is not None and (not _num(bid) or bid <= 0):
+        errs.append("bid 는 양수 또는 null")
+    if ask is not None and (not _num(ask) or ask <= 0):
+        errs.append("ask 는 양수 또는 null")
+    if _num(bid) and _num(ask) and ask < bid:
+        errs.append(f"ask({ask}) < bid({bid}) — 호가 순서 오류")
+    tr = rec.get("tradable")
+    if tr is not None and not isinstance(tr, bool):
+        errs.append("tradable 은 true/false/null 만")
+    if rec.get("haltOrLockStatus") not in HALT_OR_LOCK_STATUSES:
+        errs.append(f"haltOrLockStatus 허용값 아님: {rec.get('haltOrLockStatus')!r}")
+    fr = rec.get("fillRatio")
+    if fr is not None:
+        if not _num(fr) or fr < 0 or fr > 1:
+            errs.append(f"fillRatio 는 0~1 또는 null: {fr!r}")
+        elif fr == 0 and not str(rec.get("unfilledReason") or "").strip():
+            errs.append("fillRatio=0 이면 unfilledReason 이 필요")
+        elif tr is False and fr > 0:
+            errs.append("tradable=false 인데 fillRatio > 0")
+    if rec.get("status") == "unfilled" and not str(rec.get("unfilledReason") or "").strip():
+        errs.append("status=unfilled 이면 unfilledReason 이 필요")
+    cb = rec.get("costBreakdown")
+    if not isinstance(cb, dict) or any(k not in cb for k in COST_BREAKDOWN_KEYS):
+        errs.append(f"costBreakdown 에 {COST_BREAKDOWN_KEYS} 가 모두 있어야 함")
+    else:
+        vals = []
+        for k in COST_BREAKDOWN_KEYS:
+            v = cb.get(k)
+            if not _num(v) or v < 0:
+                errs.append(f"costBreakdown.{k} 는 0 이상 숫자")
+            else:
+                vals.append(float(v))
+        if len(vals) == len(COST_BREAKDOWN_KEYS):
+            tot = round(sum(vals), 6)
+            cp = round(float(rec.get("costPct", COST_BASE_PCT)), 6)
+            if abs(tot - cp) > 1e-6:
+                errs.append(f"costBreakdown 합 {tot} ≠ costPct {cp}")
     if rec.get("exitDate") is not None and str(rec["exitDate"]) < ed:
         errs.append("청산일 < 진입일")
     if rec.get("status") == "closed":
@@ -305,6 +437,8 @@ def aggregate(entries: list[dict], cost_pct: float = COST_BASE_PCT) -> dict:
     out = {"n": len(entries), "closed": len(closed), "open": open_n, "unavailable": unavail,
            "costPct": cost_pct, "avgNetPct": None, "winRatePct": None, "pf": None,
            "slippageMemoCount": sum(1 for r in entries if str(r.get("slippageMemo") or "").strip()),
+           "costSelectionInvariance": cost_selection_invariance(entries),
+           "costSignGate": cost_sign_gate(entries),
            "byCost": {}}
     if not closed:
         return out

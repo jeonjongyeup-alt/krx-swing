@@ -60,6 +60,18 @@ class UniverseSnapshotTest(unittest.TestCase):
         self.assertEqual(e["delistingHistory"]["status"], "unavailable")
         self.assertEqual(e["delistingHistory"]["label"], us.UNAVAILABLE_LABEL)
         self.assertEqual(e["status"], "available")
+        self.assertEqual(len(e["fullHash"]), 64)
+        self.assertEqual(e["constituentHash"], "sha256:" + e["fullHash"])
+        self.assertTrue(e["universeSnapshotId"].endswith(e["fullHash"][:12]))
+        for k in us.SCHEMA_FIELDS:
+            self.assertIn(k, e)
+        self.assertIsNone(e["listedDate"])          # 원천에 없으면 null (지어내지 않음)
+        self.assertIsNone(e["delistedDate"])
+        self.assertIsNone(e["haltReason"])
+        self.assertIsNone(e["priceAdjustFactor"])
+        self.assertIsNone(e["effectiveTo"])
+        self.assertIsNone(e["collectedAt"])           # 가짜 경로 — 파일 mtime 없음
+        self.assertIn("listedDate", e["unavailableFields"])
 
     def test_effective_date_from_filename_when_no_traded(self):
         rows = [{"code": "005930", "market": "KOSPI", "endType": "stock", "tradable": "tradable", "status": "CLOSE"}]
@@ -126,11 +138,16 @@ class PaperLedgerTest(unittest.TestCase):
     def test_entry_fields(self):
         e = self._entry()
         for k in ("id", "entryDate", "entryRefPrice", "entryRefBasis", "exitDate", "exitReason",
-                  "netReturnPct", "slippageMemo", "signalDate", "calcTime", "entryTime"):
+                  "netReturnPct", "slippageMemo", "signalDate", "calcTime", "entryTime",
+                  "entryPriceSourceAt", "bid", "ask", "tradable", "haltOrLockStatus",
+                  "unfilledReason", "fillRatio", "costBreakdown"):
             self.assertIn(k, e)
         self.assertEqual(e["entryRefBasis"], "09:02_open")
         self.assertEqual(e["status"], "open")
         self.assertIsNone(e["netReturnPct"])
+        self.assertEqual(e["fillRatio"], 1.0)
+        self.assertEqual(e["haltOrLockStatus"], "확인 불가")   # tradable 미수신 → 지어내지 않음
+        self.assertAlmostEqual(sum(e["costBreakdown"].values()), 0.3, places=9)
 
     def test_entry_unavailable_price_is_null(self):
         e = self._entry(entry_ref_price=None)
@@ -149,9 +166,13 @@ class PaperLedgerTest(unittest.TestCase):
         with self.assertRaises(pl.PaperLedgerError):
             self._entry(signal_date="2026-12-28")
 
-    def test_calc_le_entry_helper(self):
-        self.assertTrue(pl.check_calc_le_entry("2026-12-24T17:55:00+09:00", "2026-12-28T09:02:00+09:00")[0])
-        self.assertFalse(pl.check_calc_le_entry("2026-12-28T09:02:01+09:00", "2026-12-28T09:02:00+09:00")[0])
+    def test_calc_lt_entry_helpers(self):
+        self.assertTrue(pl.check_calc_lt_entry("2026-12-24T17:55:00+09:00", "2026-12-28T09:02:00+09:00")[0])
+        self.assertFalse(pl.check_calc_lt_entry("2026-12-28T09:02:01+09:00", "2026-12-28T09:02:00+09:00")[0])
+        # 같음 '=' 도 저장 거부 (엄격 부등호 calcTime < entryTime)
+        self.assertFalse(pl.check_calc_lt_entry("2026-12-28T09:02:00+09:00", "2026-12-28T09:02:00+09:00")[0])
+        with self.assertRaises(pl.PaperLedgerError):
+            self._entry(calc_time="2026-12-28T09:02:00+09:00")
 
     def test_init_empty_ledger_has_zero_entries(self):
         pl.init_ledger(self.path)
@@ -374,9 +395,9 @@ class VerifyAllIntegrationTest(unittest.TestCase):
     def setUpClass(cls):
         cls.res = va.run_all(use_git=False)
 
-    def test_nine_gates_present(self):
+    def test_ten_gates_present(self):
         self.assertEqual([g["id"] for g in self.res["gates"]],
-                         ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"])
+                         ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10"])
 
     def test_all_but_git_hash_pass(self):
         failed = [g["id"] for g in self.res["gates"] if not g["ok"] and g["id"] != "G6"]

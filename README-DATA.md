@@ -809,3 +809,54 @@ git -C tmp/stock-deploy push origin main
 - `tests/verify_1225_sync.py` **338/338** · `tests/verify_1226_banner.py` **205/205** (신규 — 3개 앱 × 4탭+상세 × 다크/라이트/[크게])
 - `tools/verify_all.py` **9/9 PASS**
 - 스크린샷: `downloads/swing-1226-{web,personal,share}-*.png`
+
+## 21) 2026-12-26 (2차) — 스윙방 #138+#139 통합 7건 패치 (격리 전파 · 장부 엄밀화 · OpenDART as-of · fullHash · G2/G10 · 기준 띠 분리)
+
+2026-12-26 10:16 스윙방 교차 점검(`#138 @뮤즈` + `#139 @인스팅트`)의 통합 7건 전부를 `659ec00` 위에 구현했다. **데이터(data.js·data.json·manifest.json)·픽 10종목·`snapshot_id 20261225T205916-r22-794511`·`baseDate 2026-12-24` 수치는 변경하지 않았다**(run_id 22 유지).
+
+### ① 격리(`quarantine`) 플래그 전파 — `tools/quarantine.py` + G3 확장
+- `row_quarantine_reasons()` · `annotate_history()` · `evaluate_history()` · `headline_aggregate()` · `assert_headline_clean()`.
+- 사유 코드: `session_mismatch`(정규장 minute_1530 아님) · `snapshot_unavailable`(시점 유니버스 스냅샷 부재 = `2026-12-02` 이전 · 재현 불가) · `delisting_history_unavailable`(상장폐지 이력 원천 부재 — 전 구간 공통 한계 라벨).
+- 실측: 평가완료 9일 = **헤드라인(정규장) 10행 (A 5 · B 5 · 평가일 1일 `2026-12-23`)** + **격리(제외) 79행 (A 40 · B 39)** — `session_mismatch` 59행 + `session_mismatch+snapshot_unavailable` 20행.
+- 헤드라인 성적표·표본 수·분모 집계에서 격리 행 자동 제외(`headlineRowsInHeadline 0건`), 제외 건수는 별도 보고. `app.js historyQuarantineStats()` 가 같은 규칙을 쓴다.
+- G3: `격리(quarantine) 제외 79행 [정규장 헤드라인 10행 · 격리 행 헤드라인 포함 0건]`, 같은 날짜 혼재 0건 단정.
+
+### ② 종이 거래 장부 엄밀화 — `tools/paper_ledger.py`
+- 시간 불변식 **`calcTime < entryTime`** 엄격 부등호(`check_calc_lt_entry`) — 같음 `=` 저장 거부.
+- 필드 추가: `entryPriceSourceAt`(≤ entryTime) · `bid` · `ask`(ask ≥ bid) · `tradable`(bool/null) · `haltOrLockStatus`(정상/거래정지/상한가잠김/하한가잠김/거래중지/확인 불가) · `unfilledReason` · `fillRatio`(0~1) · `costBreakdown`(`feePct` 0.03 · `taxPct` 0.20 · `spreadPct` 0.00 · `slippagePct` 0.07 = 0.30%).
+- 원천에 없는 값(호가·거래가능·정지 사유)은 `null` / `확인 불가` — 지어내지 않는다. 빈 장부 0건 원칙 유지(가짜 거래 금지).
+- G4 보강: `cost_selection_invariance()` — 비용 0.30/0.35/0.50/0.60% 상승 시 **선택되는 거래 집합(순수익률 > 0) 불변** 검사(동일 거래 집합) + `cost_sign_gate()` — **0.50%·0.60% 양(+) 부호 유지** 검사. 청산 표본 0건이면 `None`(확인 대상 없음 — 통과로 지어내지 않음).
+
+### ③ OpenDART as-of 누수 방지 — `tools/opendart_asof.py` + G5 확장
+- 레코드 필드 `receiptNo`(접수번호 14자리, 앞 8자리 == filedAt 날짜) · `filedAt`(접수시각) · `isAmendment`(bool) · `vintage`(`original`/`amended`).
+- 규칙: **`filedAt <= signalAt`** — 접수시각 이전 판본만 허용, 늦게 접수된 정정공시(`amended`)의 **소급 누수 차단**. `isAmendment` ↔ `vintage` 일치, `signalAt` 필수.
+- `validate_disclosure()` · `is_allowed_asof()` · `filter_asof()` · `asof_self_check()`(6종 시나리오). G5 실행 시 자체검증 PASS + `evalDate > date` 등 기존 검사 유지.
+
+### ④ `universeSnapshotId` 해시·스키마 보강 — `tools/universe_snapshot.py` (schema `universe-snapshot-v2`)
+- 표시용 12자 ID `us1-YYYYMMDD-<12자>` 유지 + 레지스트리에 **`fullHash` 64자 SHA-256** 동시 저장 (`constituentHash = "sha256:" + fullHash`, ID 12자 == fullHash 앞 12자 검증).
+- 스키마 필드: `effectiveFrom` · `effectiveTo` · `listedDate` · `delistedDate` · `haltReason` · `priceAdjustFactor` · `source` · `collectedAt` · `calendarVersion`.
+- 원천에 없는 값은 `null` + `unavailableFields` 로 정직 표기 — `effectiveTo/listedDate/delistedDate/haltReason/priceAdjustFactor` = null(원천 없음) · `collectedAt` = 원본 파일 mtime(KST) · `calendarVersion` = `manifest.krxCalendarVersion`(`krx-2026-2027-v1`).
+- 레지스트리 재빌드: `work/quant/data/universe_snapshots.json` (5개 스냅샷 · 12-24 `us1-20261224-7eb12999b36b` · fullHash `7eb12999b36b55f29af38a54ebedf0a8f374b6a569f4738b9522d88cf8852e19`…).
+
+### ⑤ G2 재합산 차단 게이트 강화 — `tools/verify_all.py` G2
+- `session_mismatch` 경고·분리만 내지 않고 **정규장 헤드라인 숫자에 `daily_after_hours` 등 타 세션 행 재합산 0건**을 명시 단정(assert) — 같은 날짜 정규장/격리 혼재도 차단.
+- 상세: `일치 10/10 · 세션 불일치 경고 0 · 불일치 0 · 정규장 헤드라인 재합산 타 세션 0건 (격리 제외 79행)`.
+
+### ⑥ 배포 지문 + `gateRunId` 연결 (신규 G10) — `gate_manifest.json`
+- `verify_all.py` 실행 시 `gate_manifest.json`(git ignore · 실행 산출물) 생성·대조: `gateRunId = gr-<UTCtimestamp>-<hash8>` · `gateVersion = gates-10` · `bound {snapshot_id, run_id, dataVersion, tradeDate}` · `fingerprintDigest`.
+- 자산 SHA-256 22파일: 웹 6(`app.js·style.css·index.html·data.js·data.json·manifest.json`) · 개인 미니앱 9 · 공유 미니앱 7. 개인·공유 미니앱은 `sync_miniapp`/`sync_share_miniapp` 파생 규칙을 재계산해 16항목 일치(옛 파일·게이트 전 원본 차단) 검증.
+- 실행 결과: **10/10 PASS · STALE 0** (G10 `gateRunId gr-… · 자산 지문 22파일 · 동기화 재계산 16항목 일치 True`).
+
+### ⑦ 전 화면 공통 배너(`#truthStrip`) 표기 명확화 — `app.js` · `style.css` → 개인·공유 미니앱 동기화
+- 큰 `n=89` 를 먼저 보이지 않게 제거하고, **데이터 행 수 분리 표기를 앞에** 배치:
+  - `기준일 2026-12-24` · `기준시각 2026-12-24 15:30 KST` · `세션 minute_1530 정규장` · `출처 네이버 분봉 15:30 정규장 OHLCV`
+  - **`데이터 행 수 정규장 10행 / 시간외 79행 (합산 해석 금지 · 데이터 행 수)`**
+  - `성과 표본(독립) 정규장 평가일 1일(2026-12-23) · 10종목 (A 5 · B 5)`
+  - `제외(격리) 79행 — 시간외 세션 79 · 스냅샷 부재(재현 불가) 20`
+  - `스냅샷 20261225T205916-r22-794511`
+- 성과 표본 수(독립 표본 = 평가일 1일)와 단순 데이터 행 수를 구분. 웹·개인·공유 미니앱 전 탭 라이트/다크/`[보통/크게]` 넘침·잘림 0 (Playwright 277/277).
+
+### 테스트 · 검증 (7건 반영 후)
+- `tests/test_pipeline.py` **108/108** · `tests/test_minute_regular.py` **17/17** · `tests/test_gates.py` **48/48** · `tests/test_patch_7.py` **43/43** (신규)
+- `tests/verify_1225_sync.py` **338/338** · `tests/verify_1226_banner.py` **277/277** (205 → 277, 분리 표기·격리 검사 추가)
+- 합계 **831/831 PASS** · `tools/verify_all.py` **10/10 PASS · STALE 0** · `universe_snapshot.py check` PASS(5 snapshots) · `opendart_asof.py selftest` PASS · `quarantine.py show` 헤드라인 10행 / 격리 79행
