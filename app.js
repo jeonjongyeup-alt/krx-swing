@@ -2697,7 +2697,7 @@
       '</div>';
   }
 
-  /* ---- 2026-12-22 감사: 실험 사전 등록 대장 요약 (experiments.md · EXP-001~005 기각 · OBS-001~002 동결 관찰 · EXP-006 대기) ---- */
+  /* ---- 2026-12-22 감사: 실험 사전 등록 대장 요약 (experiments.md · EXP-001~005 기각 · OBS-001~002 동결 관찰 · EXP-006 기각) ---- */
   function experimentsCardHtml() {
     var v = verifyInfo();
     var rej = v.rejected.map(function (x) {
@@ -4556,8 +4556,8 @@
    * ------------------------------------------------------------------ */
   var VIEWS = ["today", "stocks", "holdings", "more"];
   var SUMMARY_SCHEMA_EXPECTED = 2;     /* data.js summary.schemaVersion 기대값 — 다르면 '미확인' */
-  var MORE_PANELS = ["history", "records", "criteria", "status", "compare"];
-  var MORE_TITLES = { history: "성적표", records: "지난 검사 기록", criteria: "검사 기준",
+  var MORE_PANELS = ["history", "records", "research", "criteria", "status", "compare"];
+  var MORE_TITLES = { history: "성적표", records: "지난 검사 기록", research: "연구 현황 · SHADOW-001 v3", criteria: "검사 기준",
                       status: "데이터 상태", compare: "Track A·B 상세 카드" };
   var VIEW_SCROLL = {};                /* 주 탭별 마지막 스크롤 위치 */
   var MORE_STATE = { open: null, pushed: false, hubScroll: 0, lastMenu: null };

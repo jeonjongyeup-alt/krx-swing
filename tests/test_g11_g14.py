@@ -131,9 +131,10 @@ class FreshnessGateTest(unittest.TestCase):
         self.assertTrue(any("history_eval_date_krx_holiday" in x for x in r["reasons"]))
 
     def test_real_deployed_is_fresh(self):
-        r = fg.validate_deployed(REPO, DATA, now=datetime(2026, 12, 26, 17, 0, tzinfo=KST))
+        mj = json.load(open(os.path.join(REPO, "manifest.json"), encoding="utf-8"))
+        r = fg.validate_deployed(REPO, DATA, now=datetime.now(KST))
         self.assertTrue(r["ok"], r.get("messages"))
-        self.assertEqual(r["derived"]["sourceSnapshotId"], "20261225T205916-r22-794511")
+        self.assertEqual(r["derived"]["sourceSnapshotId"], mj["snapshot_id"])
 
 
 class HeartbeatTest(unittest.TestCase):
@@ -177,7 +178,7 @@ class HeartbeatTest(unittest.TestCase):
 
     def test_real_heartbeat_alive(self):
         mj, hs = fg.load_deployed_inputs(REPO, DATA)
-        r = fg.check_heartbeat(mj, hs, now=datetime(2026, 12, 26, 17, 0, tzinfo=KST))
+        r = fg.check_heartbeat(mj, hs, now=datetime.now(KST))
         self.assertTrue(r["ok"], r.get("messages"))
         self.assertEqual(r["lastCollectionAt"], "2026-12-25T12:19:19+09:00")
 
@@ -256,7 +257,9 @@ class ExperimentsChainTest(unittest.TestCase):
         entries = ec.load_chain(os.path.join(DATA, "experiments_chain.jsonl"))
         self.assertEqual(ec.verify_chain(entries), [])
         ids = [e["id"] for e in entries]
-        self.assertEqual(ids, [f"EXP-{i:03d}" for i in range(1, 9)] + ["OBS-001", "OBS-002"])
+        self.assertEqual(ids, [f"EXP-{i:03d}" for i in range(1, 9)] + ["OBS-001", "OBS-002",
+                                                                    "EXP-009", "EXP-009", "EXP-010", "EXP-010",
+                                                                    "EXP-011", "EXP-011"])
         md = open(os.path.join(DOCS, "experiments.md"), encoding="utf-8").read()
         parsed = va.parse_experiments_md(md, DOCS)
         self.assertEqual(ec.verify_against_records(entries, parsed, md), [])

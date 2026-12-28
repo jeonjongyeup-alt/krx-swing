@@ -371,8 +371,9 @@ class GateManifestTest(unittest.TestCase):
         self.assertGreaterEqual(len(gm["assets"]["share"]), 6)
         self.assertTrue(gm["sync"]["ok"])
         self.assertEqual(gm["sync"]["mismatches"], [])
-        self.assertEqual(gm["bound"]["snapshot_id"], "20261225T205916-r22-794511")
-        self.assertEqual(gm["bound"]["run_id"], 22)
+        mj = json.load(open(os.path.join(REPO, "manifest.json"), encoding="utf-8"))
+        self.assertEqual(gm["bound"]["snapshot_id"], mj["snapshot_id"])
+        self.assertEqual(gm["bound"]["run_id"], mj["run_id"])
         self.assertEqual(va.verify_gate_manifest(gm), [])
 
     def test_write_and_read_roundtrip(self):

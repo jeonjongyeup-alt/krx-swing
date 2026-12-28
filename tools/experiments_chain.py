@@ -242,22 +242,41 @@ def verify_append_only(prefix: list[dict], full: list[dict]) -> list[str]:
 
 
 def verify_against_records(entries: list[dict], parsed: dict | None = None, md_text: str | None = None) -> list[str]:
-    """experiments.md 파싱 결과(G3)와 체인의 id·status 교차 대조."""
+    """experiments.md 파싱 결과(G3)와 체인의 id·status 교차 대조.
+
+    체인은 append-only 라 같은 id 의 과거 version(pending 등록 → 최종 판정)이 모두 남는다.
+    따라서 판정 대조는 id 별 **최신 version** 의 status 를 experiments.md 최종 판정과 비교한다.
+    """
     errs: list[str] = []
     if parsed:
         rejected = set(parsed.get("rejectedIds") or [])
         pending = set(parsed.get("pendingIds") or [])
+        adopted = set(parsed.get("adoptedIds") or [])
         frozen = set(parsed.get("frozenIds") or [])
+        latest: dict[str, dict] = {}
         for e in entries:
-            eid, st = e.get("id"), e.get("status")
+            eid = e.get("id")
+            if not eid:
+                continue
+            try:
+                ver = int(e.get("version", 1))
+            except (TypeError, ValueError):
+                ver = 1
+            cur = latest.get(eid)
+            if cur is None or ver >= int(cur.get("version", 1) or 1):
+                latest[eid] = e
+        for eid, e in latest.items():
+            st = e.get("status")
             if eid in rejected and st != "rejected":
-                errs.append(f"{eid}: experiments.md 는 기각인데 체인 status={st}")
-            if eid in pending and st != "pending":
-                errs.append(f"{eid}: experiments.md 는 보류인데 체인 status={st}")
-            if eid in frozen and st != "frozen":
-                errs.append(f"{eid}: experiments.md 는 동결 관찰인데 체인 status={st}")
-            if eid and eid not in rejected and eid not in pending and eid not in frozen and md_text is not None:
-                # G3 파서가 잡지 않는 항목(예: EXP-008 본문 형식) — experiments.md 본문 근거 확인
+                errs.append(f"{eid}: experiments.md 는 기각인데 체인 최신 status={st}")
+            elif eid in pending and st != "pending":
+                errs.append(f"{eid}: experiments.md 는 보류인데 체인 최신 status={st}")
+            elif eid in adopted and st != "adopted":
+                errs.append(f"{eid}: experiments.md 는 통과(채택 후보)인데 체인 최신 status={st}")
+            elif eid in frozen and st != "frozen":
+                errs.append(f"{eid}: experiments.md 는 동결 관찰인데 체인 최신 status={st}")
+            elif eid not in rejected and eid not in pending and eid not in adopted and eid not in frozen and md_text is not None:
+                # G3 파서가 잡지 않는 항목 — experiments.md 본문 근거 확인
                 word = STATUS_WORD.get(st or "", "")
                 if eid not in md_text:
                     errs.append(f"{eid}: experiments.md 에 없음 — 체인 항목의 근거 없음")

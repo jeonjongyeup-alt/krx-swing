@@ -7,6 +7,8 @@
   · 저장된 테마가 없으면 폰(앱)의 밝은/어두운 모드를 따른다
   · document.title 을 동적으로 바꾸지 않는다(앱 탭 이름 = 스윙 보드)
   · [보안 · 잠금] 안내 행은 미니앱 문구로
+  · 「연구 현황 · SHADOW-001 v3」 패널(#mpanel-research · MORE_PANELS "research")은 웹 원본
+    index.html · app.js 에 정식 포함돼 있으며, 이 스크립트가 그대로 파생한다(재빌드 시 패널 소실 방지 가드 포함).
 나머지 app.js · index.html · style.css 는 배포본과 같은 내용을 쓴다.
 """
 import hashlib
@@ -123,6 +125,9 @@ def build_app_js(src):
     for bad in ("PIN_SHA256", "AUTH_KEY", "sha256Hex", "paintDots", "bindLock", "lockApp", "tryUnlock", "pressKey(", "resetPin("):
         if bad in t:
             raise SystemExit(f"PIN 잔재가 남아 있음: {bad}")
+    # 8) 「연구 현황」 패널 소실 방지 가드 — 웹 원본 app.js 의 MORE_PANELS 에 research 유지
+    if '"research"' not in t or 'research: "연구 현황' not in t:
+        raise SystemExit("연구 현황 패널(research)이 웹 원본 app.js 에 없습니다 — MORE_PANELS·MORE_TITLES 확인")
     return t
 
 
@@ -139,6 +144,10 @@ def build_index_html(src):
     t = t[:i] + t[j:]
     t = re.sub(r'\n\s*<button type="button" class="icon-btn" id="lockBtn"[^\n]*</button>', "", t, count=1)
     t = re.sub(r'\?v=[0-9a-fA-F]+', "", t)
+    # 「연구 현황 · SHADOW-001 v3」 패널 소실 방지 가드 — 웹 원본 index.html 에 패널 유지
+    for mark in ('id="moreBtn-research"', 'id="mpanel-research"', 'id="shadow001Card"'):
+        if mark not in t:
+            raise SystemExit(f"연구 현황 패널 표지({mark})가 웹 원본 index.html 에 없습니다 — 패널 소실 방지 가드")
     return t
 
 

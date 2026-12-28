@@ -23,7 +23,7 @@
       파생 동기화 재계산 일치, snapshot_id/run_id 결속) — 옛 파일/게이트 전 원본 차단
   G11 원천-파생 신선도 게이트 (fail-closed) — 파생 sourceSnapshotId·baseDate·generatedAt(KST +09:00 명시)·
       KRX 거래일 달력(hd·휴장일·범위)을 원천 manifest.json·hist_source.json 과 대조 · 어긋나면 계산·검증 차단
-  G12 실험별 append-only 해시 체인 — experiments_chain.jsonl(EXP-001~008 · OBS-001~002) SHA-256 체인
+  G12 실험별 append-only 해시 체인 — experiments_chain.jsonl(EXP-001~011 · OBS-001~002) SHA-256 체인
       verify_chain(과거 1바이트 변조 탐지) + experiments.md 파싱(G3)과 교차 일치
   G13 안전장치 합성 리허설 6종(격리 실행) — -10%/-18% 중단 전이 · G11 fail-closed · 중복 신호 멱등 ·
       체인 변조 탐지 · heartbeat 누락/지연 · 종이장부 대사 불일치 · 실전 발동 0회 = 미검증 라벨 근거
@@ -129,10 +129,14 @@ def hist_session_of(hist_source: dict, code: str, yyyymmdd: str) -> str:
 # G3 다중 검정 기록(experiments.md)
 # ---------------------------------------------------------------------------
 def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
-    """experiments.md 실험 등록부를 파싱해 시도 수·기각·보류·동결·통과율 분모를 집계."""
+    """experiments.md 실험 등록부를 파싱해 시도 수·기각·보류·통과(채택 후보)·동결·통과율 분모를 집계.
+
+    파싱 대상: 표 행(EXP-NNN), ### EXP-NNN 절, ## 사전 등록 — EXP-NNN 절,
+    #### EXP-NNN 최종 판정 절(EXP-008~011 본문 형식 포함 — 2026-12-28 정합화).
+    """
     if not isinstance(text, str) or not text.strip():
         return {"ok": False, "issues": ["experiments.md 가 비어 있음"], "ids": {},
-                "attempted": 0, "rejectedIds": [], "pendingIds": [], "frozenIds": [],
+                "attempted": 0, "rejectedIds": [], "pendingIds": [], "adoptedIds": [], "frozenIds": [],
                 "missingIds": [], "denominator": 0, "passRatePct": 0.0}
     exp: dict[str, dict] = {}
     obs: dict[str, dict] = {}
@@ -142,7 +146,14 @@ def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
     for ln in lines:
         s = ln.strip()
         if s.startswith("## "):
-            cur_heading = None
+            m_reg = re.match(r"^##\s+.*?`(EXP-\d{3})`(.*)$", s)
+            if m_reg:
+                eid, rest = m_reg.group(1), m_reg.group(2)
+                cur_heading = eid
+                rec = exp.setdefault(eid, {"id": eid})
+                rec.setdefault("headings", []).append(rest)
+            else:
+                cur_heading = None
             continue
         m = re.match(r"^###\s+`(EXP-\d{3})`(.*)$", s)
         if m:
@@ -157,6 +168,14 @@ def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
             rm = re.search(r"[A-Za-z0-9_\-/\.]+\.md", rest)
             if rm:
                 rec["report"] = os.path.basename(rm.group(0))
+            continue
+        mf = re.match(r"^####\s+(EXP-\d{3})\s+최종\s*판정(.*)$", s)
+        if mf:
+            eid, rest = mf.group(1), mf.group(2)
+            cur_heading = eid
+            rec = exp.setdefault(eid, {"id": eid})
+            rec.setdefault("headings", []).append(rest)
+            rec["finalHeading"] = rest
             continue
         if s.startswith("### ") or s.startswith("#### "):
             cur_heading = None
@@ -198,13 +217,26 @@ def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
                 rec["status"] = re.sub(r"\*", "", cells[2]).strip()
                 rec["rule"] = cells[3] if len(cells) >= 4 else ""
 
-    # 상태 판정
+    # 상태 판정 — 최종 판정 머리글(EXP-008~011 본문 형식)의 선두 판정을 우선한다.
+    # (EXP-010 처럼 '**통과(채택 후보)** · ... G 기각' 에 기각 단어가 함께 있어도 선두 '통과'를 따른다)
     for eid, rec in exp.items():
+        fh = str(rec.get("finalHeading") or "")
+        lead = re.sub(r"^[\s—\-–*]+", "", fh)
+        if fh:
+            if lead.startswith("통과"):
+                rec["adopted"] = True
+                rec["rejected"] = False
+                rec["pending"] = False
+            elif lead.startswith("기각"):
+                rec["rejected"] = True
+                rec["pending"] = False
         txt = " ".join(rec.get("headings") or []) + " " + str(rec.get("verdict") or "")
-        if "기각" in txt:
+        if not rec.get("adopted") and not rec.get("rejected") and "기각" in txt:
             rec["rejected"] = True
             rec["pending"] = False
-        if rec.get("pending") and not rec.get("rejected"):
+        if rec.get("adopted"):
+            rec["status"] = "adopted"
+        elif rec.get("pending") and not rec.get("rejected"):
             rec["status"] = "pending"
         elif rec.get("rejected"):
             rec["status"] = "rejected"
@@ -218,11 +250,15 @@ def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
                 issues.append(f"{eid}: 보고서 파일 없음")
             elif docs_dir and not os.path.exists(os.path.join(docs_dir, rep)):
                 issues.append(f"{eid}: 보고서 파일이 실제로 없음 — {rep}")
+        elif rec["status"] == "adopted":
+            rep = str(rec.get("report") or "").strip()
+            if rep and docs_dir and not os.path.exists(os.path.join(docs_dir, rep)):
+                issues.append(f"{eid}: 보고서 파일이 실제로 없음 — {rep}")
         elif rec["status"] == "pending":
             if not (rec.get("headings") or rec.get("row")):
                 issues.append(f"{eid}: 보류 사유/비고 없음")
         else:
-            issues.append(f"{eid}: 판정(기각/보류) 불명")
+            issues.append(f"{eid}: 판정(기각/보류/통과) 불명")
 
     def _gaps(ids: list[str], prefix: str) -> list[str]:
         nums = sorted(int(re.search(r"(\d{3})$", i).group(1)) for i in ids if re.search(r"(\d{3})$", i))
@@ -241,9 +277,10 @@ def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
         issues.append(f"누락 ID: {m}")
     rejected_ids = [i for i in exp_ids if exp[i].get("status") == "rejected"]
     pending_ids = [i for i in exp_ids if exp[i].get("status") == "pending"]
+    adopted_ids = [i for i in exp_ids if exp[i].get("status") == "adopted"]
     attempted = len(exp_ids)
-    denominator = attempted  # 통과율 분모 = 사전 등록한 시도 가설 전부(기각 포함)
-    pass_rate = round(100.0 * (attempted - len(rejected_ids) - len(pending_ids)) / attempted, 1) if attempted else 0.0
+    denominator = attempted  # 통과율 분모 = 사전 등록한 시도 가설 전부(기각·보류·통과 포함)
+    pass_rate = round(100.0 * len(adopted_ids) / attempted, 1) if attempted else 0.0
     return {
         "ok": not issues and attempted > 0,
         "issues": issues,
@@ -251,12 +288,14 @@ def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
         "obsIds": obs_ids,
         "rejectedIds": rejected_ids,
         "pendingIds": pending_ids,
+        "adoptedIds": adopted_ids,
         "frozenIds": obs_ids,
         "missingIds": missing,
         "attempted": attempted,
         "registered": attempted,
         "rejected": len(rejected_ids),
         "pending": len(pending_ids),
+        "adopted": len(adopted_ids),
         "frozen": len(obs_ids),
         "denominator": denominator,
         "passRatePct": pass_rate,
@@ -267,17 +306,28 @@ def parse_experiments_md(text: str, docs_dir: str | None = None) -> dict:
 
 
 def cross_check_experiments_registry(parsed: dict, verification: dict) -> list[str]:
-    """experiments.md 와 data.json verification 대장 교차 일치 검사."""
+    """experiments.md 와 data.json verification 대장 교차 일치 검사.
+
+    data.json verification 은 2026-12-22 확정된 이력 대장(수정 금지)이라 EXP-001~007 + OBS-001~002 만 담는다.
+    따라서 verification 에 실린 ID 는 experiments.md 판정과 일치해야 하고, EXP-008~011 등 그 뒤 등록된 실험은
+    G3 파서(통과율 분모) · G12 해시 체인 · 보고서 파일 존재로 별도 검증한다.
+    """
     errs: list[str] = []
     rej = sorted(str(x.get("id")) for x in (verification.get("rejected") or []) if x.get("id"))
     pnd = sorted(str(x.get("id")) for x in (verification.get("pending") or []) if x.get("id"))
     frz = sorted(str(x.get("id")) for x in (verification.get("frozen") or []) if x.get("id"))
-    if rej != parsed.get("rejectedIds"):
-        errs.append(f"rejected 불일치: data={rej} vs experiments.md={parsed.get('rejectedIds')}")
-    if pnd != parsed.get("pendingIds"):
-        errs.append(f"pending 불일치: data={pnd} vs experiments.md={parsed.get('pendingIds')}")
-    if frz != parsed.get("frozenIds"):
-        errs.append(f"frozen 불일치: data={frz} vs experiments.md={parsed.get('frozenIds')}")
+    p_rej = set(parsed.get("rejectedIds") or [])
+    p_pnd = set(parsed.get("pendingIds") or [])
+    p_frz = set(parsed.get("frozenIds") or [])
+    for i in rej:
+        if i not in p_rej:
+            errs.append(f"rejected 불일치: data={i} 인데 experiments.md 는 기각 아님")
+    for i in pnd:
+        if i not in p_pnd:
+            errs.append(f"pending 불일치: data={i} 인데 experiments.md 는 보류 아님")
+    for i in frz:
+        if i not in p_frz:
+            errs.append(f"frozen 불일치: data={i} 인데 experiments.md 는 동결 아님")
     return errs
 
 
@@ -754,7 +804,7 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     qagg = qa.headline_aggregate(history_rows, earliest_snapshot_date=earliest_snap)
     if qagg["quarantineRowsInHeadline"] != 0:
         g3_errs.append(f"헤드라인 집계에 격리 행 {qagg['quarantineRowsInHeadline']}건")
-    g3_detail = (f"시도 {parsed.get('attempted')} · 기각 {parsed.get('rejected')} · 보류 {parsed.get('pending')} · "
+    g3_detail = (f"시도 {parsed.get('attempted')} · 기각 {parsed.get('rejected')} · 보류 {parsed.get('pending')} · 통과 {parsed.get('adopted')} · "
                  f"동결 {parsed.get('frozen')} · 통과율 분모 {parsed.get('denominator')} · 통과율 {parsed.get('passRatePct')}% · "
                  f"누락 ID {len(parsed.get('missingIds') or [])} · "
                  f"격리(quarantine) 제외 {qeval['excludedCount']}행 "
@@ -917,19 +967,29 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     # ---- G12 실험별 append-only 해시 체인
     g12_errs: list[str] = []
     chain_entries: list[dict] = []
+    chain_ids: list[str] = []
     chain_path = os.path.join(data_dir, "experiments_chain.jsonl")
     try:
         chain_entries = ec.load_chain(chain_path)
         g12_errs += ec.verify_chain(chain_entries)
         g12_errs += ec.verify_against_records(chain_entries, parsed, exp_text)
         chain_ids = [str(e.get("id")) for e in chain_entries]
-        need_ids = [f"EXP-{i:03d}" for i in range(1, 9)] + ["OBS-001", "OBS-002"]
+        need_ids = [f"EXP-{i:03d}" for i in range(1, 12)] + ["OBS-001", "OBS-002"]
         miss_ids = [x for x in need_ids if x not in chain_ids]
         if miss_ids:
             g12_errs.append("체인 누락 ID: " + ", ".join(miss_ids))
     except Exception as e:  # noqa: BLE001
         g12_errs.append(f"해시 체인 로드/검증 실패: {e}")
-    g12_detail = (f"체인 {len(chain_entries)}건 (EXP-001~008 · OBS-001~002) · head {str(ec.chain_head(chain_entries) or '—')[:12]}… · "
+
+    def _chain_span(prefix: str) -> str:
+        nums = sorted({int(x.rsplit("-", 1)[1]) for x in chain_ids if x.startswith(prefix + "-") and x.rsplit("-", 1)[1].isdigit()})
+        if not nums:
+            return f"{prefix} 없음"
+        if nums == list(range(min(nums), max(nums) + 1)):
+            return f"{prefix}-{min(nums):03d}~{max(nums):03d}"
+        return ", ".join(f"{prefix}-{n:03d}" for n in nums)
+
+    g12_detail = (f"체인 {len(chain_entries)}건 ({_chain_span('EXP')} · {_chain_span('OBS')}) · head {str(ec.chain_head(chain_entries) or '—')[:12]}… · "
                   f"prevHash 연결 · SHA-256 64자 · append-only · experiments.md 교차 일치 · 과거 1바이트 변조 탐지")
     add("G12", "실험별 append-only 해시 체인 (experiments_chain.jsonl · verify_chain · 변조 탐지)", not g12_errs,
         g12_detail + ((" — " + " / ".join(g12_errs[:5])) if g12_errs else ""))
