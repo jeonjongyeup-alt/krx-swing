@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 22,
-  "snapshot_id": "20261225T205916-r22-794511",
-  "generatedAt": "2026-12-25T20:59:16+09:00",
+  "run_id": 23,
+  "snapshot_id": "20261228T090256-r23-560e89",
+  "generatedAt": "2026-12-28T09:02:56+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-24",
   "baseDateLabel": "12/24(목) 종가 기준",
-  "session": "close",
-  "sessionLabel": "종가 확정",
-  "sessionAsOf": "2026-12-24T15:30:00+09:00",
-  "updatedAt": "2026-12-25T20:59:16+09:00",
+  "session": "gap",
+  "sessionLabel": "아침 갭",
+  "sessionAsOf": "2026-12-28T08:52:00+09:00",
+  "updatedAt": "2026-12-28T09:02:56+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -69,7 +69,7 @@
     "trackBLabel": "관찰 트랙 (EXP-001 기각)",
     "asOf": "2026-12-22"
   },
-  "latestObservationAt": "2026-12-24T15:30:00+09:00",
+  "latestObservationAt": "2026-12-28T08:52:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
@@ -114,7 +114,7 @@
     "sourceFile": "work/quant/data/hist_source.json"
   },
   "warnings": [
-    "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)"
+    "08:52 예상체결가 미수신 9종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)"
   ],
   "coverage": {
     "total": 10,
@@ -249,11 +249,11 @@
       "backtest": "daily_after_hours"
     },
     "morning": {
-      "checks": 10,
-      "unavailable": 10,
-      "open902": 10,
+      "checks": 9,
+      "unavailable": 9,
+      "open902": 9,
       "moved": 0,
-      "sessionDate": "2026-12-24",
+      "sessionDate": "2026-12-28",
       "openTime": "09:00"
     },
     "charts": {
@@ -306,7 +306,7 @@
       "total": 10
     },
     "sensitivity": {
-      "changed": 3,
+      "changed": 0,
       "computed": [
         "2026-12-21",
         "2026-12-22",
@@ -322,7 +322,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261225T205916-r22-794511"
+      "snapshot_id": "20261228T090256-r23-560e89"
     }
   },
   "validation": {
@@ -340,6 +340,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261225T205916-r22-794511"
+    "snapshot_id": "20261228T090256-r23-560e89"
   }
 }
