@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 23,
-  "snapshot_id": "20261228T090256-r23-560e89",
-  "generatedAt": "2026-12-28T09:02:56+09:00",
+  "run_id": 24,
+  "snapshot_id": "20261228T181232-r24-97e486",
+  "generatedAt": "2026-12-28T18:12:32+09:00",
   "publisher": "tools/update_data.py",
-  "tradeDate": "2026-12-24",
-  "baseDateLabel": "12/24(목) 종가 기준",
-  "session": "gap",
-  "sessionLabel": "아침 갭",
-  "sessionAsOf": "2026-12-28T08:52:00+09:00",
-  "updatedAt": "2026-12-28T09:02:56+09:00",
+  "tradeDate": "2026-12-28",
+  "baseDateLabel": "12/28(월) 종가 기준",
+  "session": "close",
+  "sessionLabel": "종가 확정",
+  "sessionAsOf": "2026-12-28T15:30:00+09:00",
+  "updatedAt": "2026-12-28T18:12:32+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -69,7 +69,7 @@
     "trackBLabel": "관찰 트랙 (EXP-001 기각)",
     "asOf": "2026-12-22"
   },
-  "latestObservationAt": "2026-12-28T08:52:00+09:00",
+  "latestObservationAt": "2026-12-28T15:30:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
@@ -81,24 +81,25 @@
   ],
   "priceSource": {
     "rule": "확정 종가 = 네이버 분봉 1분 15:30 정규장 가격 · 고가/저가 = 분봉 09:00~15:30 최고/최저(정규장 시가 포함) · 시가 = 네이버 일봉 시가(정규장 시가) · 거래량 = 분봉 15:30 누적거래량(정규장) — 시간외 단일가(15:40~)·일봉 종가 혼입 금지",
-    "baseDate": "2026-12-24",
+    "baseDate": "2026-12-28",
     "baseDateTag": "minute_1530",
     "baseDateTagNote": "네이버 분봉 15:30 정규장 확정 OHLCV",
     "picks": {
-      "090460": "minute_1530",
-      "086280": "minute_1530",
+      "092200": "minute_1530",
+      "027410": "minute_1530",
       "064400": "minute_1530",
-      "036460": "minute_1530",
-      "000270": "minute_1530",
+      "121600": "minute_1530",
+      "354320": "minute_1530",
+      "001450": "minute_1530",
+      "086280": "minute_1530",
       "012330": "minute_1530",
-      "005380": "minute_1530",
-      "003380": "minute_1530",
-      "022100": "minute_1530"
+      "022100": "minute_1530",
+      "018880": "minute_1530"
     },
     "fallback": [],
     "window": {
       "from": "2026-12-16",
-      "to": "2026-12-24",
+      "to": "2026-12-28",
       "days": [
         "20261216",
         "20261217",
@@ -106,7 +107,8 @@
         "20261221",
         "20261222",
         "20261223",
-        "20261224"
+        "20261224",
+        "20261228"
       ]
     },
     "priorUnconvertedBefore": "2026-12-16",
@@ -114,7 +116,8 @@
     "sourceFile": "work/quant/data/hist_source.json"
   },
   "warnings": [
-    "08:52 예상체결가 미수신 9종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)"
+    "08:52 예상체결가 미수신 9종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
+    "시장 국면 게이트 관망(신규 진입 보류) — Track B 신규 진입 TOP 5 비노출(모의 관찰 기록은 보관)"
   ],
   "coverage": {
     "total": 10,
@@ -150,16 +153,16 @@
       "items": [
         {
           "track": "A",
-          "code": "090460",
-          "name": "비에이치",
+          "code": "092200",
+          "name": "디아이씨",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "A",
-          "code": "086280",
-          "name": "현대글로비스",
+          "code": "027410",
+          "name": "BGF",
           "status": "통과",
           "reasons": [],
           "missing": []
@@ -174,16 +177,24 @@
         },
         {
           "track": "A",
-          "code": "036460",
-          "name": "한국가스공사",
+          "code": "121600",
+          "name": "나노신소재",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "A",
-          "code": "000270",
-          "name": "기아",
+          "code": "354320",
+          "name": "알멕",
+          "status": "통과",
+          "reasons": [],
+          "missing": []
+        },
+        {
+          "track": "B",
+          "code": "001450",
+          "name": "현대해상",
           "status": "통과",
           "reasons": [],
           "missing": []
@@ -206,24 +217,16 @@
         },
         {
           "track": "B",
-          "code": "005380",
-          "name": "현대차",
-          "status": "통과",
-          "reasons": [],
-          "missing": []
-        },
-        {
-          "track": "B",
-          "code": "003380",
-          "name": "하림지주",
-          "status": "통과",
-          "reasons": [],
-          "missing": []
-        },
-        {
-          "track": "B",
           "code": "022100",
           "name": "포스코DX",
+          "status": "통과",
+          "reasons": [],
+          "missing": []
+        },
+        {
+          "track": "B",
+          "code": "018880",
+          "name": "한온시스템",
           "status": "통과",
           "reasons": [],
           "missing": []
@@ -235,14 +238,14 @@
   "symbolErrors": [],
   "components": {
     "historyBasis": {
-      "tagged": 11,
+      "tagged": 12,
       "priceBasis": {
         "daily_after_hours": 9,
-        "minute_1530": 2
+        "minute_1530": 3
       },
       "ruleEpoch": {
         "legacy": 7,
-        "verify_1222": 4
+        "verify_1222": 5
       }
     },
     "performanceBasis": {
@@ -273,23 +276,23 @@
       }
     },
     "quotes": {
-      "changed": 0,
+      "changed": 10,
       "staleIgnored": 0,
       "outsideSessionIgnored": 0,
-      "codes": 31
+      "codes": 35
     },
     "snapshot": {
       "picksA": 5,
       "picksB": 5,
-      "quotes": 31,
-      "history": 11
+      "quotes": 35,
+      "history": 12
     },
     "priceSource": {
       "baseDateTag": "minute_1530",
       "fallback": 0,
       "window": {
         "from": "2026-12-16",
-        "to": "2026-12-24",
+        "to": "2026-12-28",
         "days": [
           "20261216",
           "20261217",
@@ -297,7 +300,8 @@
           "20261221",
           "20261222",
           "20261223",
-          "20261224"
+          "20261224",
+          "20261228"
         ]
       }
     },
@@ -306,11 +310,12 @@
       "total": 10
     },
     "sensitivity": {
-      "changed": 0,
+      "changed": 2,
       "computed": [
         "2026-12-21",
         "2026-12-22",
-        "2026-12-23"
+        "2026-12-23",
+        "2026-12-24"
       ]
     },
     "riskState": {
@@ -322,7 +327,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261228T090256-r23-560e89"
+      "snapshot_id": "20261228T181232-r24-97e486"
     }
   },
   "validation": {
@@ -340,6 +345,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261228T090256-r23-560e89"
+    "snapshot_id": "20261228T181232-r24-97e486"
   }
 }
