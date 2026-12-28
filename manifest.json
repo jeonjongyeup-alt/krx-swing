@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 24,
-  "snapshot_id": "20261228T181232-r24-97e486",
-  "generatedAt": "2026-12-28T18:12:32+09:00",
+  "run_id": 25,
+  "snapshot_id": "20261228T181508-r25-860ffa",
+  "generatedAt": "2026-12-28T18:15:08+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-28",
   "baseDateLabel": "12/28(월) 종가 기준",
   "session": "close",
   "sessionLabel": "종가 확정",
   "sessionAsOf": "2026-12-28T15:30:00+09:00",
-  "updatedAt": "2026-12-28T18:12:32+09:00",
+  "updatedAt": "2026-12-28T18:15:08+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -276,7 +276,7 @@
       }
     },
     "quotes": {
-      "changed": 10,
+      "changed": 0,
       "staleIgnored": 0,
       "outsideSessionIgnored": 0,
       "codes": 35
@@ -310,7 +310,7 @@
       "total": 10
     },
     "sensitivity": {
-      "changed": 2,
+      "changed": 0,
       "computed": [
         "2026-12-21",
         "2026-12-22",
@@ -327,7 +327,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261228T181232-r24-97e486"
+      "snapshot_id": "20261228T181508-r25-860ffa"
     }
   },
   "validation": {
@@ -345,6 +345,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261228T181232-r24-97e486"
+    "snapshot_id": "20261228T181508-r25-860ffa"
   }
 }

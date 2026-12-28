@@ -5,8 +5,8 @@
     "subtitle": "Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)",
     "baseDate": "2026-12-28",
     "baseDateLabel": "12/28(월) 종가 기준",
-    "updatedAt": "2026-12-28T18:12:32+09:00",
-    "updatedLabel": "2026-12-28 18:12 갱신",
+    "updatedAt": "2026-12-28T18:15:08+09:00",
+    "updatedLabel": "2026-12-28 18:15 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
@@ -94,11 +94,11 @@
       "시장 폭: 유동성 통과 610종목 중 20EMA 위 58.5%·60EMA 위 52.0%·200EMA 위 38.9%, 상승 197 vs 하락 400, 중위 RSI 52.6·중위 ATR 6.1%.",
       "수급: 코스피 개인 -2조1,699억 순매도(3거래일 연속) · 기관 +1조7,003억(10거래일 연속) · 외국인 +5,692억 순매수(잠정, 연합뉴스·머니투데이·한국경제TV). 12/28은 대주주 양도세 회피 매도 마지막 날·배당 매수 마지막 날이었습니다.",
       "대외: 트럼프 미 대통령이 대중 반도체 수출통제 강화법(수출통제 현대화법)에 서명하지 않되 거부권도 행사하지 않아 1월 자동 발효가 사실상 확정 — 삼성전자 -2.72%·SK하이닉스 -3.74%, 필라델피아 반도체 -0.90%. 중국 희토류 수출 전면 금지 검토·소프트뱅크 SB에너지 IPO 보류 보도. 바이오·로봇·금융 선방(제약 +2.89%, 로보티즈 +7.91%, 마크로젠 +27.44%).",
-      "직전 12/24 추천 12/28 성적(정규장 확정종가 기준·비용 전): Track A 5종목 평균 -1.13% · Track B 5종목 평균 -3.62% — Track B가 A 대비 -2.49%p 열위 (동일 상승·하락일 KOSPI -2.05% 대비 A +0.92%p · B -1.57%p).",
+      "직전 12/24 추천 12/28 성적(정규장 확정종가 기준·비용 전): Track A 5종목 평균 -1.13% · Track B 5종목 평균 -3.62% — Track B가 A 대비 -2.48%p 열위 (동일 상승·하락일 KOSPI -2.05% 대비 A +0.92%p · B -1.57%p).",
       "데이터: 12/28 15:30 정규장 확정종가(분봉 15:30). 봉 출처 폴백 3종목(000490·020560·348370 — 일봉 시간외 값), 15:30 봉 미수신 5종목(001045·015590·036630·048910·053800 — 덮지 않음) 경고. 데이터 파이프라인 검증 전용(매수 금지) — 신선 유니버스(12/28 시총 기준 1,258종목 → 계산 1,201)와 공시 분류(네이버 공시+OpenDART 최근 30일)를 반영했습니다."
     ],
     "events": [],
-    "oneLiner": "[매수 금지 · 검증 전용] 12/28 코스피 -2.05%(5,139.09), 20일선 하회(-1.55%) — 미국 대중 반도체 수출통제 자동 발효 우려에 반도체 대형주 급락, 개인 -2.17조 양도세 회피 매물. 직전 성적: Track A -1.13% vs Track B -3.62%(B -2.49%p 열위). KOSPI 20일선 이탈로 Track B는 관망(신규 진입 보류 · TOP 5 비노출) — Track A TOP5도 디아이씨·BGF·알멕·나노신소재 모두 과열(눌림 대기), 추격 금지.",
+    "oneLiner": "[매수 금지 · 검증 전용] 12/28 코스피 -2.05%(5,139.09), 20일선 하회(-1.55%) — 미국 대중 반도체 수출통제 자동 발효 우려에 반도체 대형주 급락, 개인 -2.17조 양도세 회피 매물. 직전 성적: Track A -1.13% vs Track B -3.62%(B -2.48%p 열위). KOSPI 20일선 이탈로 Track B는 관망(신규 진입 보류 · TOP 5 비노출) — Track A TOP5도 디아이씨·BGF·알멕·나노신소재 모두 과열(눌림 대기), 추격 금지.",
     "kospiRegime": {
       "index": "KOSPI",
       "window": 20,
@@ -13321,16 +13321,16 @@
   },
   "manifest": {
     "schemaVersion": 4,
-    "run_id": 24,
-    "snapshot_id": "20261228T181232-r24-97e486",
-    "generatedAt": "2026-12-28T18:12:32+09:00",
+    "run_id": 25,
+    "snapshot_id": "20261228T181508-r25-860ffa",
+    "generatedAt": "2026-12-28T18:15:08+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-28",
     "baseDateLabel": "12/28(월) 종가 기준",
     "session": "close",
     "sessionLabel": "종가 확정",
     "sessionAsOf": "2026-12-28T15:30:00+09:00",
-    "updatedAt": "2026-12-28T18:12:32+09:00",
+    "updatedAt": "2026-12-28T18:15:08+09:00",
     "status": "partial",
     "partial": true,
     "stale": false,
@@ -13567,7 +13567,7 @@
         }
       },
       "quotes": {
-        "changed": 10,
+        "changed": 0,
         "staleIgnored": 0,
         "outsideSessionIgnored": 0,
         "codes": 35
@@ -13601,7 +13601,7 @@
         "total": 10
       },
       "sensitivity": {
-        "changed": 2,
+        "changed": 0,
         "computed": [
           "2026-12-21",
           "2026-12-22",
@@ -13618,7 +13618,7 @@
         "resume_blocked": false,
         "resume_block_reason": null,
         "transitions": 0,
-        "snapshot_id": "20261228T181232-r24-97e486"
+        "snapshot_id": "20261228T181508-r25-860ffa"
       }
     },
     "validation": {
@@ -13636,11 +13636,11 @@
       "halt_reason": null,
       "resumeCooldownDays": 10,
       "transitions": 0,
-      "snapshot_id": "20261228T181232-r24-97e486"
+      "snapshot_id": "20261228T181508-r25-860ffa"
     }
   },
-  "snapshot_id": "20261228T181232-r24-97e486",
-  "run_id": 24,
+  "snapshot_id": "20261228T181508-r25-860ffa",
+  "run_id": 25,
   "riskState": {
     "schemaVersion": 2,
     "model": "split-peak-hysteresis-v3",
@@ -13699,9 +13699,9 @@
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261228T181232-r24-97e486",
+    "snapshot_id": "20261228T181508-r25-860ffa",
     "initialized_at": "2026-12-22T10:10:39+09:00",
-    "last_evaluated_at": "2026-12-28T18:12:32+09:00",
+    "last_evaluated_at": "2026-12-28T18:15:08+09:00",
     "last_evaluation_date": "2026-12-28",
     "evaluated_trades": 0,
     "resume_guard": {
@@ -13710,7 +13710,7 @@
       "required_date": null,
       "latest_observation_at": "2026-12-28T15:30:00+09:00",
       "latest_observation_date": "2026-12-28",
-      "checked_at": "2026-12-28T18:12:32+09:00"
+      "checked_at": "2026-12-28T18:15:08+09:00"
     },
     "transitions": []
   },
@@ -13799,7 +13799,7 @@
   },
   "summary": {
     "schemaVersion": 2,
-    "dataVersion": "20261228T181232-r24-97e486",
+    "dataVersion": "20261228T181508-r25-860ffa",
     "asOf": "2026-12-28T15:30:00+09:00",
     "nextUpdateAt": "2026-12-29T08:52:00+09:00",
     "expiresAt": "2026-12-29T17:55:00+09:00",
