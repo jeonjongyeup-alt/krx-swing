@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 25,
-  "snapshot_id": "20261228T181508-r25-860ffa",
-  "generatedAt": "2026-12-28T18:15:08+09:00",
+  "run_id": 26,
+  "snapshot_id": "20261229T090438-r26-d8d571",
+  "generatedAt": "2026-12-29T09:04:38+09:00",
   "publisher": "tools/update_data.py",
   "tradeDate": "2026-12-28",
   "baseDateLabel": "12/28(월) 종가 기준",
-  "session": "close",
-  "sessionLabel": "종가 확정",
-  "sessionAsOf": "2026-12-28T15:30:00+09:00",
-  "updatedAt": "2026-12-28T18:15:08+09:00",
+  "session": "gap",
+  "sessionLabel": "아침 갭",
+  "sessionAsOf": "2026-12-29T08:52:00+09:00",
+  "updatedAt": "2026-12-29T09:04:38+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -69,7 +69,7 @@
     "trackBLabel": "관찰 트랙 (EXP-001 기각)",
     "asOf": "2026-12-22"
   },
-  "latestObservationAt": "2026-12-28T15:30:00+09:00",
+  "latestObservationAt": "2026-12-29T08:52:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
@@ -116,7 +116,7 @@
     "sourceFile": "work/quant/data/hist_source.json"
   },
   "warnings": [
-    "08:52 예상체결가 미수신 9종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
+    "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
     "시장 국면 게이트 관망(신규 진입 보류) — Track B 신규 진입 TOP 5 비노출(모의 관찰 기록은 보관)"
   ],
   "coverage": {
@@ -252,11 +252,11 @@
       "backtest": "daily_after_hours"
     },
     "morning": {
-      "checks": 9,
-      "unavailable": 9,
-      "open902": 9,
+      "checks": 10,
+      "unavailable": 10,
+      "open902": 10,
       "moved": 0,
-      "sessionDate": "2026-12-28",
+      "sessionDate": "2026-12-29",
       "openTime": "09:00"
     },
     "charts": {
@@ -327,7 +327,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261228T181508-r25-860ffa"
+      "snapshot_id": "20261229T090438-r26-d8d571"
     }
   },
   "validation": {
@@ -345,6 +345,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261228T181508-r25-860ffa"
+    "snapshot_id": "20261229T090438-r26-d8d571"
   }
 }
