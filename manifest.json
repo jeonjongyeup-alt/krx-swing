@@ -30,16 +30,16 @@
     }
   ],
   "schemaVersion": 4,
-  "run_id": 26,
-  "snapshot_id": "20261229T090438-r26-d8d571",
-  "generatedAt": "2026-12-29T09:04:38+09:00",
+  "run_id": 27,
+  "snapshot_id": "20261229T180651-r27-4ffacb",
+  "generatedAt": "2026-12-29T18:06:51+09:00",
   "publisher": "tools/update_data.py",
-  "tradeDate": "2026-12-28",
-  "baseDateLabel": "12/28(월) 종가 기준",
-  "session": "gap",
-  "sessionLabel": "아침 갭",
-  "sessionAsOf": "2026-12-29T08:52:00+09:00",
-  "updatedAt": "2026-12-29T09:04:38+09:00",
+  "tradeDate": "2026-12-29",
+  "baseDateLabel": "12/29(화) 종가 기준",
+  "session": "close",
+  "sessionLabel": "종가 확정",
+  "sessionAsOf": "2026-12-29T15:30:00+09:00",
+  "updatedAt": "2026-12-29T18:06:51+09:00",
   "status": "partial",
   "partial": true,
   "stale": false,
@@ -69,7 +69,7 @@
     "trackBLabel": "관찰 트랙 (EXP-001 기각)",
     "asOf": "2026-12-22"
   },
-  "latestObservationAt": "2026-12-29T08:52:00+09:00",
+  "latestObservationAt": "2026-12-29T15:30:00+09:00",
   "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
   "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
   "dataSources": [
@@ -81,25 +81,25 @@
   ],
   "priceSource": {
     "rule": "확정 종가 = 네이버 분봉 1분 15:30 정규장 가격 · 고가/저가 = 분봉 09:00~15:30 최고/최저(정규장 시가 포함) · 시가 = 네이버 일봉 시가(정규장 시가) · 거래량 = 분봉 15:30 누적거래량(정규장) — 시간외 단일가(15:40~)·일봉 종가 혼입 금지",
-    "baseDate": "2026-12-28",
+    "baseDate": "2026-12-29",
     "baseDateTag": "minute_1530",
     "baseDateTagNote": "네이버 분봉 15:30 정규장 확정 OHLCV",
     "picks": {
-      "092200": "minute_1530",
-      "027410": "minute_1530",
-      "064400": "minute_1530",
-      "121600": "minute_1530",
-      "354320": "minute_1530",
-      "001450": "minute_1530",
+      "010060": "minute_1530",
+      "295310": "minute_1530",
+      "450080": "minute_1530",
+      "011780": "minute_1530",
+      "019210": "minute_1530",
       "086280": "minute_1530",
-      "012330": "minute_1530",
+      "003380": "minute_1530",
+      "018880": "minute_1530",
       "022100": "minute_1530",
-      "018880": "minute_1530"
+      "012330": "minute_1530"
     },
     "fallback": [],
     "window": {
       "from": "2026-12-16",
-      "to": "2026-12-28",
+      "to": "2026-12-29",
       "days": [
         "20261216",
         "20261217",
@@ -108,7 +108,8 @@
         "20261222",
         "20261223",
         "20261224",
-        "20261228"
+        "20261228",
+        "20261229"
       ]
     },
     "priorUnconvertedBefore": "2026-12-16",
@@ -117,7 +118,7 @@
   },
   "warnings": [
     "08:52 예상체결가 미수신 10종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)",
-    "시장 국면 게이트 관망(신규 진입 보류) — Track B 신규 진입 TOP 5 비노출(모의 관찰 기록은 보관)"
+    "v4 일부 종목 미계산 1건 — 확인 불가 또는 직전 값 유지"
   ],
   "coverage": {
     "total": 10,
@@ -142,8 +143,8 @@
       "pct": 100.0
     },
     "winRate": {
-      "ok": 10,
-      "pct": 100.0
+      "ok": 9,
+      "pct": 90.0
     },
     "eligibility": {
       "passed": 10,
@@ -153,48 +154,40 @@
       "items": [
         {
           "track": "A",
-          "code": "092200",
-          "name": "디아이씨",
+          "code": "010060",
+          "name": "OCI홀딩스",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "A",
-          "code": "027410",
-          "name": "BGF",
+          "code": "295310",
+          "name": "에이치브이엠",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "A",
-          "code": "064400",
-          "name": "LG씨엔에스",
+          "code": "450080",
+          "name": "에코프로머티",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "A",
-          "code": "121600",
-          "name": "나노신소재",
+          "code": "011780",
+          "name": "금호석유화학",
           "status": "통과",
           "reasons": [],
           "missing": []
         },
         {
           "track": "A",
-          "code": "354320",
-          "name": "알멕",
-          "status": "통과",
-          "reasons": [],
-          "missing": []
-        },
-        {
-          "track": "B",
-          "code": "001450",
-          "name": "현대해상",
+          "code": "019210",
+          "name": "와이지-원",
           "status": "통과",
           "reasons": [],
           "missing": []
@@ -209,8 +202,16 @@
         },
         {
           "track": "B",
-          "code": "012330",
-          "name": "현대모비스",
+          "code": "003380",
+          "name": "하림지주",
+          "status": "통과",
+          "reasons": [],
+          "missing": []
+        },
+        {
+          "track": "B",
+          "code": "018880",
+          "name": "한온시스템",
           "status": "통과",
           "reasons": [],
           "missing": []
@@ -225,8 +226,8 @@
         },
         {
           "track": "B",
-          "code": "018880",
-          "name": "한온시스템",
+          "code": "012330",
+          "name": "현대모비스",
           "status": "통과",
           "reasons": [],
           "missing": []
@@ -235,17 +236,24 @@
     },
     "missingQuotes": []
   },
-  "symbolErrors": [],
+  "symbolErrors": [
+    {
+      "code": "010060",
+      "name": "OCI홀딩스",
+      "error": "일봉 무결성 오류 — 확인 불가(비정상 가격 2023-04-27 (시 0 · 고 0 · 저 0 · 종 95200) — 봉 제외; 비정상 가격 2023-04-28 (시 0 · 고 0 · 저 0 · 종 95200) — 봉 제외)",
+      "stage": "v4"
+    }
+  ],
   "components": {
     "historyBasis": {
-      "tagged": 12,
+      "tagged": 13,
       "priceBasis": {
         "daily_after_hours": 9,
-        "minute_1530": 3
+        "minute_1530": 4
       },
       "ruleEpoch": {
         "legacy": 7,
-        "verify_1222": 5
+        "verify_1222": 6
       }
     },
     "performanceBasis": {
@@ -276,23 +284,23 @@
       }
     },
     "quotes": {
-      "changed": 0,
+      "changed": 10,
       "staleIgnored": 0,
       "outsideSessionIgnored": 0,
-      "codes": 35
+      "codes": 40
     },
     "snapshot": {
       "picksA": 5,
       "picksB": 5,
-      "quotes": 35,
-      "history": 12
+      "quotes": 40,
+      "history": 13
     },
     "priceSource": {
       "baseDateTag": "minute_1530",
       "fallback": 0,
       "window": {
         "from": "2026-12-16",
-        "to": "2026-12-28",
+        "to": "2026-12-29",
         "days": [
           "20261216",
           "20261217",
@@ -301,7 +309,8 @@
           "20261222",
           "20261223",
           "20261224",
-          "20261228"
+          "20261228",
+          "20261229"
         ]
       }
     },
@@ -310,12 +319,13 @@
       "total": 10
     },
     "sensitivity": {
-      "changed": 0,
+      "changed": 2,
       "computed": [
         "2026-12-21",
         "2026-12-22",
         "2026-12-23",
-        "2026-12-24"
+        "2026-12-24",
+        "2026-12-28"
       ]
     },
     "riskState": {
@@ -327,7 +337,7 @@
       "resume_blocked": false,
       "resume_block_reason": null,
       "transitions": 0,
-      "snapshot_id": "20261229T090438-r26-d8d571"
+      "snapshot_id": "20261229T180651-r27-4ffacb"
     }
   },
   "validation": {
@@ -345,6 +355,6 @@
     "halt_reason": null,
     "resumeCooldownDays": 10,
     "transitions": 0,
-    "snapshot_id": "20261229T090438-r26-d8d571"
+    "snapshot_id": "20261229T180651-r27-4ffacb"
   }
 }
