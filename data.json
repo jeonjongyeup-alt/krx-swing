@@ -5,14 +5,14 @@
     "subtitle": "Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)",
     "baseDate": "2026-12-29",
     "baseDateLabel": "12/29(화) 종가 기준",
-    "updatedAt": "2026-12-29T18:06:51+09:00",
-    "updatedLabel": "2026-12-29 18:06 갱신",
+    "updatedAt": "2026-12-30T08:53:25+09:00",
+    "updatedLabel": "2026-12-30 08:53 갱신",
     "disclaimer": "정보 제공 목적의 검증 결과이며 투자 권유가 아닙니다. 매매 판단과 손실은 본인에게 있습니다.",
     "nextRuns": [
       {
         "id": "morning",
         "label": "아침 시초가 갭 점검",
-        "when": "12/30(수) 08:52",
+        "when": "1/4(월) 08:52 (10:00 개장)",
         "status": "pending"
       },
       {
@@ -733,11 +733,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "확인 불가",
             "issues": [
@@ -831,16 +831,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -1451,11 +1451,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -1546,16 +1546,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -2166,11 +2166,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -2261,16 +2261,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -2881,11 +2881,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -2976,16 +2976,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -3596,11 +3596,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -3691,16 +3691,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -4363,11 +4363,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -4491,16 +4491,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -5111,11 +5111,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -5240,16 +5240,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -5861,11 +5861,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -5991,16 +5991,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -6611,11 +6611,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -6740,16 +6740,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -7361,11 +7361,11 @@
             "kind": "분기",
             "source": "네이버 금융 분기 실적",
             "stale": false,
-            "asOf": "2026-12-29",
+            "asOf": "2026-12-30",
             "staleDays": 0
           },
           "profitStale": false,
-          "profitAsOf": "2026-12-29",
+          "profitAsOf": "2026-12-30",
           "dataIntegrity": {
             "status": "정상",
             "issues": [],
@@ -7491,16 +7491,16 @@
               "tradable": "tradable",
               "marketStatus": "OPEN",
               "universeAsOf": "2026-12-29",
-              "universeFresh": "신선 — 0일 경과",
+              "universeFresh": "신선 — 1일 경과",
               "managed": false,
               "investmentWarning": false,
               "investmentRisk": false,
               "delisting": false,
-              "classificationFresh": "신선 — 0일 경과"
+              "classificationFresh": "신선 — 1일 경과"
             },
             "asOf": "2026-12-29",
             "source": "네이버 금융 공시 목록(KOSCOM 거래소 공시, 종목별 최근 30건) 제목 기준 · 투자경고는 최근 30일 지정·예고 공시 후 해제 미확인 시 true · 관리종목·투자위험·정리매매는 최근 30일 지정 공시 여부로 판정",
-            "today": "2026-12-29",
+            "today": "2026-12-30",
             "maxAgeDays": {
               "classification": 7,
               "universe": 7
@@ -7560,154 +7560,124 @@
   },
   "morning": {
     "status": "done",
-    "statusLabel": "12/29(화) 08:52 점검 완료",
-    "lastRun": "2026-12-29 08:52",
+    "statusLabel": "12/30(수) 08:52 점검 완료 (폐장일 · 예상체결가 미수신)",
+    "lastRun": "2026-12-30 08:52",
     "schedule": "평일 08:52 (장 시작 8분 전)",
-    "note": "[매수 금지 · 파이프라인 검증 전용] 08:52 동시호가 예상체결가 10종목 전원 미수신(확인 불가 · 대체값 미사용). 09:02 확정 시초가 — A: 디아이씨 -1.23%, BGF +0.51%, LG씨엔에스 +0.19%, 나노신소재 -1.23%, 알멕 0.00% / B(관측 후보): 현대해상 -0.11%, 현대글로비스 +0.22%, 현대모비스 +1.33%, 포스코DX -0.21%, 한온시스템 0.00%. Track A 5종목 모두 +2% 미만 분할 구간이나 전일 종가 기준 전원 과열(눌림 대기)·검증 전용. Track B 국면 게이트는 관망(신규 진입 보류 — KOSPI 5,139.09 < 20SMA 5,220.04, -1.55%).",
+    "note": "[매수 금지 · 검증 전용] 2026년 폐장일 · 간밤 미 증시 하락(S&P500 -0.34%, 나스닥 -0.61%, SOX -1.94%, 10년물 5.06%) · 원/달러 1,331.7원 · KOSPI 20SMA 게이트 +17.53p(+0.34%) 상회(Track B 진입 허용/모의 관찰) · 동시호가 예상체결가 10종목 미수신으로 전 종목 확인 불가 격리",
     "gapRule": [
       "Track A: 시초가 +5%↑ 진입 금지 / +2~5% 1/3만 / +2% 미만 2회 분할",
       "Track B: 시초가 +2%↑ 전면 진입 금지 / -2~0% 소폭 갭하락·보합 최우선"
     ],
     "checks": [
       {
-        "name": "디아이씨",
-        "code": "092200",
-        "track": "A",
-        "prevClose": 7320,
+        "name": "OCI홀딩스",
+        "code": "010060",
+        "prevClose": 234000,
         "preOpen": null,
         "gapPct": null,
         "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track A 판정 보류(전일 종가 기준 5종목 모두 과열·눌림 대기) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
       },
       {
-        "name": "BGF",
-        "code": "027410",
-        "track": "A",
-        "prevClose": 5870,
+        "name": "에이치브이엠",
+        "code": "295310",
+        "prevClose": 88400,
         "preOpen": null,
         "gapPct": null,
         "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track A 판정 보류(전일 종가 기준 5종목 모두 과열·눌림 대기) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
       },
       {
-        "name": "LG씨엔에스",
-        "code": "064400",
-        "track": "A",
-        "prevClose": 106100,
+        "name": "에코프로머티",
+        "code": "450080",
+        "prevClose": 33650,
         "preOpen": null,
         "gapPct": null,
         "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track A 판정 보류(전일 종가 기준 5종목 모두 과열·눌림 대기) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
       },
       {
-        "name": "나노신소재",
-        "code": "121600",
-        "track": "A",
-        "prevClose": 89300,
+        "name": "금호석유화학",
+        "code": "011780",
+        "prevClose": 115100,
         "preOpen": null,
         "gapPct": null,
         "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track A 판정 보류(전일 종가 기준 5종목 모두 과열·눌림 대기) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
       },
       {
-        "name": "알멕",
-        "code": "354320",
-        "track": "A",
-        "prevClose": 56100,
+        "name": "와이지-원",
+        "code": "019210",
+        "prevClose": 12560,
         "preOpen": null,
         "gapPct": null,
         "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track A 판정 보류(전일 종가 기준 5종목 모두 과열·눌림 대기) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
-      },
-      {
-        "name": "현대해상",
-        "code": "001450",
-        "track": "B",
-        "prevClose": 47200,
-        "preOpen": null,
-        "gapPct": null,
-        "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
-        "verdictA": "확인 불가",
-        "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track B 국면 게이트 관망(신규 진입 보류 — KOSPI 5,139.09 < 20SMA 5,220.04) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
       },
       {
         "name": "현대글로비스",
         "code": "086280",
-        "track": "B",
-        "prevClose": 223500,
+        "prevClose": 226500,
         "preOpen": null,
         "gapPct": null,
         "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
-        "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track B 국면 게이트 관망(신규 진입 보류 — KOSPI 5,139.09 < 20SMA 5,220.04) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "verdictA": "확인 불가",
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
       },
       {
-        "name": "현대모비스",
-        "code": "012330",
-        "track": "B",
-        "prevClose": 450500,
+        "name": "하림지주",
+        "code": "003380",
+        "prevClose": 12060,
         "preOpen": null,
         "gapPct": null,
         "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
-        "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track B 국면 게이트 관망(신규 진입 보류 — KOSPI 5,139.09 < 20SMA 5,220.04) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
-      },
-      {
-        "name": "포스코DX",
-        "code": "022100",
-        "track": "B",
-        "prevClose": 24000,
-        "preOpen": null,
-        "gapPct": null,
-        "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
         "verdictA": "확인 불가",
-        "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track B 국면 게이트 관망(신규 진입 보류 — KOSPI 5,139.09 < 20SMA 5,220.04) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
       },
       {
         "name": "한온시스템",
         "code": "018880",
-        "track": "B",
-        "prevClose": 3885,
+        "prevClose": 3945,
         "preOpen": null,
         "gapPct": null,
         "preOpenStatus": "unavailable",
-        "preOpenObservedAt": "08:58",
-        "source": "네이버 금융 폴링 API(동시호가 예상체결 미제공)",
-        "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "네이버 폴링 API PREOPEN · openPrice '-' (KRX 동시호가 예상체결 미제공) · 네이버 모바일·다음 API도 전일 종가/시가 '-' 표시 · NXT 프리마켓(08:00~08:50) 시세 일부 있었으나 판정 미사용 · Track B 국면 게이트 관망(신규 진입 보류 — KOSPI 5,139.09 < 20SMA 5,220.04) · 08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "verdictA": "확인 불가",
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+      },
+      {
+        "name": "포스코DX",
+        "code": "022100",
+        "prevClose": 24150,
+        "preOpen": null,
+        "gapPct": null,
+        "preOpenStatus": "unavailable",
+        "verdictB": "확인 불가",
+        "verdictA": "확인 불가",
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+      },
+      {
+        "name": "현대모비스",
+        "code": "012330",
+        "prevClose": 463000,
+        "preOpen": null,
+        "gapPct": null,
+        "preOpenStatus": "unavailable",
+        "verdictB": "확인 불가",
+        "verdictA": "확인 불가",
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
       }
     ],
     "postReview": [
@@ -13842,16 +13812,16 @@
   },
   "manifest": {
     "schemaVersion": 4,
-    "run_id": 27,
-    "snapshot_id": "20261229T180651-r27-4ffacb",
-    "generatedAt": "2026-12-29T18:06:51+09:00",
+    "run_id": 28,
+    "snapshot_id": "20261230T085325-r28-61f725",
+    "generatedAt": "2026-12-30T08:53:25+09:00",
     "publisher": "tools/update_data.py",
     "tradeDate": "2026-12-29",
     "baseDateLabel": "12/29(화) 종가 기준",
-    "session": "close",
-    "sessionLabel": "종가 확정",
-    "sessionAsOf": "2026-12-29T15:30:00+09:00",
-    "updatedAt": "2026-12-29T18:06:51+09:00",
+    "session": "gap",
+    "sessionLabel": "아침 갭",
+    "sessionAsOf": "2026-12-30T08:52:00+09:00",
+    "updatedAt": "2026-12-30T08:53:25+09:00",
     "status": "partial",
     "partial": true,
     "stale": false,
@@ -13881,7 +13851,7 @@
       "trackBLabel": "관찰 트랙 (EXP-001 기각)",
       "asOf": "2026-12-22"
     },
-    "latestObservationAt": "2026-12-29T15:30:00+09:00",
+    "latestObservationAt": "2026-12-30T08:52:00+09:00",
     "closeRule": "15:30 KRX 정규장 확정종가 고정(시간외 단일가·대체거래소 가격 혼입 금지)",
     "missingPolicy": "미수신·오류 수치는 추정하지 않고 '확인 불가'로 표기(직전 값을 현재값처럼 쓰지 않음)",
     "dataSources": [
@@ -14076,7 +14046,7 @@
         "unavailable": 10,
         "open902": 10,
         "moved": 0,
-        "sessionDate": "2026-12-29",
+        "sessionDate": "2026-12-30",
         "openTime": "09:00"
       },
       "charts": {
@@ -14096,7 +14066,7 @@
         }
       },
       "quotes": {
-        "changed": 10,
+        "changed": 0,
         "staleIgnored": 0,
         "outsideSessionIgnored": 0,
         "codes": 40
@@ -14131,7 +14101,7 @@
         "total": 10
       },
       "sensitivity": {
-        "changed": 2,
+        "changed": 0,
         "computed": [
           "2026-12-21",
           "2026-12-22",
@@ -14149,7 +14119,7 @@
         "resume_blocked": false,
         "resume_block_reason": null,
         "transitions": 0,
-        "snapshot_id": "20261229T180651-r27-4ffacb"
+        "snapshot_id": "20261230T085325-r28-61f725"
       }
     },
     "validation": {
@@ -14167,11 +14137,11 @@
       "halt_reason": null,
       "resumeCooldownDays": 10,
       "transitions": 0,
-      "snapshot_id": "20261229T180651-r27-4ffacb"
+      "snapshot_id": "20261230T085325-r28-61f725"
     }
   },
-  "snapshot_id": "20261229T180651-r27-4ffacb",
-  "run_id": 27,
+  "snapshot_id": "20261230T085325-r28-61f725",
+  "run_id": 28,
   "riskState": {
     "schemaVersion": 2,
     "model": "split-peak-hysteresis-v3",
@@ -14230,18 +14200,18 @@
     "segment_neg_sum": 0.0,
     "segment_started_at": null,
     "last_switch_at": null,
-    "snapshot_id": "20261229T180651-r27-4ffacb",
+    "snapshot_id": "20261230T085325-r28-61f725",
     "initialized_at": "2026-12-22T10:10:39+09:00",
-    "last_evaluated_at": "2026-12-29T18:06:51+09:00",
-    "last_evaluation_date": "2026-12-29",
+    "last_evaluated_at": "2026-12-30T08:53:25+09:00",
+    "last_evaluation_date": "2026-12-30",
     "evaluated_trades": 0,
     "resume_guard": {
       "blocked": false,
       "reason": null,
       "required_date": null,
-      "latest_observation_at": "2026-12-29T15:30:00+09:00",
-      "latest_observation_date": "2026-12-29",
-      "checked_at": "2026-12-29T18:06:51+09:00"
+      "latest_observation_at": "2026-12-30T08:52:00+09:00",
+      "latest_observation_date": "2026-12-30",
+      "checked_at": "2026-12-30T08:53:25+09:00"
     },
     "transitions": []
   },
@@ -14330,10 +14300,10 @@
   },
   "summary": {
     "schemaVersion": 2,
-    "dataVersion": "20261229T180651-r27-4ffacb",
-    "asOf": "2026-12-29T15:30:00+09:00",
-    "nextUpdateAt": "2026-12-30T08:52:00+09:00",
-    "expiresAt": "2026-12-30T17:55:00+09:00",
+    "dataVersion": "20261230T085325-r28-61f725",
+    "asOf": "2026-12-30T08:52:00+09:00",
+    "nextUpdateAt": "2026-12-30T17:55:00+09:00",
+    "expiresAt": "2026-12-30T18:55:00+09:00",
     "expiresRule": "만료 = 기준일 다음 KRX 거래일의 저녁 재분석 예정 시각 · 다음 갱신 예정보다 최소 60분 뒤",
     "dataQuality": {
       "status": "ok",
