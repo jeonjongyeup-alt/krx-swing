@@ -49,6 +49,12 @@ window.KRX_DATA = {
       "status": "rejected",
       "banner": "[매수 금지 · 파이프라인 검증 전용]",
       "trackBLabel": "관찰 트랙 (EXP-001 기각)"
+    },
+    "quotesCachePolicy": {
+      "maxAgeBusinessDays": 6,
+      "rule": "quotes(종목별 최신가)는 기준일 대비 경과 매매거래일(ageBusinessDays)을 기록한다. 최고 나이 6거래일 초과(stale=true)인 캐시는 대표 시세·수익률·점수·성적 계산 입력으로 쓰지 않고 '낡은 캐시' 경고만 표시한다. 기준일 당일 종가는 나이 0이며, 현재 최고 나이는 6거래일 이하(경계값 허용)다.",
+      "currentMaxAgeBusinessDays": 6,
+      "staleCount": 0
     }
   },
   "market": {
@@ -68,7 +74,11 @@ window.KRX_DATA = {
         "vs200": -11.6,
         "from52w": -44.8,
         "rsi": 48.5,
-        "atr": 3.4
+        "atr": 3.4,
+        "source": "index_hist.json (KOSPI/KOSDAQ 일봉 원지수 종가)",
+        "asOf": "2026-12-30",
+        "session": "정규장 15:30",
+        "status": "final"
       },
       {
         "name": "코스닥",
@@ -82,7 +92,11 @@ window.KRX_DATA = {
         "vs200": -6.5,
         "from52w": -36.6,
         "rsi": 62.0,
-        "atr": 3.1
+        "atr": 3.1,
+        "source": "index_hist.json (KOSPI/KOSDAQ 일봉 원지수 종가)",
+        "asOf": "2026-12-30",
+        "session": "정규장 15:30",
+        "status": "final"
       }
     ],
     "breadth": {
@@ -121,7 +135,47 @@ window.KRX_DATA = {
       "diffPct": -0.72,
       "label": "KOSPI 20일선 하회",
       "status": "관망(신규 진입 보류)",
-      "note": "2026-12-30 KOSPI 종가 5,177.80 ≤ 20SMA 5,215.57 (-0.72%) — 관망(신규 진입 보류) · 모의 관찰 기록은 유지"
+      "note": "2026-12-30 KOSPI 종가 5,177.80 ≤ 20SMA 5,215.57 (-0.72%) — 관망(신규 진입 보류) · 모의 관찰 기록은 유지",
+      "session": "정규장 15:30",
+      "valueStatus": "final"
+    },
+    "indexSupply": {
+      "source": "KRX 기준 · 연합뉴스·한국경제 (수기 문장 인용)",
+      "observedAt": null,
+      "status": "provisional",
+      "enteredBy": "피클(수기 문장 입력)",
+      "enteredAt": "2026-12-31T07:23:05+09:00",
+      "baseDate": "2026-12-30",
+      "session": "정규장 15:30",
+      "unit": "억원",
+      "usedInCalculation": false,
+      "venue": "KOSPI",
+      "foreigner": -2460.0,
+      "institution": -9193.0,
+      "individual": 11404.0,
+      "kosdaq": {
+        "source": "KRX 기준 · 연합뉴스·한국경제 (수기 문장 인용)",
+        "observedAt": null,
+        "status": "provisional",
+        "enteredBy": "피클(수기 문장 입력)",
+        "enteredAt": "2026-12-31T07:23:05+09:00",
+        "baseDate": "2026-12-30",
+        "session": "정규장 15:30",
+        "unit": "억원",
+        "usedInCalculation": false,
+        "venue": "KOSDAQ",
+        "foreigner": 801.0,
+        "institution": 2134.0,
+        "individual": -3116.0
+      },
+      "note": "잠정(수기 인용) — KRX 확정치 대조 전 · 게이트·점수·성적 계산 입력 사용 금지(usedInCalculation=false)"
+    },
+    "indexBasis": {
+      "text": "원지수 종가 · 배당락 조정 없음 (TR 미사용)",
+      "source": "index_hist.json 원지수 OHLCV (KOSPI/KOSDAQ 일봉)",
+      "totalReturn": false,
+      "dividendAdjusted": false,
+      "note": "20SMA·지수 등락은 원지수 종가 기준 — 배당락·총수익률(TR) 조정 계수 미적용"
     }
   },
   "tracks": {
@@ -250,7 +304,11 @@ window.KRX_DATA = {
             "orq": -0.8,
             "asOf": "20261230",
             "lastFr": 48.8,
-            "lastOr": -0.3
+            "lastOr": -0.3,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -857,7 +915,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         },
         {
@@ -953,7 +1026,11 @@ window.KRX_DATA = {
             "orq": 271.2,
             "asOf": "20261230",
             "lastFr": -28.2,
-            "lastOr": 130.8
+            "lastOr": 130.8,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -1560,7 +1637,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         },
         {
@@ -1650,7 +1742,11 @@ window.KRX_DATA = {
             "orq": 1.2,
             "asOf": "20261230",
             "lastFr": 4.9,
-            "lastOr": 0.5
+            "lastOr": 0.5,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -2258,7 +2354,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         },
         {
@@ -2365,7 +2476,11 @@ window.KRX_DATA = {
             "orq": 22.1,
             "asOf": "20261230",
             "lastFr": 1.3,
-            "lastOr": 1.9
+            "lastOr": 1.9,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -2972,7 +3087,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         },
         {
@@ -3068,7 +3198,11 @@ window.KRX_DATA = {
             "orq": -14.4,
             "asOf": "20261230",
             "lastFr": -17.2,
-            "lastOr": -8.8
+            "lastOr": -8.8,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -3675,7 +3809,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         }
       ],
@@ -3824,7 +3973,11 @@ window.KRX_DATA = {
             "orq": 44.4,
             "asOf": "20261230",
             "lastFr": -2.9,
-            "lastOr": 46.0
+            "lastOr": 46.0,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -4466,7 +4619,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         },
         {
@@ -4575,7 +4743,11 @@ window.KRX_DATA = {
             "orq": 353.5,
             "asOf": "20261230",
             "lastFr": -2.4,
-            "lastOr": 144.2
+            "lastOr": 144.2,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -5217,7 +5389,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         },
         {
@@ -5325,7 +5512,11 @@ window.KRX_DATA = {
             "orq": 50.0,
             "asOf": "20261230",
             "lastFr": 6.8,
-            "lastOr": 8.0
+            "lastOr": 8.0,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -5968,7 +6159,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         },
         {
@@ -6076,7 +6282,11 @@ window.KRX_DATA = {
             "orq": 10.5,
             "asOf": "20261230",
             "lastFr": 4.6,
-            "lastOr": -1.3
+            "lastOr": -1.3,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -6719,7 +6929,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         },
         {
@@ -6827,7 +7052,11 @@ window.KRX_DATA = {
             "orq": 169.7,
             "asOf": "20261230",
             "lastFr": 7.5,
-            "lastOr": -5.2
+            "lastOr": -5.2,
+            "status": "provisional",
+            "source": "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)",
+            "session": "정규장 15:30",
+            "baseDate": "2026-12-30"
           },
           "chart": [
             [
@@ -7469,7 +7698,22 @@ window.KRX_DATA = {
           "priceSource": {
             "date": "2026-12-30",
             "tag": "minute_1530",
-            "note": "네이버 분봉 15:30 정규장 확정 OHLCV"
+            "note": "네이버 분봉 15:30 정규장 확정 OHLCV",
+            "source": "네이버 금융 분봉 1분 15:30",
+            "session": "정규장 15:30",
+            "status": "final"
+          },
+          "krxForeignerSupply": {
+            "source": "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)",
+            "asOf": null,
+            "status": "unavailable",
+            "foreigner": null,
+            "otherForeigner": null,
+            "foreignerTotal": null,
+            "unit": "억원",
+            "usedInCalculation": false,
+            "requestedBaseDate": "2026-12-30",
+            "note": "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
           }
         }
       ],
@@ -7495,7 +7739,9 @@ window.KRX_DATA = {
         "diffPct": -0.72,
         "label": "KOSPI 20일선 하회",
         "status": "관망(신규 진입 보류)",
-        "note": "2026-12-30 KOSPI 종가 5,177.80 ≤ 20SMA 5,215.57 (-0.72%) — 관망(신규 진입 보류) · 모의 관찰 기록은 유지"
+        "note": "2026-12-30 KOSPI 종가 5,177.80 ≤ 20SMA 5,215.57 (-0.72%) — 관망(신규 진입 보류) · 모의 관찰 기록은 유지",
+        "session": "정규장 15:30",
+        "valueStatus": "final"
       },
       "selection": {
         "topN": 5,
@@ -7537,7 +7783,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "A",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "에이치브이엠",
@@ -7548,7 +7799,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "A",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "에코프로머티",
@@ -7559,7 +7815,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "A",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "금호석유화학",
@@ -7570,7 +7831,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "A",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "와이지-원",
@@ -7581,7 +7847,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictA": "확인 불가",
         "verdictB": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "A",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "현대글로비스",
@@ -7592,7 +7863,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictB": "확인 불가",
         "verdictA": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "B",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "하림지주",
@@ -7603,7 +7879,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictB": "확인 불가",
         "verdictA": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "B",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "한온시스템",
@@ -7614,7 +7895,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictB": "확인 불가",
         "verdictA": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "B",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "포스코DX",
@@ -7625,7 +7911,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictB": "확인 불가",
         "verdictA": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "B",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       },
       {
         "name": "현대모비스",
@@ -7636,7 +7927,12 @@ window.KRX_DATA = {
         "preOpenStatus": "unavailable",
         "verdictB": "확인 불가",
         "verdictA": "확인 불가",
-        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음"
+        "note": "08:52 예상체결가 미수신(예상체결가 미수신) — 시초가·전일 종가로 대체하지 않음",
+        "track": "B",
+        "preOpenObservedAt": "08:52",
+        "source": "08:52 아침 점검 — 예상체결가 미수신(대체값 없음)",
+        "baseDate": "2026-12-30",
+        "session": "08:52 동시호가(개장 전)"
       }
     ],
     "postReview": [
@@ -7805,7 +8101,13 @@ window.KRX_DATA = {
         "verdictA": "2회 분할 구간(+2% 미만)",
         "verdictB": "—",
         "note": "09:02 확정 시초가 -1.23% — 정규장 시초가 7,230원 · A +2% 미만 2회 분할 구간 · 20EMA 이격 +23.0% 과열(눌림 대기) · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "BGF",
@@ -7820,7 +8122,13 @@ window.KRX_DATA = {
         "verdictA": "2회 분할 구간(+2% 미만)",
         "verdictB": "—",
         "note": "09:02 확정 시초가 +0.51% — 정규장 시초가 5,900원 · A +2% 미만 2회 분할 구간 · 20EMA 이격 +26.9%·RSI 86.3 과열 · 20일 거래대금 16.8억(얇음) · [주의] 계열 BGF리테일(CU) 12/28 개인정보 유출 보도(자회사) · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "LG씨엔에스",
@@ -7835,7 +8143,13 @@ window.KRX_DATA = {
         "verdictA": "2회 분할 구간(+2% 미만)",
         "verdictB": "—",
         "note": "09:02 확정 시초가 +0.19% — 정규장 시초가 106,300원 · A +2% 미만 2회 분할 구간 · [주의] LG CNS 임직원·기술지원 시스템 개인정보 유출 후속 보도(12/28~29) 이어짐, 신규 공시 없음 · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "나노신소재",
@@ -7850,7 +8164,13 @@ window.KRX_DATA = {
         "verdictA": "2회 분할 구간(+2% 미만)",
         "verdictB": "—",
         "note": "09:02 확정 시초가 -1.23% — 정규장 시초가 88,200원 · A +2% 미만 2회 분할 구간 · 12/28 자기주식 처분 결정 공시 · 공매도 과열종목 지정 유지 · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "알멕",
@@ -7865,7 +8185,13 @@ window.KRX_DATA = {
         "verdictA": "2회 분할 구간(+2% 미만)",
         "verdictB": "—",
         "note": "09:02 확정 시초가 0.00% — 정규장 시초가 56,100원 · A +2% 미만 2회 분할 구간 · ATR 9.3% 고변동 · 투자주의(소수계좌 매수관여 과다) 반복 · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "현대해상",
@@ -7880,7 +8206,13 @@ window.KRX_DATA = {
         "verdictA": "—",
         "verdictB": "관망(신규 진입 보류)",
         "note": "09:02 확정 시초가 -0.11% (참고: -2~0% 우선 구간) — Track B 국면 게이트 관망(신규 진입 보류 · KOSPI 5,139.09 < 20SMA 5,220.04) · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "현대글로비스",
@@ -7895,7 +8227,13 @@ window.KRX_DATA = {
         "verdictA": "—",
         "verdictB": "관망(신규 진입 보류)",
         "note": "09:02 확정 시초가 +0.22% (참고: 0~+2%) — 현대차그룹주 약세·실적 우려 지속 · Track B 국면 게이트 관망(신규 진입 보류) · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "현대모비스",
@@ -7910,7 +8248,13 @@ window.KRX_DATA = {
         "verdictA": "—",
         "verdictB": "관망(신규 진입 보류)",
         "note": "09:02 확정 시초가 +1.33% (참고: 0~+2%) — 현대차그룹주 동반 흐름 · 12/18 회사분할·자기주식 처분 결정 · Track B 국면 게이트 관망(신규 진입 보류) · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "포스코DX",
@@ -7925,7 +8269,13 @@ window.KRX_DATA = {
         "verdictA": "—",
         "verdictB": "관망(신규 진입 보류)",
         "note": "09:02 확정 시초가 -0.21% (참고: -2~0% 우선 구간) — Track B 국면 게이트 관망(신규 진입 보류) · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       },
       {
         "name": "한온시스템",
@@ -7940,9 +8290,22 @@ window.KRX_DATA = {
         "verdictA": "—",
         "verdictB": "관망(신규 진입 보류)",
         "note": "09:02 확정 시초가 0.00% (참고: -2~0% 우선 구간) — Track B 국면 게이트 관망(신규 진입 보류) · 매수 금지·검증 전용",
-        "openTime": "09:00"
+        "openTime": "09:00",
+        "sessionDate": "2026-12-29",
+        "status": "final",
+        "session": "정규장 시초가",
+        "baseDate": "2026-12-29",
+        "sessionRole": "prior",
+        "label": "직전 거래일(2026-12-29) 09:02"
       }
-    ]
+    ],
+    "sessionDate": "2026-12-30",
+    "postReviewMeta": {
+      "source": "네이버 금융 분봉 1분 15:30",
+      "baseDate": "2026-12-30",
+      "session": "정규장 15:30",
+      "status": "final"
+    }
   },
   "backtest": {
     "windowLabel": "2024-11-08 ~ 2026-11-27 (최근 500거래일)",
@@ -13537,7 +13900,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-21T15:30:00+09:00",
       "date": "2026-12-21",
-      "label": "12/21(월) 장 마감 시세"
+      "label": "12/21(월) 장 마감 시세",
+      "ageBusinessDays": 6,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "073490": {
       "close_price": 52100,
@@ -13549,7 +13915,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-21T15:30:00+09:00",
       "date": "2026-12-21",
-      "label": "12/21(월) 장 마감 시세"
+      "label": "12/21(월) 장 마감 시세",
+      "ageBusinessDays": 6,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "032190": {
       "close_price": 25550,
@@ -13561,7 +13930,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-21T15:30:00+09:00",
       "date": "2026-12-21",
-      "label": "12/21(월) 장 마감 시세"
+      "label": "12/21(월) 장 마감 시세",
+      "ageBusinessDays": 6,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "032620": {
       "close_price": 4555,
@@ -13573,7 +13945,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-21T15:30:00+09:00",
       "date": "2026-12-21",
-      "label": "12/21(월) 장 마감 시세"
+      "label": "12/21(월) 장 마감 시세",
+      "ageBusinessDays": 6,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "181710": {
       "close_price": 71700,
@@ -13585,7 +13960,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-21T15:30:00+09:00",
       "date": "2026-12-21",
-      "label": "12/21(월) 장 마감 시세"
+      "label": "12/21(월) 장 마감 시세",
+      "ageBusinessDays": 6,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "018880": {
       "close_price": 3945,
@@ -13597,7 +13975,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-29T15:30:00+09:00",
       "date": "2026-12-29",
-      "label": "12/29(화) 장 마감 시세"
+      "label": "12/29(화) 장 마감 시세",
+      "ageBusinessDays": 1,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "086280": {
       "close_price": 228500,
@@ -13609,7 +13990,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "004990": {
       "close_price": 25250,
@@ -13621,7 +14005,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-21T15:30:00+09:00",
       "date": "2026-12-21",
-      "label": "12/21(월) 장 마감 시세"
+      "label": "12/21(월) 장 마감 시세",
+      "ageBusinessDays": 6,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "001450": {
       "close_price": 47200,
@@ -13633,7 +14020,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-28T15:30:00+09:00",
       "date": "2026-12-28",
-      "label": "12/28(월) 장 마감 시세"
+      "label": "12/28(월) 장 마감 시세",
+      "ageBusinessDays": 2,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "010140": {
       "close_price": 16060,
@@ -13645,7 +14035,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-21T15:30:00+09:00",
       "date": "2026-12-21",
-      "label": "12/21(월) 장 마감 시세"
+      "label": "12/21(월) 장 마감 시세",
+      "ageBusinessDays": 6,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "211270": {
       "close_price": 13950,
@@ -13657,7 +14050,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "452430": {
       "close_price": 33400,
@@ -13669,7 +14065,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-22T15:30:00+09:00",
       "date": "2026-12-22",
-      "label": "12/22(화) 장 마감 시세"
+      "label": "12/22(화) 장 마감 시세",
+      "ageBusinessDays": 5,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "445680": {
       "close_price": 58300,
@@ -13681,7 +14080,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-22T15:30:00+09:00",
       "date": "2026-12-22",
-      "label": "12/22(화) 장 마감 시세"
+      "label": "12/22(화) 장 마감 시세",
+      "ageBusinessDays": 5,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "189300": {
       "close_price": 72400,
@@ -13693,7 +14095,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-22T15:30:00+09:00",
       "date": "2026-12-22",
-      "label": "12/22(화) 장 마감 시세"
+      "label": "12/22(화) 장 마감 시세",
+      "ageBusinessDays": 5,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "241520": {
       "close_price": 7870,
@@ -13705,7 +14110,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-22T15:30:00+09:00",
       "date": "2026-12-22",
-      "label": "12/22(화) 장 마감 시세"
+      "label": "12/22(화) 장 마감 시세",
+      "ageBusinessDays": 5,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "004020": {
       "close_price": 31150,
@@ -13717,7 +14125,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-22T15:30:00+09:00",
       "date": "2026-12-22",
-      "label": "12/22(화) 장 마감 시세"
+      "label": "12/22(화) 장 마감 시세",
+      "ageBusinessDays": 5,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "375500": {
       "close_price": 51200,
@@ -13729,7 +14140,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "326030": {
       "close_price": 88200,
@@ -13741,7 +14155,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-22T15:30:00+09:00",
       "date": "2026-12-22",
-      "label": "12/22(화) 장 마감 시세"
+      "label": "12/22(화) 장 마감 시세",
+      "ageBusinessDays": 5,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "036460": {
       "close_price": 37600,
@@ -13753,7 +14170,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "038500": {
       "close_price": 7180,
@@ -13765,7 +14185,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "006040": {
       "close_price": 40500,
@@ -13777,7 +14200,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "010130": {
       "close_price": 981000,
@@ -13789,7 +14215,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "003550": {
       "close_price": 105600,
@@ -13801,7 +14230,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "204320": {
       "close_price": 46200,
@@ -13813,7 +14245,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "090460": {
       "close_price": 19900,
@@ -13825,7 +14260,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "064400": {
       "close_price": 106100,
@@ -13837,7 +14275,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-28T15:30:00+09:00",
       "date": "2026-12-28",
-      "label": "12/28(월) 장 마감 시세"
+      "label": "12/28(월) 장 마감 시세",
+      "ageBusinessDays": 2,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "000270": {
       "close_price": 111500,
@@ -13849,7 +14290,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "012330": {
       "close_price": 463000,
@@ -13861,7 +14305,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-29T15:30:00+09:00",
       "date": "2026-12-29",
-      "label": "12/29(화) 장 마감 시세"
+      "label": "12/29(화) 장 마감 시세",
+      "ageBusinessDays": 1,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "005380": {
       "close_price": 326500,
@@ -13873,7 +14320,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-24T15:30:00+09:00",
       "date": "2026-12-24",
-      "label": "12/24(목) 장 마감 시세"
+      "label": "12/24(목) 장 마감 시세",
+      "ageBusinessDays": 3,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "003380": {
       "close_price": 12560,
@@ -13885,7 +14335,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "022100": {
       "close_price": 24400,
@@ -13897,7 +14350,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "092200": {
       "close_price": 7320,
@@ -13909,7 +14365,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-28T15:30:00+09:00",
       "date": "2026-12-28",
-      "label": "12/28(월) 장 마감 시세"
+      "label": "12/28(월) 장 마감 시세",
+      "ageBusinessDays": 2,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "027410": {
       "close_price": 5870,
@@ -13921,7 +14380,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-28T15:30:00+09:00",
       "date": "2026-12-28",
-      "label": "12/28(월) 장 마감 시세"
+      "label": "12/28(월) 장 마감 시세",
+      "ageBusinessDays": 2,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "121600": {
       "close_price": 89300,
@@ -13933,7 +14395,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-28T15:30:00+09:00",
       "date": "2026-12-28",
-      "label": "12/28(월) 장 마감 시세"
+      "label": "12/28(월) 장 마감 시세",
+      "ageBusinessDays": 2,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "354320": {
       "close_price": 56100,
@@ -13945,7 +14410,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-28T15:30:00+09:00",
       "date": "2026-12-28",
-      "label": "12/28(월) 장 마감 시세"
+      "label": "12/28(월) 장 마감 시세",
+      "ageBusinessDays": 2,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "010060": {
       "close_price": 234000,
@@ -13957,7 +14425,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-29T15:30:00+09:00",
       "date": "2026-12-29",
-      "label": "12/29(화) 장 마감 시세"
+      "label": "12/29(화) 장 마감 시세",
+      "ageBusinessDays": 1,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "295310": {
       "close_price": 88400,
@@ -13969,7 +14440,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-29T15:30:00+09:00",
       "date": "2026-12-29",
-      "label": "12/29(화) 장 마감 시세"
+      "label": "12/29(화) 장 마감 시세",
+      "ageBusinessDays": 1,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "450080": {
       "close_price": 33650,
@@ -13981,7 +14455,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-29T15:30:00+09:00",
       "date": "2026-12-29",
-      "label": "12/29(화) 장 마감 시세"
+      "label": "12/29(화) 장 마감 시세",
+      "ageBusinessDays": 1,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "011780": {
       "close_price": 115100,
@@ -13993,7 +14470,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-29T15:30:00+09:00",
       "date": "2026-12-29",
-      "label": "12/29(화) 장 마감 시세"
+      "label": "12/29(화) 장 마감 시세",
+      "ageBusinessDays": 1,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "019210": {
       "close_price": 12560,
@@ -14005,7 +14485,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-29T15:30:00+09:00",
       "date": "2026-12-29",
-      "label": "12/29(화) 장 마감 시세"
+      "label": "12/29(화) 장 마감 시세",
+      "ageBusinessDays": 1,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "114190": {
       "close_price": 10490,
@@ -14017,7 +14500,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "078600": {
       "close_price": 121200,
@@ -14029,7 +14515,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "108860": {
       "close_price": 9410,
@@ -14041,7 +14530,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "282330": {
       "close_price": 143900,
@@ -14053,7 +14545,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "058970": {
       "close_price": 21200,
@@ -14065,7 +14560,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     },
     "047050": {
       "close_price": 58000,
@@ -14077,7 +14575,10 @@ window.KRX_DATA = {
       "session": "close",
       "observed_at": "2026-12-30T15:30:00+09:00",
       "date": "2026-12-30",
-      "label": "12/30(수) 장 마감 시세"
+      "label": "12/30(수) 장 마감 시세",
+      "ageBusinessDays": 0,
+      "maxAgeBusinessDays": 6,
+      "stale": false
     }
   },
   "replacements": [
@@ -15133,5 +15634,128 @@ window.KRX_DATA = {
         "notes": []
       }
     }
+  },
+  "observationLog": {
+    "schemaVersion": "observation-log-v1",
+    "title": "#146 관찰 로그 4건 — 관찰 전용 · 실규칙 미변경",
+    "source": "스윙방 #146 합의(2026-12-26) — bravelog 검토 후보 4건 + #264 사전 등록 기준 확정(2027-01-01 KST · 방장님)",
+    "asOf": "2026-12-30",
+    "usedInCalculation": false,
+    "appliedToRules": false,
+    "preregistration": {
+      "status": "confirmed",
+      "confirmedAtKst": "2027-01-01",
+      "confirmedBy": "방장님",
+      "source": "스윙방 #264 — #146 사전 등록 기준 확정 공지(방장님 승인)",
+      "appliedToRules": false,
+      "note": "관찰 시작 전 사전 등록 기준 확정(2027-01-01 KST · 확정자: 방장님) — 실규칙 미적용 · 관찰 전용 · 확정 후 임의 변경 금지"
+    },
+    "note": "관찰 전용 기록 — 점수·게이트·성적 계산 입력 사용 금지(usedInCalculation=false) · 기존 추천·성적과 합산 금지 · 실규칙 미변경 · 기록 0건은 지어내지 않음",
+    "items": [
+      {
+        "id": "OBS146-1",
+        "key": "badNewsFilter",
+        "name": "OpenDART 악재 공시 필터 — '기준만' vs '기준+필터' 종이장부 병행 기록",
+        "status": "waiting",
+        "statusLabel": "기록 대기(0건) · 정확히 100건 도달 시 1회 판정(중간 판정 금지)",
+        "mode": "ab_parallel_paper_ledger",
+        "arms": [
+          "기준만",
+          "기준+필터"
+        ],
+        "events": 0,
+        "rows": 0,
+        "targetEvents": 100,
+        "verdict": "보류",
+        "verdictRule": "정확히 100건 도달 시 1회 판정(중간 판정 금지)",
+        "verdictNote": "사전 등록 확정(2027-01-01 KST · 확정자: 방장님): 정확히 100건 도달 시 1회 판정(중간 판정 금지) · 제외분 사후 반등 포함 기록 · as-of(filedAt·signalAt 모두 KST 명시) 필수 · LLM 종목 선정 없음",
+        "includesExcludedRebound": true,
+        "requiresAsof": true,
+        "asOfRequiresKst": true,
+        "asOfNote": "filedAt·signalAt 모두 KST 명시 필수 — 시간대 누락 기록은 판정에서 제외",
+        "classificationListVersion": "bad-news-classification-v1@2027-01-01",
+        "classificationListRule": "분류 목록 버전 고정 · 미등재=미분류 · 소급 적용 금지",
+        "classificationListBackfillAllowed": false,
+        "confirmedAtKst": "2027-01-01",
+        "confirmedBy": "방장님",
+        "usedInCalculation": false,
+        "appliedToRules": false
+      },
+      {
+        "id": "OBS146-2",
+        "key": "postExitTracking",
+        "name": "청산 후 가격 추적 (48h / 5·10·15거래일)",
+        "status": "waiting",
+        "statusLabel": "기록 대기(0건) — 관찰 전용",
+        "mode": "observation_only",
+        "windows": [
+          "48h",
+          "5d",
+          "10d",
+          "15d"
+        ],
+        "window48hBasis": "달력시간(KST)",
+        "mfeMaeBasePrice": "청산가",
+        "records": 0,
+        "metrics": [
+          "returnPct",
+          "mfePct",
+          "maePct",
+          "additionalDeclinePct"
+        ],
+        "note": "청산 후 48h(달력시간 KST)·5·10·15거래일 종가 지표 병행 — 수익률·MFE/MAE(기준가 청산가) 기록 · 추가 하락도 동시 기록 · 규칙 입력과 분리",
+        "confirmedAtKst": "2027-01-01",
+        "confirmedBy": "방장님",
+        "usedInCalculation": false,
+        "appliedToRules": false
+      },
+      {
+        "id": "OBS146-3",
+        "key": "consecutiveStopBrake",
+        "name": "연속 손절 브레이크 + 쿨다운 (후보 보관 · 실규칙 미적용)",
+        "status": "candidate_only",
+        "statusLabel": "후보 보관 — 실규칙 미적용 · 발동 0회 = 시험 안 됨",
+        "records": 0,
+        "firedCount": 0,
+        "firedLabel": "발동 0회 = 시험 안 됨",
+        "thresholds": {
+          "consecutiveStops": 3,
+          "cooldownTradingDays": 5
+        },
+        "thresholdsStatus": "confirmed",
+        "thresholdNote": "사전 등록 확정(2027-01-01 KST · 확정자: 방장님): N=3회 연속 손절 · M=5거래일(1주) 쿨다운 · candidate_only · appliedToRules=false 유지 · 발동 0회 = 시험 안 됨 · 실규칙 즉시 적용 비추천(삼중 축소 위험) → 종이장부 절제실험 후보로만 보관",
+        "confirmedAtKst": "2027-01-01",
+        "confirmedBy": "방장님",
+        "usedInCalculation": false,
+        "appliedToRules": false
+      },
+      {
+        "id": "OBS146-4",
+        "key": "kisHygieneChecklist",
+        "name": "KIS 연결 전 보안·전환 위생 체크리스트",
+        "status": "waiting_kis",
+        "statusLabel": "KIS 미연결 — 체크리스트 3항목 전부 미완료(대기)",
+        "connected": false,
+        "checklist": [
+          {
+            "id": "KIS-1",
+            "item": "페이퍼↔모의/실전 전환은 설정 UI 클릭 한 번이 아니라 코드·커밋·게이트 통과로만(클릭 한 번 금지)",
+            "done": false
+          },
+          {
+            "id": "KIS-2",
+            "item": "API 키는 서버 .env 에만 보관 — GitHub 금지 · IP 화이트리스트 · 출금 권한 OFF",
+            "done": false
+          },
+          {
+            "id": "KIS-3",
+            "item": "모의투자 계좌로 페이퍼와 체결 괴리 실측 — 장부 슬리피지 표본 0건 채우기",
+            "done": false
+          }
+        ],
+        "usedInCalculation": false,
+        "appliedToRules": false
+      }
+    ]
   }
 };

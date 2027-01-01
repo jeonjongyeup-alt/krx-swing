@@ -513,6 +513,284 @@ def _hist_close_ref(code, base_date):
         return None
 
 
+# ------------------------------------------------------------------ S01(2027-01-01) 공통 — 기준일 가드 · flow5 · 지수 수급
+QUOTES_MAX_AGE_BDAYS = 6          # quotes 캐시 최고 나이(매매거래일) — 초과 시 stale=true · 계산 입력 사용 금지
+FLOW5_SOURCE = "네이버 금융 종목 추세(외국인·기관 순매수 수량 × 종가 근사)"
+FLOW5_SESSION = "정규장 15:30"
+MORNING_CHECK_REQUIRED_KEYS = ("track", "preOpenObservedAt", "source")
+INDEX_SUPPLY_REQUIRED_KEYS = ("source", "observedAt", "status", "enteredBy", "enteredAt",
+                              "baseDate", "session", "foreigner", "institution", "usedInCalculation")
+# ------------------------------------------------------------------ S02(2027-01-01) — F4 · F6 · #146 관찰 로그
+KRX_FOREIGNER_SOURCE = "KRX 정보데이터시스템 [12008] 투자자별 거래실적(외국인계 = 외국인 + 기타외국인)"
+KRX_FOREIGNER_UNAVAILABLE_NOTE = "KRX [12008] 미연결 — 추정치·0 채움 없이 확인 불가(unavailable)"
+KRX_FOREIGNER_REQUIRED_KEYS = ("source", "asOf", "status", "foreigner", "otherForeigner",
+                                "foreignerTotal", "usedInCalculation")
+KRX_FOREIGNER_STATUSES = ("provisional", "final", "unavailable")
+INDEX_BASIS_TEXT = "원지수 종가 · 배당락 조정 없음 (TR 미사용)"
+INDEX_BASIS_SOURCE = "index_hist.json 원지수 OHLCV (KOSPI/KOSDAQ 일봉)"
+
+
+def _iso_from_ymd(s):
+    s = str(s or "").strip()
+    if re.fullmatch(r"\d{8}", s):
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    m = re.match(r"(\d{4}-\d{2}-\d{2})", s)
+    return m.group(1) if m else ""
+
+
+def _prev_trading_day(date_str):
+    """date_str(YYYY-MM-DD) 의 직전 매매거래일(KRX 휴장·주말 제외)."""
+    try:
+        d = datetime.strptime(str(date_str)[:10], "%Y-%m-%d").date() - timedelta(days=1)
+        for _ in range(40):
+            if _is_trading_day(d):
+                return d.isoformat()
+            d -= timedelta(days=1)
+    except Exception:
+        pass
+    return ""
+
+
+def _business_days_between(d0, d1):
+    """d0(YYYY-MM-DD) 다음날부터 d1(포함)까지 매매거래일 수 — d1<d0/형식오류면 None."""
+    try:
+        a = datetime.strptime(str(d0)[:10], "%Y-%m-%d").date()
+        b = datetime.strptime(str(d1)[:10], "%Y-%m-%d").date()
+    except Exception:
+        return None
+    if b < a:
+        return None
+    n, d = 0, a
+    while d < b:
+        d += timedelta(days=1)
+        if _is_trading_day(d):
+            n += 1
+    return n
+
+
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def normalize_flow5(data):
+    """S01 F3 — flow5 미수신/확인 불가를 0.0 으로 채우지 않고 null + status='unavailable' 로 정규화."""
+    changed = 0
+    base = str(((data or {}).get("meta") or {}).get("baseDate") or "")[:10]
+    for tk in ("A", "B"):
+        for p in ((((data or {}).get("tracks") or {}).get(tk) or {}).get("picks") or []):
+            if not isinstance(p, dict) or "flow5" not in p:
+                continue
+            fl = p.get("flow5") if isinstance(p.get("flow5"), dict) else {}
+            st = str(fl.get("status") or "").lower()
+            asof = str(fl.get("asOf") or "")
+            unavailable = (st == "unavailable" or asof in ("", "확인 불가", "unavailable", "None")
+                           or not (_is_num(fl.get("fr")) and _is_num(fl.get("orq"))))
+            if unavailable:
+                new = {"fr": None, "orq": None, "lastFr": None, "lastOr": None,
+                       "asOf": "확인 불가", "status": "unavailable",
+                       "source": fl.get("source") or FLOW5_SOURCE,
+                       "session": fl.get("session") or FLOW5_SESSION, "baseDate": None}
+            else:
+                bd = _iso_from_ymd(asof) or base
+                new = dict(fl)
+                new["asOf"] = asof
+                new["status"] = st if st in ("provisional", "final") else "provisional"
+                new["source"] = fl.get("source") or FLOW5_SOURCE
+                new["session"] = fl.get("session") or FLOW5_SESSION
+                new["baseDate"] = bd
+                new["fr"] = round(float(fl["fr"]), 1)
+                new["orq"] = round(float(fl["orq"]), 1)
+            if new != fl:
+                p["flow5"] = new
+                changed += 1
+    return {"changed": changed}
+
+
+def _flow5_errors(fl, where):
+    """S01 F3 — flow5 빈칸→0.0 채움 차단 검증."""
+    errs = []
+    if not isinstance(fl, dict):
+        return [f"{where}.flow5 객체 아님"]
+    st = str(fl.get("status") or "").lower()
+    asof = str(fl.get("asOf") or "")
+    if st == "unavailable" or asof in ("확인 불가", "unavailable"):
+        for k in ("fr", "orq", "lastFr", "lastOr"):
+            if fl.get(k) is not None:
+                errs.append(f"{where}.flow5 status=unavailable 인데 {k} 값 존재({fl.get(k)!r}) — 0.0 채움 금지(null만 허용)")
+        if asof not in ("확인 불가", "unavailable"):
+            errs.append(f"{where}.flow5 status=unavailable 인데 asOf 가 확인 불가가 아님: {asof!r}")
+        if st != "unavailable":
+            errs.append(f"{where}.flow5 asOf 확인 불가 인데 status 가 unavailable 이 아님: {st!r}")
+    elif st in ("provisional", "final"):
+        if asof in ("확인 불가", "unavailable") or not _iso_from_ymd(asof):
+            errs.append(f"{where}.flow5 asOf 오류: {asof!r}")
+        for k in ("fr", "orq"):
+            if not _is_num(fl.get(k)):
+                errs.append(f"{where}.flow5 {k} 결측({fl.get(k)!r}) — status={st} 인데 숫자 아님")
+    else:
+        errs.append(f"{where}.flow5 status 오류(또는 누락): {st!r} — provisional|final|unavailable")
+    return errs
+
+
+def _parse_index_supply_sentence(notes):
+    """수기 market.notes 문장에서 코스피·코스닥 외국인/기관 순매수(억)를 추출."""
+    out = {}
+    joined = "\n".join(str(x) for x in (notes or []) if isinstance(x, str))
+    for venue, label in (("KOSPI", "코스피"), ("KOSDAQ", "코스닥")):
+        m = re.search(label + r"\s*외국인\s*([+-]?[\d,]+(?:\.\d+)?)\s*억[^\n]{0,40}?기관\s*([+-]?[\d,]+(?:\.\d+)?)\s*억", joined)
+        if m:
+            try:
+                out[venue] = {"foreigner": float(m.group(1).replace(",", "")),
+                              "institution": float(m.group(2).replace(",", ""))}
+            except ValueError:
+                pass
+    return out
+
+
+def _supply_errors(data):
+    """S01 F5 — 지수 수급 구조화 필드 · 잠정값 계산 입력 금지 · 수기 문장 충돌 검증."""
+    errs = []
+    mk = (data or {}).get("market") if isinstance((data or {}).get("market"), dict) else {}
+    sup = mk.get("indexSupply")
+    if not isinstance(sup, dict):
+        return ["market.indexSupply 구조화 필드 누락"]
+    for k in INDEX_SUPPLY_REQUIRED_KEYS:
+        if k not in sup:
+            errs.append(f"market.indexSupply.{k} 키 누락")
+    if sup.get("status") not in ("provisional", "final"):
+        errs.append(f"market.indexSupply.status 오류: {sup.get('status')!r} (provisional|final)")
+    bd = str(((data.get("meta") or {}).get("baseDate") or ""))[:10]
+    if sup.get("baseDate") and bd and str(sup.get("baseDate"))[:10] != bd:
+        errs.append(f"market.indexSupply.baseDate {sup.get('baseDate')!r} ≠ 기준일 {bd}")
+    if sup.get("session") not in (None, "정규장 15:30"):
+        errs.append(f"market.indexSupply.session 오류: {sup.get('session')!r}")
+    for k in ("foreigner", "institution"):
+        if sup.get(k) is not None and not _is_num(sup.get(k)):
+            errs.append(f"market.indexSupply.{k} 숫자 오류: {sup.get(k)!r}")
+    if sup.get("observedAt") is not None and parse_kst(sup.get("observedAt")) is None:
+        errs.append(f"market.indexSupply.observedAt 형식 오류: {sup.get('observedAt')!r}")
+    if not str(sup.get("enteredBy") or "").strip():
+        errs.append("market.indexSupply.enteredBy 누락(입력자 추적)")
+    if parse_kst(sup.get("enteredAt")) is None:
+        errs.append(f"market.indexSupply.enteredAt 형식 오류: {sup.get('enteredAt')!r}")
+    # #227·#230 합의 가드 — 잠정(provisional) 수급은 게이트·성적 계산 입력에 들어갈 수 없다
+    if sup.get("status") == "provisional" and sup.get("usedInCalculation") is not False:
+        errs.append("market.indexSupply.status=provisional 인데 usedInCalculation 이 False 가 아님 — 잠정 수급은 게이트·성적 계산 입력 금지")
+    if sup.get("status") == "provisional":
+        for path, obj in (("market.kospiRegime", mk.get("kospiRegime")),
+                          ("tracks.B.gate", (((data.get("tracks") or {}).get("B") or {}).get("gate")))):
+            if isinstance(obj, dict) and any("supply" in str(k).lower() for k in obj.keys()):
+                errs.append(f"{path} 에 지수 수급 키 존재 — 수급은 게이트 계산 입력이 아니다")
+    # 수기 문장 ↔ 구조화 필드 충돌 체크
+    parsed = _parse_index_supply_sentence(mk.get("notes") or [])
+    for venue, got in parsed.items():
+        target = sup if venue == "KOSPI" else (sup.get("kosdaq") if isinstance(sup.get("kosdaq"), dict) else {})
+        for k in ("foreigner", "institution"):
+            if target.get(k) is None:
+                errs.append(f"market.indexSupply.{'kosdaq' if venue == 'KOSDAQ' else 'kospi'}.{k} 가 None 인데 수기 문장 값 {got[k]} 과 대조 불가")
+            elif abs(float(target.get(k)) - float(got[k])) > 0.05:
+                errs.append(f"지수 수급 충돌({venue}.{k}): 구조화 {target.get(k)} ≠ 수기 문장 {got[k]}")
+    return errs
+
+
+def default_krx_foreigner_supply(base_date=None):
+    """S02 F4 — KRX [12008] 외국인계 미연결 상태의 정직한 기본값(unavailable · null)."""
+    return {
+        "source": KRX_FOREIGNER_SOURCE,
+        "asOf": None,
+        "status": "unavailable",
+        "foreigner": None,
+        "otherForeigner": None,
+        "foreignerTotal": None,
+        "unit": "억원",
+        "usedInCalculation": False,
+        "requestedBaseDate": base_date,
+        "note": KRX_FOREIGNER_UNAVAILABLE_NOTE,
+    }
+
+
+def normalize_krx_foreigner_supply(data):
+    """S02 F4 — 픽마다 KRX [12008] 외국인계 필드가 없으면 unavailable(null)로 둔다. flow5 는 건드리지 않는다."""
+    changed = 0
+    base = str(((data or {}).get("meta") or {}).get("baseDate") or "")[:10]
+    for tk in ("A", "B"):
+        for p in ((((data or {}).get("tracks") or {}).get(tk) or {}).get("picks") or []):
+            if not isinstance(p, dict):
+                continue
+            if not isinstance(p.get("krxForeignerSupply"), dict):
+                p["krxForeignerSupply"] = default_krx_foreigner_supply(base)
+                changed += 1
+    return {"changed": changed}
+
+
+def _krx_foreigner_errors(kx, where):
+    """S02 F4 — KRX [12008] 외국인계(외국인+기타외국인) 구조·가드 검증.
+
+    · status: provisional | final | unavailable
+    · unavailable 이면 foreigner/otherForeigner/foreignerTotal 모두 null 만 허용(추정치·0 채움 금지)
+    · provisional/final 이면 숫자 3종 + foreignerTotal == foreigner + otherForeigner + asOf(YYYY-MM-DD)
+    · provisional 은 usedInCalculation:false 강제(계산·게이트 입력 금지)
+    """
+    errs = []
+    if not isinstance(kx, dict):
+        return [f"{where}.krxForeignerSupply 구조화 필드 누락/객체 아님"]
+    for k in KRX_FOREIGNER_REQUIRED_KEYS:
+        if k not in kx:
+            errs.append(f"{where}.krxForeignerSupply.{k} 키 누락")
+    if not str(kx.get("source") or "").strip():
+        errs.append(f"{where}.krxForeignerSupply.source 누락")
+    st = str(kx.get("status") or "").lower()
+    if st not in KRX_FOREIGNER_STATUSES:
+        errs.append(f"{where}.krxForeignerSupply.status 오류: {kx.get('status')!r} — provisional|final|unavailable")
+    uic = kx.get("usedInCalculation")
+    if not isinstance(uic, bool):
+        errs.append(f"{where}.krxForeignerSupply.usedInCalculation 은 bool 이어야 함: {uic!r}")
+    if st == "unavailable":
+        for k in ("foreigner", "otherForeigner", "foreignerTotal"):
+            if kx.get(k) is not None:
+                errs.append(f"{where}.krxForeignerSupply status=unavailable 인데 {k} 값 존재({kx.get(k)!r}) — 추정치·0 채움 금지(null만 허용)")
+        if uic is not False:
+            errs.append(f"{where}.krxForeignerSupply status=unavailable 인데 usedInCalculation 이 false 가 아님")
+    elif st in ("provisional", "final"):
+        asof = str(kx.get("asOf") or "")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", asof):
+            errs.append(f"{where}.krxForeignerSupply.asOf 오류(YYYY-MM-DD): {asof!r}")
+        num_ok = True
+        for k in ("foreigner", "otherForeigner", "foreignerTotal"):
+            if not _is_num(kx.get(k)):
+                errs.append(f"{where}.krxForeignerSupply.{k} 숫자 결측/오류: {kx.get(k)!r} — status={st}")
+                num_ok = False
+        if num_ok and abs((float(kx["foreigner"]) + float(kx["otherForeigner"])) - float(kx["foreignerTotal"])) > 1e-6:
+            errs.append(f"{where}.krxForeignerSupply.foreignerTotal({kx.get('foreignerTotal')}) ≠ foreigner+otherForeigner({float(kx['foreigner']) + float(kx['otherForeigner'])})")
+        if st == "provisional" and uic is not False:
+            errs.append(f"{where}.krxForeignerSupply.status=provisional 인데 usedInCalculation 이 False 가 아님 — 잠정 수급은 계산·게이트 입력 금지")
+    return errs
+
+
+def _index_basis_errors(data):
+    """S02 F6 — 지수 기준 문안(원지수 종가 · 배당락 조정 없음 (TR 미사용)) 검증."""
+    errs = []
+    mk = (data or {}).get("market") if isinstance((data or {}).get("market"), dict) else {}
+    ib = mk.get("indexBasis")
+    if not isinstance(ib, dict):
+        return ["market.indexBasis 기준 문안 누락"]
+    if ib.get("text") != INDEX_BASIS_TEXT:
+        errs.append(f"market.indexBasis.text 오류: {ib.get('text')!r} — '{INDEX_BASIS_TEXT}' 이어야 함")
+    if ib.get("totalReturn") is not False:
+        errs.append("market.indexBasis.totalReturn 은 false(TR 미사용)여야 함")
+    if ib.get("dividendAdjusted") is not False:
+        errs.append("market.indexBasis.dividendAdjusted 는 false(배당락 조정 없음)여야 함")
+    if not str(ib.get("source") or "").strip():
+        errs.append("market.indexBasis.source 누락")
+    return errs
+
+
+def _observation_log_errors(data):
+    """S02 #146 — 관찰 로그 4건 요약 구조(data.observationLog) 검증."""
+    import observation_log as ol  # noqa: E402 (지연 import — 순환 참조 방지)
+    return ol.summary_errors((data or {}).get("observationLog"))
+
+
 def validate_snapshot(data, now=None):
     """공개 전 스냅샷 검증 — 오류 메시지 목록(빈 목록이면 통과)."""
     errs = []
@@ -631,8 +909,35 @@ def validate_snapshot(data, now=None):
                 if not isinstance(el, dict) or el.get("status") not in ("통과", "제외", "확인 불가"):
                     errs.append(f"tracks.{tk}.picks[{i}] eligibility 형식 오류")
 
+    # S01 F3 — flow5 빈칸→0.0 채움 차단 검증 (flow5 가 있는 픽 전부)
+    if isinstance(tracks, dict):
+        for tk in ("A", "B"):
+            for i, p in enumerate(((tracks.get(tk) or {}).get("picks") or [])):
+                if isinstance(p, dict) and "flow5" in p:
+                    errs += _flow5_errors(p.get("flow5"), f"tracks.{tk}.picks[{i}]")
+    # S01 F5 — 지수 수급 구조화 필드 + 잠정값 계산 입력 금지 + 수기 문장 충돌
+    errs += _supply_errors(data)
+    # S02 F4 — KRX [12008] 외국인계 수급 구조화 필드(픽 전부 · flow5 와 별도) + 잠정·미연결 가드
+    if isinstance(tracks, dict):
+        for tk in ("A", "B"):
+            for i, p in enumerate(((tracks.get(tk) or {}).get("picks") or [])):
+                if isinstance(p, dict):
+                    errs += _krx_foreigner_errors(p.get("krxForeignerSupply"), f"tracks.{tk}.picks[{i}]")
+    # S02 F6 — 지수 기준 문안(원지수 종가 · 배당락 조정 없음 (TR 미사용))
+    errs += _index_basis_errors(data)
+    # S02 #146 — 관찰 로그 4건 구조·가드(관찰 전용 · 실규칙 미변경 · 계산 입력 금지)
+    errs += _observation_log_errors(data)
+
     mo = data.get("morning")
     if isinstance(mo, dict):
+        # S01 F1 — morning.sessionDate(기준 거래일) 필수, lastRun 날짜와 일치해야 한다
+        msd = str(mo.get("sessionDate") or "")[:10]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", msd):
+            errs.append(f"morning.sessionDate 누락/형식 오류: {mo.get('sessionDate')!r}")
+        else:
+            derived = _morning_date(mo, data)
+            if derived and msd != derived:
+                errs.append(f"morning.sessionDate {msd} ≠ lastRun 기준 거래일 {derived}")
         # 08:52 예상체결가 로그(checks)와 09:02 확정 시초가 로그(open902)를 섞지 않는다
         checks = mo.get("checks")
         if checks is not None and not isinstance(checks, list):
@@ -642,8 +947,16 @@ def validate_snapshot(data, now=None):
                 if not isinstance(c, dict):
                     errs.append(f"morning.checks[{i}] 객체 아님")
                     continue
+                # S01 F2 — preOpenObservedAt·source·track 키 존재 검사(null 허용, 키 누락 금지)
+                for rk in MORNING_CHECK_REQUIRED_KEYS:
+                    if rk not in c:
+                        errs.append(f"morning.checks[{i}] 메타 키 누락: {rk} (null 이어도 키는 있어야 함)")
+                if "track" in c and c.get("track") not in (None, "A", "B", "A+B"):
+                    errs.append(f"morning.checks[{i}] track 값 오류: {c.get('track')!r}")
                 stt = c.get("preOpenStatus")
-                if stt == "unavailable":
+                if stt is None:
+                    errs.append(f"morning.checks[{i}] preOpenStatus 누락")
+                elif stt == "unavailable":
                     if c.get("preOpen") not in (None, 0, ""):
                         errs.append(f"morning.checks[{i}] unavailable 인데 preOpen 값 존재(대체값 금지)")
                     if str(c.get("verdictA") or "") != "확인 불가" or str(c.get("verdictB") or "") != "확인 불가":
@@ -653,6 +966,11 @@ def validate_snapshot(data, now=None):
                         errs.append(f"morning.checks[{i}] preOpen 오류")
                 elif stt is not None:
                     errs.append(f"morning.checks[{i}] preOpenStatus 오류: {stt!r}")
+                # S01 C5 — 수치 4필드(출처·기준일·세션·잠정/확정) 존재
+                if not str(c.get("source") or "").strip() and stt == "ok":
+                    errs.append(f"morning.checks[{i}] source 누락(예상체결가 수치 출처 필요)")
+                if c.get("baseDate") not in (None, msd) and msd:
+                    errs.append(f"morning.checks[{i}] baseDate {c.get('baseDate')!r} ≠ morning.sessionDate {msd}")
         o902 = mo.get("open902")
         if o902 is not None:
             if not isinstance(o902, list):
@@ -661,7 +979,20 @@ def validate_snapshot(data, now=None):
                 for i, c in enumerate(o902):
                     if not isinstance(c, dict):
                         errs.append(f"morning.open902[{i}] 객체 아님")
-                    elif c.get("kind") != "open_0902":
+                        continue
+                    # S01 F1 — sessionDate 필수 + morning.sessionDate 와 비교(미래 세션 금지 · 불일치는 직전 거래일 라벨 필수)
+                    sd = str(c.get("sessionDate") or "")[:10]
+                    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", sd):
+                        errs.append(f"morning.open902[{i}] sessionDate 누락/형식 오류: {c.get('sessionDate')!r}")
+                    elif msd and sd > msd:
+                        errs.append(f"morning.open902[{i}] sessionDate {sd} 가 morning.sessionDate {msd} 이후 — 미래 세션 금지")
+                    elif msd:
+                        role = "current" if sd == msd else "prior"
+                        if c.get("sessionRole") not in (None, role):
+                            errs.append(f"morning.open902[{i}] sessionRole {c.get('sessionRole')!r} ≠ sessionDate 기준 {role}")
+                        if role == "prior" and not re.search(r"직전 거래일\(" + re.escape(sd) + r"\)", str(c.get("label") or "")):
+                            errs.append(f"morning.open902[{i}] 직전 거래일 라벨 누락: {c.get('label')!r}")
+                    if c.get("kind") != "open_0902":
                         errs.append(f"morning.open902[{i}] kind 는 open_0902 여야 합니다")
                     elif _price_num(c.get("open")) is None:
                         errs.append(f"morning.open902[{i}] open 오류")
@@ -1372,6 +1703,17 @@ def rebuild_quotes_detail(data):
             e["intraday_blocked"] = True
         _recompute_quote_rep(e)
 
+    # S01 C6 — 캐시(quotes) 나이 규칙: 기준일 대비 경과 매매거래일 기록, QUOTES_MAX_AGE_BDAYS(6) 초과 시 stale=true
+    #   stale 캐시는 대표 시세로 쓰지 않고(계산 입력 금지), 화면에는 '낡은 캐시' 표시만 남긴다.
+    for e in quotes.values():
+        qd = str(e.get("date") or e.get("close_date") or "")[:10]
+        age = _business_days_between(qd, base) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", qd) else None
+        e["ageBusinessDays"] = age
+        e["maxAgeBusinessDays"] = QUOTES_MAX_AGE_BDAYS
+        e["stale"] = bool(age is not None and age > QUOTES_MAX_AGE_BDAYS)
+        if e["stale"]:
+            e["staleReason"] = f"캐시 나이 {age}거래일 > 최대 {QUOTES_MAX_AGE_BDAYS}거래일 — 대표 시세·계산 입력 사용 금지(낡은 캐시)"
+
     after = {c: json.dumps(q, ensure_ascii=False, sort_keys=True) for c, q in quotes.items()}
     changed_codes = sorted(c for c in quotes if before.get(c) != after.get(c))
     data["quotes"] = quotes
@@ -1477,6 +1819,10 @@ def normalize_morning(data, now=None):
       preOpen=None · gapPct=None · 판정 '확인 불가'로 남기고, 시초가·전일 종가로 대체하지 않는다.
     · 확정 시초가 항목은 morning.open902 로 분리(합치지 않음)하고 **실제 관측 시각(09:02 / 10:00)을 보존**한다.
     · 이동된 항목은 checks(unavailable)에 남기지 않는다 — 이중 카운트 제거.
+    · S01 F1(2027-01-01): morning.sessionDate(기준 거래일) 필수 · open902 각 행에 sessionDate 부여.
+      sessionDate 가 morning.sessionDate 와 다르면 sessionRole='prior' + label '직전 거래일(YYYY-MM-DD) HH:MM' 로 분리한다(값 보존).
+      개장 전(08:52) 실행에서 sessionDate 없는 구버전 행은 구조적으로 직전 거래일 값이므로 직전 매매거래일로 격리한다.
+    · S01 F2: checks 각 행에 track·preOpenObservedAt·source·baseDate·session 키가 없으면 null/기본값으로라도 존재하게 한다(검증은 키 존재를 요구).
     """
     mo = data.get("morning")
     if not isinstance(mo, dict):
@@ -1484,9 +1830,32 @@ def normalize_morning(data, now=None):
     sdate = _morning_date(mo, data)
     open_hhmm = _open_time_for(sdate)
     default_obs = _default_open_obs(sdate)
+    run_dt = parse_kst(mo.get("lastRun"))
+    run_hhmm = run_dt.strftime("%H:%M") if run_dt else None
+    _run_m, _open_m = _hhmm_minutes(run_hhmm), _hhmm_minutes(open_hhmm)
+    pre_open_run = bool(_run_m is not None and _open_m is not None and _run_m < _open_m)
+    prev_day = _prev_trading_day(sdate) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(sdate or "")) else ""
+    mo["sessionDate"] = sdate
+    if mo.get("postReview"):
+        mo.setdefault("postReviewMeta", {
+            "source": "네이버 금융 분봉 1분 15:30",
+            "baseDate": str((data.get("meta") or {}).get("baseDate") or sdate)[:10],
+            "session": "정규장 15:30", "status": "final"})
     checks = [c for c in (mo.get("checks") or []) if isinstance(c, dict)] if isinstance(mo.get("checks"), list) else []
     open902 = [c for c in (mo.get("open902") or []) if isinstance(c, dict)] if isinstance(mo.get("open902"), list) else []
     out, moved, unavail = [], 0, 0
+
+    def _ensure_check_keys(nc, is_ok):
+        if "track" not in nc:
+            nc["track"] = None
+        if "preOpenObservedAt" not in nc:
+            nc["preOpenObservedAt"] = None
+        if "source" not in nc:
+            nc["source"] = None
+        nc.setdefault("baseDate", sdate)
+        nc.setdefault("session", "08:52 동시호가(개장 전)")
+        return nc
+
     for c in checks:
         ok, why, is_open = _preopen_check(c, sdate)
         if ok:
@@ -1496,7 +1865,7 @@ def normalize_morning(data, now=None):
                 nc["preOpenObservedAt"] = "미기재"
             nc.setdefault("source", "동시호가 예상체결")
             nc["preOpen"] = _price_num(c.get("preOpen"))
-            out.append(nc)
+            out.append(_ensure_check_keys(nc, True))
             continue
         if is_open:
             moved += 1
@@ -1506,9 +1875,11 @@ def normalize_morning(data, now=None):
                                   c.get("source"), c.get("openTime")) or default_obs
             src0 = str(c.get("source") or "").strip()
             src_out = src0 if re.search(r"시초가", src0) else f"확정 시초가({obs_t})"
-            o = {k: c.get(k) for k in ("name", "code", "verdictA", "verdictB", "note") if c.get(k) is not None}
+            o = {k: c.get(k) for k in ("name", "code", "track", "verdictA", "verdictB", "note") if c.get(k) is not None}
             o.update(kind="open_0902", source=src_out, openObservedAt=obs_t, openTime=open_hhmm,
-                     prevClose=prev, open=op, gapPct=(round((op / prev - 1) * 100, 2) if (op and prev) else None))
+                     prevClose=prev, open=op, gapPct=(round((op / prev - 1) * 100, 2) if (op and prev) else None),
+                     sessionDate=sdate, sessionRole="current", status="final", session="정규장 시초가",
+                     baseDate=sdate, label=f"오늘 시초가({obs_t})")
             if not o.get("note"):
                 o["note"] = f"확정 시초가({obs_t} 관측 · 개장 {open_hhmm})"
             open902.append(o)
@@ -1525,7 +1896,7 @@ def normalize_morning(data, now=None):
                            "", base_note).strip(" ·")
         nc["note"] = ((base_note + " · ") if base_note else "") + \
             f"08:52 예상체결가 미수신({why}) — 시초가·전일 종가로 대체하지 않음"
-        out.append(nc)
+        out.append(_ensure_check_keys(nc, False))
         unavail += 1
     mo["checks"] = out
     if open902:
@@ -1539,6 +1910,20 @@ def normalize_morning(data, now=None):
                 o["openTime"] = open_hhmm
             if isinstance(o.get("open"), str):
                 o["open"] = _price_num(o.get("open"))
+            # S01 F1 — sessionDate 필수 · 오늘 세션과 불일치하면 '직전 거래일' 라벨 분리(값 보존)
+            sd = str(o.get("sessionDate") or "")[:10]
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", sd):
+                sd = prev_day if (pre_open_run and prev_day) else sdate
+            o["sessionDate"] = sd
+            o.setdefault("status", "final")
+            o.setdefault("session", "정규장 시초가")
+            o.setdefault("baseDate", sd)
+            if sdate and sd == sdate:
+                o["sessionRole"] = "current"
+                o.setdefault("label", f"오늘 시초가({ot})")
+            else:
+                o["sessionRole"] = "prior"
+                o["label"] = f"직전 거래일({sd}) {ot}"
         mo["open902"] = open902
     elif "open902" in mo:
         mo.pop("open902", None)
@@ -2864,6 +3249,10 @@ def main():
         warnings.append(f"08:52 예상체결가 미수신 {morn_comp['unavailable']}종목 — 확인 불가(시초가·전일 종가로 대체하지 않음)")
     if morn_comp.get("moved"):
         warnings.append(f"확정 시초가 항목 {morn_comp['moved']}건을 morning.open902 로 분리(실제 관측 시각 보존 · 08:52 로그와 섞지 않음)")
+    # 3c) S01 F3 — flow5 미수신/확인 불가를 0.0 이 아닌 null + status='unavailable' 로 정규화
+    components["flow5"] = normalize_flow5(data)
+    # 3d) S02 F4 — KRX [12008] 외국인계 구조화 필드가 없으면 unavailable(null) 기본값(추정치·0 채움 금지)
+    components["krxForeignerSupply"] = normalize_krx_foreigner_supply(data)
 
     # 4) 일봉 차트
     charts_comp = {"skipped": bool(no_charts), "changed": 0, "failed": 0}

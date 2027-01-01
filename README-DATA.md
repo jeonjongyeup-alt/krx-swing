@@ -906,3 +906,105 @@ git -C tmp/stock-deploy push origin main
 - `tools/verify_all.py` **G1~G14 (gates-14) 14/14 PASS · STALE 0** · G8 에 reconcile PASS 추가
 - `tests/test_g11_g14.py` 38/38 (신규) · `test_pipeline.py` 108/108 · `test_minute_regular.py` 17/17 · `test_gates.py` 48/48 · `test_patch_7.py` 43/43
 - `tests/verify_1225_sync.py` 338/338 · `tests/verify_1226_banner.py` 277/277 · `tests/verify_1226_g150_labels.py` 48/48 (신규 · 웹/개인/공유)
+
+---
+
+## 21) S01(2027-01-01) — 기준일 가드 · 수치 메타 · 재계산 게이트 G15~G17 · 아침 서브셋
+
+### F1 open902 기준일(`sessionDate`) 가드
+- `morning.sessionDate` = `morning.lastRun` 날짜(아침 점검이 가리키는 기준 거래일). `morning.open902[]` 각 행에 `sessionDate` · `sessionRole`(`current`/`prior`) · `label` 을 기록합니다.
+- `sessionDate == morning.sessionDate` 인 행만 '오늘 시초가(09:02)'입니다. 다르면(과거 거래일) **값을 비우거나 지우지 않고** `sessionRole="prior"` · `label="직전 거래일(YYYY-MM-DD) 09:02"` 로 분리합니다.
+- 08:52 실행(개장 전)의 open902 는 구조적으로 전일 값입니다(r28). r29(12/31 07:23 복구, 기준일 12/30)에 남아 있던 12/29 값 10건은 `sessionDate="2026-12-29"` · `prior` 로 격리했습니다. r27의 같은 날 값 10건은 `current` 입니다.
+- 프런트: `morningSessionDate()` · `open902IsToday()` · `open902Label()` 로 아코디언 라벨과 `#open902Card` 제목을 분기합니다(불일치 → "직전 거래일(YYYY-MM-DD) 09:02 · 과거 로그", "오늘 시초가" 금지).
+- `open902`는 **표시 전용**(진입가·점수·성적 계산 입력 0건)입니다.
+
+### F2 morning.checks 메타 키
+- 각 checks 행에 `track` · `preOpenObservedAt` · `source` 키가 반드시 있어야 합니다(null 값 허용, 키 누락 금지). `baseDate` · `session` 도 기록합니다. `normalize_morning` 은 키가 없으면 null 로라도 존재하게 하고, `validate_snapshot` · `verify_all` G16 은 키 누락을 실패로 처리합니다(r27·r28·r29 + 배포본 검사).
+
+### F3 flow5 미수신 — `null` + `status:"unavailable"`
+- `flow5 = {fr, orq, lastFr, lastOr, asOf, status, source, session, baseDate}`. 확인 불가·미수신이면 숫자 0.0 대신 `fr/orq/lastFr/lastOr = null` · `asOf:"확인 불가"` · `status:"unavailable"`; 숫자 값은 `status:"provisional"`(근사치). `normalize_flow5` 가 강제하고, `validate_snapshot` 은 `unavailable` 인데 숫자가 있으면(0.0 포함) 거부합니다.
+- 소비 코드: `build_payload_*.py::_flow5_txt` 은 `status/asOf` 를 읽고, UI `flow5View(fl)` 는 `unavailable`/`확인 불가`/null 이면 `"확인 불가"` 를 렌더합니다(0으로 렌더 금지 · `수급(최근 5거래일)` 행).
+
+### F5 지수 수급 구조화 — `market.indexSupply`
+- 필드: `source · observedAt · status("provisional"|"final") · enteredBy · enteredAt · baseDate · session("정규장 15:30") · unit · foreigner · institution · individual · usedInCalculation · kosdaq{...}`.
+- 12/30 값은 수기 문장 인용 잠정치: KOSPI 외국인 −2,460억·기관 −9,193억 · KOSDAQ 외국인 +801억·기관 +2,134억 `status:"provisional"` · `observedAt:null`(원 조회시각 미기록) · `usedInCalculation:false`.
+- **잠정 가드**: `status=="provisional"` 이면 `usedInCalculation` 은 반드시 `false` 여야 하고, `market.kospiRegime`·`tracks.B.gate` 등 게이트/점수/성적 입력에 수급 키가 있으면 거부합니다(#227·#230 합의). 수기 `market.notes` 문장과 구조화 값이 0.05억 초과로 다르면 충돌로 실패합니다.
+
+### F7 재계산 게이트 G15~G17 (`verify_all.py` · `gates-17`)
+- **G15**: 내부 `work/quant/data/index_hist.json`(원지수 종가 · 배당락 조정 없음)로 KOSPI 20SMA 를 재계산해 게시값과 0.01p 이내 일치 확인(외부 API 미사용 · fail-closed 보호). 코스닥 20SMA·종가, `above20Sma`·`diffPct`, `tracks.B.gate` 일치, `market.indexSupply` 구조화·잠정 가드·수기 문장 대조 포함.
+- **G16(내부 일관성 · 로컬 정규장 15:30 재확인)**: 픽 10종 `close` 가 `minute_1530` 인지 — `priceSource.tag/date`, `hist_source` minute_1530 목록(폴백·봉없음 목록 미포함), hist 종가, 로컬 `minute_regular/{code}.json` 15:30 봉 가격 `last_hm=="1530"` 일치를 재확인. 외부 KRX 확정 소스 미연결 시 범위를 **"로컬 정규장 15:30 재확인"**으로 정직 표기. 외부 공공데이터포털 `clpr` 연결 시에도 **종가만 대조하고 거래량·거래대금은 비교 제외**(전 세션 합산).
+- **G17**: 픽 10종 점수 입력 결측 0(`factors`·`ind` null 없음), `score = a1+a2+a3+a4` = `ranked_1230.json` = `factors·volume` 재계산 일치, **44~46점 구간 10종목 전수 재계산 일치**. 수급(`flow5`)·잠정 `indexSupply` 는 입력에 없음. **거래대금 세션 정의**: `tval20 = 20거래일 종가×거래량 평균`이며 최근 10거래일은 정규장 `minute_1530` 거래량, 이전 10거래일은 네이버 일봉(시간외 포함) 거래량 — 혼합이므로 공공데이터포털의 전 세션 합산 거래대금과 직접 비교하지 않는다.
+
+### F8 아침(08:52) 서브셋 · 로그 보존
+- `verify_all.py --profile morning` = G11(원천-파생 신선도)·G14(수집 heartbeat)를 제외한 **15게이트 서브셋**(G1~G10·G12·G13·G15~G17). 이유: 두 게이트는 기준일 15:30 종가 확정·그날 수집 완료를 전제로 하므로 08:52 아침에는 구조적으로 STALE 이 될 수 있음. 종가 확정 후 `--profile full`(17게이트)로 다시 검증합니다.
+- `--log-dir DIR`: 요약+게이트별 결과를 `verify_all_<profile>_<UTC>_<gateRunId>.log/.json` 으로 보존(gateRunId·타임스탬프·exit code 포함). 아침·저녁 action.md 가 이 명령을 호출합니다.
+
+### C6 quotes 캐시 최고 나이 규칙
+- quotes 각 항목에 `ageBusinessDays`(기준일 대비 경과 매매거래일) · `maxAgeBusinessDays`(6) · `stale` 을 기록합니다. **6거래일 초과(stale=true)** 캐시는 대표 시세·수익률·점수·성적 계산 입력으로 쓰지 않고 '낡은 캐시' 경고만 표시합니다. 기준일 당일 종가는 나이 0, 12/30 기준 최고 나이 6거래일(경계값 허용)·초과 0건입니다. 같은 규칙을 `meta.quotesCachePolicy` 에 요약합니다.
+
+### 12/30 `minute_1530` 폴백 3건 · 봉없음 5건 (상세 표는 S01 증거 패키지)
+- 폴백 3(000490 대동 · 020560 아시아나항공 · 348370 엔켐): 거래정지(무거래)로 분봉 15:30 봉이 없어 `daily_afterhours_fallback` — 기존 일봉 값 그대로(종가 3,790 / 8,550 / 6,710 · 거래량 0 · O/H/L 0).
+- 봉없음 5(000157 두산2우B · 052400 코나아이 · 087010 펩트론 · 261780 아리바이오랩 · 377450 리파인): 분봉이 15:15~15:19 에 끊겨 15:30 봉이 없으므로 `minute_incomplete` — 덮지 않고 기존 일봉(시간외 포함) 값을 유지.
+- 정본 확정종가 재확인은 2027-01-04(월) 13:00 이후 공공데이터포털 `clpr` 로 한다(12/30분 미게시).
+
+---
+
+## 23) S02(2027-01-01) — 배당락 기준 문안(F6) · KRX [12008] 외국인계 구조화(F4) · #146 관찰 로그 4건 · 표기 보완
+
+### F6 — 지수 20SMA 기준 문안: `원지수 종가 · 배당락 조정 없음` (TR 미사용)
+- `data.json` `market.indexBasis = { text: "원지수 종가 · 배당락 조정 없음 (TR 미사용)", source: "index_hist.json 원지수 OHLCV (KOSPI/KOSDAQ 일봉)", totalReturn: false, dividendAdjusted: false, note }`.
+- 정본 문서(`documents/krx-swing/TRUTH.md` §3)와 보드 UI 안내 문구에 같은 기준을 명시합니다 — `app.js` `indexBasisText()` · `regimeGateHtml()` 의 `지수 기준: …` 줄 · `#marketBox` 의 `#indexBasisNote` 줄 · 검사 기준 `regimeGate` 설명.
+- `validate_snapshot` 과 `verify_all` **G15** 가 문안·`totalReturn:false`·`dividendAdjusted:false` 를 검사합니다(문구·플래그가 바뀌면 FAIL). `index_hist.json` 은 조정 계수·TR 필드가 없는 원지수 OHLCV 그대로입니다.
+
+### F4 — KRX [12008] 외국인계(외국인 + 기타외국인) 수급 구조화 준비
+- 기존 `picks[].flow5`(네이버 종목 추세 근사치 · `provisional`)는 **그대로 유지**하고, 별도 필드 `picks[].krxForeignerSupply` 를 추가했습니다.
+  - 스키마: `{ source, asOf, status: "provisional"|"final"|"unavailable", foreigner, otherForeigner, foreignerTotal, unit: "억원", usedInCalculation, requestedBaseDate, note }`
+  - 현재 KRX [12008] 미연결 → 픽 10/10 **`status:"unavailable"` · `asOf:null` · `foreigner/otherForeigner/foreignerTotal = null` · `usedInCalculation:false`** (추정치·0 채움 없음).
+- 입력 검증 가드(`update_data._krx_foreigner_errors` · `normalize_krx_foreigner_supply` · `verify_all` G17):
+  - `unavailable` 인데 숫자(0.0 포함)가 있으면 거부(null만 허용)
+  - `provisional`/`final` 이면 숫자 3종 + `foreignerTotal == foreigner + otherForeigner` + `asOf(YYYY-MM-DD)` 필수
+  - `provisional` 은 `usedInCalculation:false` 강제(계산·게이트 입력 금지), `usedInCalculation:true` 자체를 거부
+  - 점수 입력은 `factors·volume` 만(G17 기존 재계산 유지) · 게이트(`market.kospiRegime`·`tracks.B.gate`)에 KRX 외국인계 키 금지
+- UI: 종목 아코디언에 `KRX 외국인계(12008)` 행을 추가 — `unavailable` 이면 `확인 불가 — KRX [12008] 미연결(추정치 없음)`, `provisional` 이면 값 + `잠정 · 계산 미입력` 표기.
+- 생성기: `work/quant/build_payload_1230.py` 의 `KRX_FOREIGNER_UNAVAILABLE` (미연결 기본값), 정적 마이그레이션 `tools/migrate_s02.py`.
+
+### #146 관찰 로그 4건 — 관찰 전용 · 실규칙 미변경 · 계산 입력 미사용
+- `work/quant/data/observation_log.jsonl`(append-only JSONL · 현재 **0건 / 0바이트**, 가짜 기록 없음) + `data.json` `observationLog` 요약 구조 + `tools/observation_log.py` + `tools/migrate_s02.py`.
+- 4건(정본 문안 `TRUTH.md` §9 · `bravelog-full-review-2026-12-26.md` §4):
+  1. `badNewsFilter` — OpenDART 악재 공시 필터: `기준만` vs `기준+필터` 종이장부 병행 기록 · `arms:["기준만","기준+필터"]` · 제외분 사후 반등 포함 · 사건 100건 안팎 전 판정 보류(정확한 임계는 합의에 없어 `미확인` 병기) · 공시 as-of(`filedAt ≤ signalAt`) 검증 · `events:0` · `verdict:"보류"`.
+  2. `postExitTracking` — 청산 후 가격 추적(`48h / 5·10·15거래일`): 관찰 전용 · `windows:["48h","5d","10d","15d"]` · 지표 `returnPct·mfePct·maePct·additionalDeclinePct`(추가 하락 동시 기록) · 규칙 입력과 분리 · `records:0`.
+  3. `consecutiveStopBrake` — 연속 손절 브레이크 + 쿨다운: **후보 보관만**(`status:"candidate_only"` · `appliedToRules:false`) · 임계 N·M 은 결과 보기 전 고정(아직 정해지지 않아 `null`·`미확인`) · `firedCount:0` → **`발동 0회 = 시험 안 됨`**.
+  4. `kisHygieneChecklist` — KIS 연결 전 보안·전환 위생 체크리스트 3항목: ① 페이퍼↔모의/실전 전환은 설정 UI 클릭이 아니라 코드·커밋·게이트 통과로만 ② API 키는 서버 `.env` 에만 · GitHub 금지 · IP 화이트리스트 · 출금 권한 OFF ③ 모의투자 계좌로 페이퍼와 체결 괴리 실측(장부 슬리피지 표본 0건 채우기). 현재 `connected:false` · 3항목 전부 `done:false`(KIS 미연결 대기).
+- 검증·표시: `validate_snapshot`·`verify_all` **G8**(요약 구조·기록 파일 실측 개수 일치·관찰 전용/실규칙 미변경) · **G17**(관찰 로그 계산 입력 미사용 `usedInCalculation:false`) · UI 「연구 현황」 탭 `#observationLogCard`/`#observationLogBox` (`app.js renderObservationLog()`). 집계 수치는 기록 파일 실측에서만 계산합니다(지어낸 숫자 차단).
+
+### 보완 표기 (@인스팅트 #252 · @뮤즈 #253 수용)
+- **G16** 이름/설명을 **`픽 종목 종가 minute_1530 내부 일관성(로컬 정규장 15:30 재확인) · 메타 일치 (거래량·거래대금 제외 · morning 메타 키 존재)`** 로 정정했습니다(외부 KRX 확정 소스 미연결 범위를 '내부 일관성'으로 정확히 표기).
+- **C5 기준표** 표기: **키 존재 100%(188/188) / 값 유효 1건 미확인(`indexSupply.observedAt = null`)** — `indexSupply` 188개 필드는 모드 존재하나 원 조회시각 1건은 값 `null`(미확인)로 병기합니다. (S01 잔여 4건은 S02 로 해결되지 않았으며 분리 유지: C1 3회 연속 · C4 아침 3거래일 연속 · C3 9종목 외부 정본 · C5 `indexSupply.observedAt = null`.)
+
+### `test_pipeline.py` 1건 원인 · 수정
+- `test_validate_rejects_missing_banner_and_old_role` 의 마지막 단언(`d4["tracks"]["B"]["entryBlocked"]=True` → `entryBlocked 불일치` 오류 기대)이 `False is not true` 로 실패한 원인은 **검증 버그가 아니라 테스트가 라이브 데이터 방향을 가정한 구버전 기대값**이었습니다. 12/29 까지는 KOSPI 20SMA **상회**(`above20Sma:true` → `entryBlocked:false`)여서 `True` 가 불일치였지만, 기준일 12/30 r29 는 **하회**(`above20Sma:false` → `entryBlocked:true`)라 `True` 가 정상 일치가 됐습니다.
+- `validate_snapshot` 은 `bool(entryBlocked) != gateBlocked` 를 정확히 검사합니다. 테스트는 게이트 '상회(진입 허용)' 상태를 합성해 불일치(상회+True / 하회+False) 양방향을 검사하도록 데이터 방향과 무관하게 고쳤습니다(검증 규칙 자체는 변경 없음).
+
+### 검증
+- `verify_all --profile full`: **G1~G17 17/17 PASS · STALE 0 · exit 0** (`gates-17` 그대로, 게이트 수 17 유지)
+- `verify_all --profile morning`: **15/15 PASS · STALE 0 · exit 0**
+- `tests/test_s02_fixes.py` (신규) · `test_s01_fixes.py` 17/17 · `test_gates.py` 48/48 · `test_minute_regular.py` 17/17
+- UI headless(Chromium 390×844): F4 KRX 외국인계 `확인 불가`, F6 기준 문안, #146 관찰 로그 카드 표시 · 콘솔 오류 0건
+
+---
+
+## 24) S04(2027-01-01) — #146 사전 등록 메타 확정 반영 · SHADOW-001 v3 읽기 전용 감사
+
+### #146 방장님 확정 사전 등록 메타 (`2027-01-01 KST` · 확정자: `방장님` · 스윙방 #264)
+- `data.json` `observationLog.preregistration = { status:"confirmed", confirmedAtKst:"2027-01-01", confirmedBy:"방장님", appliedToRules:false, source, note }` — 관찰 시작 전 고정(사후 변경 금지) · 실규칙 미적용 · 기록 0건 유지.
+- `OBS146-1` `badNewsFilter`: `targetEvents:100` · `verdictRule:"정확히 100건 도달 시 1회 판정(중간 판정 금지)"` · `asOfRequiresKst:true`(filedAt·signalAt 모두 KST 명시 필수, 시간대 누락 기록은 판정 제외) · `classificationListVersion:"bad-news-classification-v1@2027-01-01"` · `classificationListRule:"분류 목록 버전 고정 · 미등재=미분류 · 소급 적용 금지"` · `classificationListBackfillAllowed:false`.
+- `OBS146-2` `postExitTracking`: `window48hBasis:"달력시간(KST)"` · `mfeMaeBasePrice:"청산가"` (+ 5·10·15거래일 종가 지표 병행).
+- `OBS146-3` `consecutiveStopBrake`: `thresholds:{"consecutiveStops":3,"cooldownTradingDays":5}` · `thresholdsStatus:"confirmed"` · `status:"candidate_only"` · `appliedToRules:false` · `firedCount:0` → `"발동 0회 = 시험 안 됨"` (실규칙 미적용).
+- `work/quant/data/observation_log.jsonl` 은 **0바이트·0건 유지**(관찰 시작 아님 · 가짜 기록 없음).
+- 반영: `tools/observation_log.py`(상수·`build_summary`·`summary_errors` · 기록 검증의 KST 명시 가드) · `tools/migrate_s04.py`(data.json·data.js·r29 스냅샷·payload) · `app.js renderObservationLog()` · `validate_snapshot`·`verify_all` G8·G17 동일 가드.
+- UI: 연구 현황 `#146 관찰 로그 4건` 표에 확정 규칙(100건 1회 판정·분류 목록 버전·48h 달력시간 KST·MFE/MAE 청산가·N=3/M=5)과 `사전 등록 확정 2027-01-01 KST · 확정자 방장님` 표기.
+
+### SHADOW-001 v3 읽기 전용 감사 (원장 변경 0)
+- `verify-config` PASS(`2605bc77…`) · `verify-ledger` PASS(1건 · head `32a84dd2…`) · `status`: 2027-01 waiting baseline 1행(관측치 0, baseline 제외).
+- `shadow001_ledger.jsonl` 1행 1,361바이트 `waiting` · SHA-256 `d664681066992384ef841e1bc510d9556e95e0b1f83d514e33ce89e83530731c` — 작업 시작·종료 동일(쓰기 0).
+- `T+2 시가·소급 금지` 합성 단위 검증: 신호일 `2026-12-30` → 공식 시세 도착 하한 `2026-12-31T13:00+09:00`; 실제 지연 케이스(2027-01-01 13:41까지 `totalCount=0`, 대조군 20261229=2884)에서 다음 확인 `2027-01-04 13:30` 수신 가정 시 `2027-01-04` 개장 `10:00`은 이미 지난 시가라 **거부**(`공식 시세 도착 전 체결 소급 금지`)되고, 다음 거래일 `2027-01-05 09:00` 시가만 허용. `T+1`(`2026-12-31`)·당일(`2026-12-30`)·도착 하한 이전 수신도 모두 거부. waiting 행을 최종 signal 로 한 fill append 도 거부.

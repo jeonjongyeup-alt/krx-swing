@@ -57,6 +57,41 @@ def set_intraday(data, as_of, date, rows):
     }
 
 
+def synthetic_watched_pick(i):
+    """SummaryTwoAxesTest 합성 관측 종목 — 실제 data.js 종목·분류 결과에 의존하지 않는 최소 필드."""
+    return {
+        "rank": i,
+        "name": f"합성종목{i}",
+        "code": f"{900000 + i:06d}",
+        "market": "KOSPI",
+        "close": 10000 + i * 100,
+        "atr": 3.0,
+        "eligibility": {"status": "통과", "excluded": False, "reasons": [], "missing": []},
+        "eligibilityBlocked": False,
+        "entryBlocked": False,
+        "heatBlocked": False,
+        "pullbackEntry": {"mode": "즉시·분할 가능", "overheated": False},
+    }
+
+
+def load_watched_fixture():
+    """지수 게이트 '상회(진입 허용)' · Track B 관측 5종목 · 검증 전용(rejected) 상태를 합성한 픽스처.
+
+    실제 data.js/data.json 의 KOSPI 20SMA 방향·관측 종목 수(관망이면 0개)에 기대지 않는다.
+    """
+    _, d = load_fixture()
+    allow = {"above20Sma": True, "status": "진입 허용"}
+    d.setdefault("market", {})
+    d["market"]["kospiRegime"] = dict(d["market"].get("kospiRegime") or {}, **allow)
+    b = d.setdefault("tracks", {}).setdefault("B", {})
+    b["gate"] = dict(b.get("gate") or {}, **allow)
+    b["entryBlocked"] = False
+    b["picksExposed"] = True
+    b["picks"] = [synthetic_watched_pick(i) for i in range(1, 6)]
+    d.setdefault("verification", {})["status"] = "rejected"
+    return d
+
+
 class SameDayIntradayTest(unittest.TestCase):
     """① 같은 날 장중 갱신"""
 
@@ -2114,6 +2149,13 @@ class VerificationBannerTest(unittest.TestCase):
         _, d = load_fixture()
         u.rebuild_quotes_detail(d)
         now = datetime.now(u.KST) + timedelta(minutes=1)
+        # 2026-12-30 r29 는 KOSPI 20SMA 하회(above20Sma=False · entryBlocked=True)가 정상이라
+        # 게이트 '상회(진입 허용)' 상태를 합성해 entryBlocked 불일치 검사를 데이터 방향과 무관하게 고정한다.
+        d["market"]["kospiRegime"]["above20Sma"] = True
+        d["market"]["kospiRegime"]["status"] = "진입 허용"
+        d["tracks"]["B"]["gate"]["above20Sma"] = True
+        d["tracks"]["B"]["gate"]["status"] = "진입 허용"
+        d["tracks"]["B"]["entryBlocked"] = False
         self.assertEqual(u.validate_snapshot(d, now=now), [])
         d2 = copy.deepcopy(d); d2.pop("verification")
         errs = u.validate_snapshot(d2, now=now)
@@ -2121,9 +2163,14 @@ class VerificationBannerTest(unittest.TestCase):
         d3 = copy.deepcopy(d); d3["tracks"]["B"]["roleLabel"] = "주력 후보"
         errs3 = u.validate_snapshot(d3, now=now)
         self.assertTrue(any("주력 후보" in e or "구버전" in e for e in errs3), errs3)
-        d4 = copy.deepcopy(d); d4["tracks"]["B"]["entryBlocked"] = True   # gate 는 상회(False)인데 불일치
+        d4 = copy.deepcopy(d); d4["tracks"]["B"]["entryBlocked"] = True   # gate 는 상회(True)인데 불일치
         errs4 = u.validate_snapshot(d4, now=now)
         self.assertTrue(any("entryBlocked" in e and "불일치" in e for e in errs4), errs4)
+        d5 = copy.deepcopy(d); d5["tracks"]["B"]["gate"]["above20Sma"] = False  # gate 하회(관망)인데 entryBlocked=False
+        d5["tracks"]["B"]["gate"]["status"] = "관망(신규 진입 보류)"
+        d5["tracks"]["B"]["entryBlocked"] = False
+        errs5 = u.validate_snapshot(d5, now=now)
+        self.assertTrue(any("entryBlocked" in e and "불일치" in e for e in errs5), errs5)
 
     def test_apply_verification_forces_label_and_banner(self):
         _, d = load_fixture()
@@ -2140,7 +2187,8 @@ class SummaryTwoAxesTest(unittest.TestCase):
     """2026-12-23 P1 — 데이터 품질(dataQuality)·진입 가능성(eligibility) 두 축 + nextUpdateAt/expiresAt 분리."""
 
     def test_summary_has_two_axes_and_separate_update_expiry(self):
-        _, d = load_fixture()
+        d = load_watched_fixture()
+        self.assertEqual(len(u._watched_picks(d)), 5)
         s = u.build_summary(d, d.get("snapshot_id"), d.get("manifest"))
         dq = s.get("dataQuality")
         el = s.get("eligibility")
@@ -2181,7 +2229,7 @@ class SummaryTwoAxesTest(unittest.TestCase):
         self.assertEqual(e3.strftime("%Y-%m-%d %H:%M"), "2026-12-23 18:55")
 
     def test_data_quality_reflects_partial_and_unknown(self):
-        _, d = load_fixture()
+        d = load_watched_fixture()
         for p in u._watched_picks(d)[:2]:
             p["eligibility"] = {"status": "확인 불가", "reasons": []}
             p["eligibilityBlocked"] = True
@@ -2197,7 +2245,7 @@ class SummaryTwoAxesTest(unittest.TestCase):
         self.assertEqual(dq2["checked"], 0)
 
     def test_eligibility_zero_in_verification_only_and_not_confused_with_quality(self):
-        _, d = load_fixture()
+        d = load_watched_fixture()
         el = u.build_eligibility(d)
         dq = u.build_data_quality(d)
         self.assertEqual(dq["status"], "ok")          # 데이터 검사는 완료
@@ -2216,6 +2264,44 @@ class SummaryTwoAxesTest(unittest.TestCase):
         el2 = u.build_eligibility(d2)
         self.assertEqual(el2["status"], "ok")
         self.assertEqual(el2["eligibleCount"], len(u._watched_picks(d2)))
+
+    def test_data_quality_unknown_when_no_watched_picks(self):
+        """관측 종목 0개(지수 게이트 하회·관망·비노출)면 데이터 품질은 unknown 0/0 이 정상 기대값."""
+        d = load_watched_fixture()
+        gate_off = {"above20Sma": False, "status": "관망(신규 진입 보류)"}
+        d["market"]["kospiRegime"].update(gate_off)
+        d["tracks"]["B"]["gate"].update(gate_off)
+        d["tracks"]["B"]["entryBlocked"] = True
+        d["tracks"]["B"]["picksExposed"] = False
+        self.assertEqual(u._watched_picks(d), [])
+        dq = u.build_data_quality(d)
+        self.assertEqual(dq["status"], "unknown")
+        self.assertEqual(dq["checked"], 0)
+        self.assertEqual(dq["total"], 0)
+        self.assertEqual(dq["label"], "검사한 종목 없음")
+        el = u.build_eligibility(d)
+        self.assertEqual(el["status"], "blocked")
+        self.assertEqual(el["eligibleCount"], 0)
+        self.assertEqual(el["waitCount"], 0)
+        self.assertIn("검사한 종목 없음", el["reason"])
+        s = u.build_summary(d, d.get("snapshot_id"), d.get("manifest"))
+        self.assertEqual(s["dataQuality"]["status"], "unknown")
+        self.assertEqual(s["dataQuality"]["total"], 0)
+        self.assertEqual(s["eligibility"]["status"], "blocked")
+        self.assertEqual(s["eligibility"]["eligibleCount"], 0)
+
+    def test_watched_picks_empty_when_not_exposed_or_no_picks(self):
+        """게이트 상회라도 비노출(picksExposed=False)·빈 목록이면 관측 0개 → 데이터 품질 unknown 0/0."""
+        d = load_watched_fixture()
+        d["tracks"]["B"]["picksExposed"] = False
+        self.assertEqual(u._watched_picks(d), [])
+        dq = u.build_data_quality(d)
+        self.assertEqual((dq["status"], dq["checked"], dq["total"]), ("unknown", 0, 0))
+        d2 = load_watched_fixture()
+        d2["tracks"]["B"]["picks"] = []
+        self.assertEqual(u._watched_picks(d2), [])
+        dq2 = u.build_data_quality(d2)
+        self.assertEqual((dq2["status"], dq2["checked"], dq2["total"]), ("unknown", 0, 0))
 
 
 class CohortSensitivityTest(unittest.TestCase):

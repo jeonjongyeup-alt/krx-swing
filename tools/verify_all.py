@@ -18,6 +18,7 @@
   G7  유니버스 스냅샷 레지스트리(universeSnapshotId · fullHash 64자 · 스키마 필드) 검증 —
       스냅샷 없는 시점은 '재현 불가 (snapshot unavailable)'
   G8  종이 거래 장부(paper ledger) 검증 — 레코드 규칙 위반 0, 가짜 거래 없음(빈 장부 = 0건 허용)
+      + #146 관찰 로그 4건(관찰 전용 · 실규칙 미변경 · 기록 0건 정직 · 계산 입력 미사용)
   G9  프라이버시 — 공유 미니앱·배포 자산에 개인 보유(049630·재영 등)·PIN·개인정보 0건
   G10 배포 지문 + gateRunId 연결 — gate_manifest.json 생성/대조(웹·개인·공유 미니앱 SHA-256,
       파생 동기화 재계산 일치, snapshot_id/run_id 결속) — 옛 파일/게이트 전 원본 차단
@@ -29,6 +30,18 @@
       체인 변조 탐지 · heartbeat 누락/지연 · 종이장부 대사 불일치 · 실전 발동 0회 = 미검증 라벨 근거
   G14 수집 성공 생존 신호(heartbeat) — hist_source updatedAt·기준일 checkedAt·manifest generatedAt(KST) ·
       장 마감 후 수집 · 게시 순서 · 지연 임계(staleThresholdBusinessDays) 차단
+  G15 지수 20SMA 재계산 일치 — 내부 index_hist(원지수 종가 · 배당락 조정 없음 · TR 미사용)로 20SMA 재계산(0.01p 이내),
+      외부 API 미사용(fail-closed 보호) + 지수 기준 문안(F6)·지수 수급 구조화 필드·잠정(provisional) 계산 입력 금지·수기 문장 충돌 검사
+  G16 픽 종목 종가 minute_1530 내부 일관성(로컬 정규장 15:30 재확인)·메타데이터 일치 — hist 종가·분봉 캐시 15:30·hist_source 태그,
+      빈칸/폴백/기준일 혼입 0건, 거래량·거래대금은 비교 제외, morning.checks 메타 키(preOpenObservedAt·source·track) 존재
+  G17 점수 입력 결측 0 + 44~46 구간 재계산 일치 — factors·volume 만으로 4축 점수 재계산(수급·잠정값·관찰 로그 미입력),
+      KRX [12008] 외국인계 별도 구조화 필드(unavailable 정직 · provisional 계산 입력 금지) ·
+      거래대금 세션 정의(정규장 minute_1530 + 과거 일봉 시간외 혼합) 명시
+
+프로파일
+  --profile full     G1~G17 전체 (기본 · 종가 확정 후 저녁 실행)
+  --profile morning  G11·G14(종가 확정 후 신선도·heartbeat)를 제외한 아침(08:52) 서브셋 15게이트
+  --log-dir DIR      요약+게이트별 결과를 DIR 에 .log/.json 으로 보존(gateRunId·타임스탬프 포함)
 
 종료코드: 0 = 전체 통과, 1 = 실패 또는 낡음 경고(STALE) 존재.
 """
@@ -53,6 +66,7 @@ if TOOLS not in sys.path:
 import experiments_chain as ec  # noqa: E402
 import freshness_gate as fg  # noqa: E402
 import opendart_asof as oda  # noqa: E402
+import observation_log as ol  # noqa: E402
 import paper_ledger as pl  # noqa: E402
 import quarantine as qa  # noqa: E402
 import rehearsal_sim as rsim  # noqa: E402
@@ -63,7 +77,13 @@ import universe_snapshot as us  # noqa: E402
 KST = timezone(timedelta(hours=9))
 STALE_MARK = "낡음 경고 (STALE)"
 GATE_MANIFEST_NAME = "gate_manifest.json"
-GATE_VERSION = "gates-14"
+GATE_VERSION = "gates-17"
+# S01 F8 — 08:52 아침 실행은 종가 확정 전이므로 G11(원천-파생 신선도)·G14(수집 생존 heartbeat)는 구조적으로 충족 불가/STALE 가능.
+# 아침 판정은 이 둘을 제외한 15게이트 서브셋으로 하고, 둘은 종가 확정 후 full 실행에서 검증한다.
+MORNING_PROFILE_GATES = ("G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10",
+                         "G12", "G13", "G15", "G16", "G17")
+MORNING_PROFILE_EXCLUDED = {"G11": "원천-파생 신선도 — 기준일 15:30 종가 확정 후 full 검증",
+                           "G14": "수집 생존 신호 heartbeat — 종가 확정 후 full 검증"}
 GATE_RUN_ID_RE = re.compile(r"^gr-\d{8}T\d{6}Z-[0-9a-f]{8}$")
 WEB_ASSET_FILES = ("app.js", "style.css", "index.html", "data.js", "data.json", "manifest.json")
 
@@ -696,7 +716,91 @@ def _load_js(path: str) -> dict:
     return json.loads(text[m.end():].strip().rstrip(";"))
 
 
-def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> dict:
+# ---------------------------------------------------------------------------
+# G15~G17 (2027-01-01 S01) — 재계산 게이트
+# ---------------------------------------------------------------------------
+AX_RULES = {
+    "A1 수급·매집": {"매집봉": 8, "CMF20>0.05": 4, "OBV60신고가": 4, "OBV상승다이버전스": 3, "MFI14 50~80": 2,
+                "VCP Dry-up 돌파": 5, "VWAP20 안착": 3},
+    "A2 추세·이평": {"200EMA 상회+상승": 5, "200EMA 상향돌파": 6, "이평수렴후정배열": 6, "일목 구름돌파": 5,
+                "일목 삼역호전": 3, "로그회귀60일 상승": 2, "로그Z<-0.5": 2},
+    "A3 모멘텀": {"RSI50~65 상승": 4, "Stoch 저점골든": 3, "MACD 히스토 상승": 3, "MACD 골든크로스": 3,
+             "스퀴즈 상방발산": 6, "ADX>20 +DI우위": 3, "CCI 0선돌파": 3},
+    "A4 구조": {"BOS 20일고점돌파": 6, "CHoCH 반전": 5, "FVG 지지": 3, "120일신고가+거래량": 6, "수렴눌림목": 5},
+}
+BONUS_RULES = [("매집봉∩CMF>0", ["매집봉", "CMF20>0.05"], 5),
+               ("스퀴즈발산∩매집봉", ["스퀴즈 상방발산", "매집봉"], 5),
+               ("RSI<30∩거래량급증", ["RSI<30 과매도"], 4)]
+
+
+def recompute_score_from_factors(rec: dict) -> dict:
+    """rank_1230.py 와 같은 규칙으로 factors·volume 만으로 4축 점수·보너스를 재계산(수급 입력 미사용)."""
+    f = rec.get("factors") or {}
+    ax = {k: sum(w for ff, w in d.items() if f.get(ff)) for k, d in AX_RULES.items()}
+    bonus = 0
+    vol = rec.get("vol")
+    vol20 = (rec.get("ind") or {}).get("vol20") or 1e18
+    for nm, fl, w in BONUS_RULES:
+        if all(f.get(x) for x in fl):
+            if nm.startswith("RSI<30") and not (vol is not None and vol > 1.5 * vol20):
+                continue
+            bonus += w
+    return {"ax": ax, "bonus": bonus, "total": sum(ax.values()) + bonus}
+
+
+def _parse_supply_sentence(notes):
+    """수기 market.notes 문장에서 코스피·코스닥 외국인/기관 순매수(억) 추출(구조화 필드와 충돌 검사용)."""
+    out = {}
+    joined = "\n".join(str(x) for x in (notes or []) if isinstance(x, str))
+    for venue, label in (("KOSPI", "코스피"), ("KOSDAQ", "코스닥")):
+        m = re.search(label + r"\s*외국인\s*([+-]?[\d,]+(?:\.\d+)?)\s*억[^\n]{0,40}?기관\s*([+-]?[\d,]+(?:\.\d+)?)\s*억", joined)
+        if m:
+            try:
+                out[venue] = {"foreigner": float(m.group(1).replace(",", "")),
+                              "institution": float(m.group(2).replace(",", ""))}
+            except ValueError:
+                pass
+    return out
+
+
+def hist_rows_tail(data_dir: str, code: str, ymd: str, n: int = 20):
+    """hist csv.gz 에서 기준일(ymd) 이하 마지막 n행 [[date,o,h,l,c,v], ...]을 읽는다."""
+    path = os.path.join(data_dir, "hist", f"{code}.csv.gz")
+    if not os.path.exists(path):
+        return None
+    rows = []
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            for line in f:
+                parts = line.strip().split("|")
+                if len(parts) >= 6 and parts[0] <= ymd:
+                    rows.append(parts[:6])
+    except Exception:
+        return None
+    return rows[-n:] if rows else None
+
+
+def morning_meta_key_errors(data: dict, label: str) -> tuple[list[str], int]:
+    """S01 F2 — morning.checks 각 행에 preOpenObservedAt·source·track 키가 있는지(값 null 허용) + sessionDate/open902 sessionDate."""
+    errs: list[str] = []
+    mo = data.get("morning") or {}
+    checks = mo.get("checks") or []
+    if checks and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(mo.get("sessionDate") or "")):
+        errs.append(f"{label}: morning.sessionDate 누락")
+    for i, c in enumerate(checks):
+        if not isinstance(c, dict):
+            continue
+        for k in ("preOpenObservedAt", "source", "track"):
+            if k not in c:
+                errs.append(f"{label}: morning.checks[{i}]({c.get('code')}) {k} 키 누락")
+    for i, c in enumerate(mo.get("open902") or []):
+        if isinstance(c, dict) and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(c.get("sessionDate") or "")):
+            errs.append(f"{label}: morning.open902[{i}]({c.get('code')}) sessionDate 누락")
+    return errs, len(checks)
+
+
+def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True,
+            profile: str = "full") -> dict:
     """모든 게이트 실행 → {"gates": [...], "ok": bool, "stale": bool, "counts": {...}}."""
     gates: list[dict] = []
     data_dir = os.path.join(workspace, "work", "quant", "data")
@@ -913,9 +1017,35 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     except Exception as e:  # noqa: BLE001
         rec_res = {"ok": False, "issues": [str(e)], "n": len(entries), "note": "대사 실패"}
         g8_errs.append(f"일일 대사(reconcile) 실패: {e}")
-    add("G8", "종이 거래 장부(paper ledger) — 비용 포함 · 레코드 규칙 · 가짜 거래 0 · 일일 대사(reconcile)", not g8_errs,
+    # S02 #146 — 관찰 로그 4건(관찰 전용 · 실규칙 미변경 · 기록 0건 정직 · 계산 입력 미사용)
+    obs_log_path = os.path.join(data_dir, "observation_log.jsonl")
+    obs_recs: list[dict] = []
+    if not os.path.exists(obs_log_path):
+        g8_errs.append("관찰 로그 기록 파일 없음(observation_log.jsonl)")
+    else:
+        try:
+            obs_recs = ol.load_records(obs_log_path)
+            for oi, orow in enumerate(obs_recs, 1):
+                g8_errs += [f"observation[{oi}] {e}" for e in ol.validate_record(orow)]
+        except Exception as e:  # noqa: BLE001
+            g8_errs.append(f"관찰 로그 읽기/검증 실패: {e}")
+    obs_sum = dj.get("observationLog")
+    g8_errs += ol.summary_errors(obs_sum)
+    obs_cnt = ol.count_records(obs_recs)
+    if isinstance(obs_sum, dict) and isinstance(obs_sum.get("items"), list):
+        obyk = {x.get("key"): x for x in obs_sum["items"] if isinstance(x, dict)}
+        if (obyk.get("badNewsFilter") or {}).get("events") != obs_cnt["badNewsEvents"]:
+            g8_errs.append("observationLog.badNewsFilter.events ≠ 기록 파일 실측")
+        if (obyk.get("postExitTracking") or {}).get("records") != obs_cnt["postExitRecords"]:
+            g8_errs.append("observationLog.postExitTracking.records ≠ 기록 파일 실측")
+        if (obyk.get("consecutiveStopBrake") or {}).get("firedCount") != obs_cnt["consecutiveStopFired"]:
+            g8_errs.append("observationLog.consecutiveStopBrake.firedCount ≠ 기록 파일 실측")
+    obs_detail = (f" · #146 관찰 로그 4건(관찰 전용 · 실규칙 미변경 · 계산 입력 미사용) — 기록 {len(obs_recs)}건 · "
+                  f"악재 공시 필터 사건 {obs_cnt['badNewsEvents']}건(판정 보류) · 청산 후 추적 {obs_cnt['postExitRecords']}건 · "
+                  f"연속 손절 브레이크 발동 {obs_cnt['consecutiveStopFired']}회=시험 안 됨 · KIS 체크리스트 대기")
+    add("G8", "종이 거래 장부(paper ledger) — 비용 포함 · 레코드 규칙 · 가짜 거래 0 · 일일 대사(reconcile) · #146 관찰 로그 4건", not g8_errs,
         f"n={agg['n']} (청산 {agg['closed']} · 열림 {agg['open']}) · 비용 {pl.COST_BASE_PCT}/{pl.COST_SENSITIVITY_PCT}/{pl.COST_STRESS_PCT}/{pl.COST_STRESS_2X_PCT}% · "
-        f"reconcile {'PASS' if rec_res.get('ok') else 'FAIL'} ({rec_res.get('note', '')})" +
+        f"reconcile {'PASS' if rec_res.get('ok') else 'FAIL'} ({rec_res.get('note', '')})" + obs_detail +
         ((" — " + " / ".join(g8_errs[:5])) if g8_errs else ""))
 
     # ---- G9 프라이버시
@@ -1021,9 +1151,302 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
     add("G14", "수집 성공 생존 신호 heartbeat (마지막 수집·checkedAt·게시 KST · 지연 임계)", not g14_errs,
         hb.get("detail", "") + ((" — " + " / ".join(g14_errs[:5])) if g14_errs else ""))
 
+    # ---- G15 지수 20SMA 재계산 일치 (내부 hist 재계산 · 외부 API 미사용 · 원지수 종가 · 배당락 조정 없음)
+    g15_errs: list[str] = []
+    g15_detail = ""
+    try:
+        idx_path = os.path.join(data_dir, "index_hist.json")
+        idx = json.load(open(idx_path, encoding="utf-8"))
+        mk = dj.get("market") or {}
+        gate = mk.get("kospiRegime") or {}
+        gate_b = (((dj.get("tracks") or {}).get("B") or {}).get("gate")) or {}
+        indices = {str(x.get("name") or ""): x for x in (mk.get("indices") or []) if isinstance(x, dict)}
+        kospi_rows = [r for r in (idx.get("KOSPI") or []) if str(r[0]) <= ymd]
+        kosdaq_rows = [r for r in (idx.get("KOSDAQ") or []) if str(r[0]) <= ymd]
+        if len(kospi_rows) < 20 or len(kosdaq_rows) < 20:
+            raise ValueError("index_hist 행 부족")
+        if str(kospi_rows[-1][0]) != ymd or str(kosdaq_rows[-1][0]) != ymd:
+            g15_errs.append(f"index_hist 마지막 날짜 불일치: KOSPI {kospi_rows[-1][0]} · KOSDAQ {kosdaq_rows[-1][0]} ≠ {ymd}")
+        k_closes = [float(r[4]) for r in kospi_rows[-20:]]
+        k_sma = sum(k_closes) / 20.0
+        k_close = float(kospi_rows[-1][4])
+        q_closes = [float(r[4]) for r in kosdaq_rows[-20:]]
+        q_sma = sum(q_closes) / 20.0
+        q_close = float(kosdaq_rows[-1][4])
+        k_name = next((n for n in indices if "코스피" in n or n.upper() == "KOSPI"), "")
+        q_name = next((n for n in indices if "코스닥" in n or n.upper() == "KOSDAQ"), "")
+        kx = indices.get(k_name) or {}
+        qx = indices.get(q_name) or {}
+
+        def _num15(v):
+            return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+        if _num15(gate.get("sma20")) is None or abs(_num15(gate.get("sma20")) - k_sma) > 0.0100001:
+            g15_errs.append(f"KOSPI 20SMA 재계산 {k_sma:.2f} ≠ 게시 {gate.get('sma20')} (허용 0.01p)")
+        if _num15(gate.get("close")) is None or abs(_num15(gate.get("close")) - k_close) > 0.0100001:
+            g15_errs.append(f"KOSPI 종가 재계산 {k_close:.2f} ≠ 게시 {gate.get('close')}")
+        if _num15(kx.get("close")) is None or abs(_num15(kx.get("close")) - k_close) > 0.0100001:
+            g15_errs.append(f"market.indices 코스피 종가 {kx.get('close')} ≠ index_hist {k_close}")
+        if _num15(qx.get("close")) is None or abs(_num15(qx.get("close")) - q_close) > 0.0100001:
+            g15_errs.append(f"market.indices 코스닥 종가 {qx.get('close')} ≠ index_hist {q_close}")
+        if bool(gate.get("above20Sma")) != (k_close > k_sma):
+            g15_errs.append("kospiRegime.above20Sma 가 재계산 결과와 다름")
+        calc_diff = round((k_close / k_sma - 1) * 100, 2)
+        if _num15(gate.get("diffPct")) is None or abs(_num15(gate.get("diffPct")) - calc_diff) > 0.011:
+            g15_errs.append(f"kospiRegime.diffPct {gate.get('diffPct')} ≠ 재계산 {calc_diff}")
+        if str(gate.get("asOf") or "") != base_date:
+            g15_errs.append(f"kospiRegime.asOf {gate.get('asOf')} ≠ 기준일 {base_date}")
+        for k in ("close", "sma20", "above20Sma", "diffPct"):
+            if gate_b.get(k) != gate.get(k):
+                g15_errs.append(f"tracks.B.gate.{k}({gate_b.get(k)}) ≠ market.kospiRegime.{k}({gate.get(k)})")
+        # 원지수 종가 · 배당락 조정 없음 (TR 미사용) — index_hist 는 조정 계수·TR 필드 없는 원지수 OHLCV 배열이다
+        if not all(isinstance(r, list) and len(r) >= 6 for r in (idx.get("KOSPI") or [])[:5]):
+            g15_errs.append("index_hist 형식 오류(원지수 OHLCV 배열 아님)")
+        # S02 F6 — 지수 기준 문안 구조화 필드(원지수 종가 · 배당락 조정 없음 · TR 미사용)
+        ib = mk.get("indexBasis")
+        if not isinstance(ib, dict):
+            g15_errs.append("market.indexBasis 기준 문안 누락(F6)")
+        else:
+            if ib.get("text") != "원지수 종가 · 배당락 조정 없음 (TR 미사용)":
+                g15_errs.append(f"market.indexBasis.text 오류: {ib.get('text')!r}")
+            if ib.get("totalReturn") is not False:
+                g15_errs.append("market.indexBasis.totalReturn 은 false(TR 미사용)여야 함")
+            if ib.get("dividendAdjusted") is not False:
+                g15_errs.append("market.indexBasis.dividendAdjusted 는 false(배당락 조정 없음)여야 함")
+            if not str(ib.get("source") or "").strip():
+                g15_errs.append("market.indexBasis.source 누락")
+        # S01 F5 — 지수 수급 구조화 필드 + provisional 가드 + 수기 문장 충돌
+        sup = mk.get("indexSupply")
+        if not isinstance(sup, dict):
+            g15_errs.append("market.indexSupply 구조화 필드 누락")
+            sup = {}
+        for k in ("source", "observedAt", "status", "enteredBy", "enteredAt", "baseDate", "session",
+                  "foreigner", "institution", "usedInCalculation"):
+            if k not in sup:
+                g15_errs.append(f"indexSupply.{k} 키 누락")
+        if sup.get("status") not in ("provisional", "final"):
+            g15_errs.append(f"indexSupply.status 오류: {sup.get('status')!r}")
+        if sup.get("status") == "provisional" and sup.get("usedInCalculation") is not False:
+            g15_errs.append("provisional 지수 수급이 계산 입력으로 표시됨(usedInCalculation≠false)")
+        for path, obj in (("market.kospiRegime", gate), ("tracks.B.gate", gate_b)):
+            if any("supply" in str(k).lower() for k in obj.keys()):
+                g15_errs.append(f"{path} 에 수급 키 — 잠정 수급 게이트 입력 금지 위반")
+        parsed_sup = _parse_supply_sentence(mk.get("notes") or [])
+        sup_kq = sup.get("kosdaq") if isinstance(sup.get("kosdaq"), dict) else {}
+        conflict_txt = "수기 문장 대조(코스피·코스닥) 일치"
+        for venue, got in parsed_sup.items():
+            target = sup if venue == "KOSPI" else sup_kq
+            for k in ("foreigner", "institution"):
+                if target.get(k) is None or abs(float(target.get(k)) - float(got[k])) > 0.05:
+                    g15_errs.append(f"지수 수급 충돌({venue}.{k}): 구조화 {target.get(k)} vs 수기 {got[k]}")
+        if not parsed_sup:
+            g15_errs.append("수기 수급 문장 파싱 실패(대조 불가)")
+        g15_detail = (f"KOSPI 20SMA 재계산 {k_sma:,.2f} vs 게시 {gate.get('sma20')} (차이 {abs(k_sma - float(gate.get('sma20') or 0)):.2f}p ≤ 0.01p) · "
+                      f"종가 {k_close:,.2f}({calc_diff:+.2f}%) · 코스닥 20SMA {q_sma:,.2f}·종가 {q_close:,.2f} · "
+                      f"내부 index_hist {len(kospi_rows)}봉 재계산(외부 API 미사용) · 원지수 종가·배당락 조정 없음 (TR 미사용) · "
+                      f"지수 수급 구조화 status={sup.get('status')} · usedInCalculation={sup.get('usedInCalculation')} · {conflict_txt}")
+    except Exception as e:  # noqa: BLE001
+        g15_errs.append(f"G15 계산 실패: {type(e).__name__}: {e}")
+    add("G15", "지수 20SMA 재계산 일치 (내부 hist · 0.01p 이내 · 원지수 종가·배당락 조정 없음 (TR 미사용) · 지수 수급 구조화/잠정 가드)", not g15_errs,
+        g15_detail + ((" — " + " / ".join(g15_errs[:6])) if g15_errs else ""))
+
+    # ---- G16 픽 종목 종가 minute_1530 내부 일관성(로컬 정규장 15:30 재확인)·메타 일치 (거래량·거래대금 비교 제외)
+    g16_errs: list[str] = []
+    day = ((hist_source or {}).get("days") or {}).get(ymd) or {}
+    minute_list = set(day.get("minute_1530") or [])
+    bad_tags = {k: set(day.get(k) or []) for k in ("fallback", "incomplete", "openFirst", "missing")}
+    g16_ok = 0
+    minute_cache_ok = 0
+    for tr, p in picks:
+        code = str(p.get("code") or "")
+        cerr: list[str] = []
+        close = p.get("close")
+        if not isinstance(close, (int, float)) or isinstance(close, bool) or close <= 0:
+            cerr.append("close 빈칸/오류")
+        psrc = p.get("priceSource")
+        if not isinstance(psrc, dict):
+            cerr.append("priceSource 없음")
+        else:
+            if str(psrc.get("tag") or "") != "minute_1530":
+                cerr.append(f"priceSource.tag {psrc.get('tag')!r} ≠ minute_1530")
+            if str(psrc.get("date") or "") != base_date:
+                cerr.append(f"priceSource.date {psrc.get('date')!r} ≠ {base_date} (기준일 혼입)")
+        if code not in minute_list:
+            cerr.append("hist_source minute_1530 목록 아님")
+        for k, s in bad_tags.items():
+            if code in s:
+                cerr.append(f"hist_source {k} 목록 포함")
+        hc = hist_close_of(data_dir, code, ymd)
+        if hc is None or not isinstance(close, (int, float)) or isinstance(close, bool) or float(hc) != float(close):
+            cerr.append(f"hist 종가 {hc} ≠ pick close {close}")
+        mp = os.path.join(data_dir, "minute_regular", f"{code}.json")
+        bar = None
+        try:
+            if os.path.exists(mp):
+                bar = (json.load(open(mp, encoding="utf-8")) or {}).get(ymd)
+        except Exception:  # noqa: BLE001
+            bar = None
+        if not (isinstance(bar, list) and len(bar) >= 6 and str(bar[5]) == "1530"
+                and isinstance(close, (int, float)) and abs(float(bar[3]) - float(close)) < 1e-6):
+            cerr.append("로컬 분봉 15:30 재확인 불가/불일치")
+        else:
+            minute_cache_ok += 1
+        if not cerr:
+            g16_ok += 1
+        else:
+            g16_errs.append(f"{tr}:{code} " + ", ".join(cerr))
+    # 외부 확정 소스(공공데이터포털 clpr) 연결 시: 종가만 대조, 거래량·거래대금 비교 제외(전 세션 합산이라 정의 불일치)
+    ext_path = os.path.join(data_dir, f"krx_confirm_{ymd}.json")
+    ext_note = "외부 KRX 확정 소스 미연결 — 범위: 로컬 정규장 15:30 재확인"
+    if os.path.exists(ext_path):
+        try:
+            ext = json.load(open(ext_path, encoding="utf-8"))
+            erows = ext if isinstance(ext, list) else (ext.get("rows") or [])
+            emap = {str(x.get("code")): x for x in erows if isinstance(x, dict)}
+            matched = 0
+            for tr, p in picks:
+                e = emap.get(str(p.get("code")))
+                if e and e.get("clpr") is not None and abs(float(e.get("clpr")) - float(p.get("close"))) < 0.01:
+                    matched += 1
+            ext_note = f"외부 확정 소스 clpr 종가 대조 {matched}/10 일치(거래량·거래대금은 세션 정의 불일치로 비교 제외)"
+            if matched != 10:
+                g16_errs.append(f"외부 확정 소스 clpr 대조 {matched}/10")
+        except Exception as e:  # noqa: BLE001
+            g16_errs.append(f"외부 확정 소스 파일 오류: {type(e).__name__}")
+    # S01 F2 — morning.checks 메타 키 존재: 배포본 + 최근 3개 스냅샷(r27·r28·r29)
+    dep_errs, dep_n = morning_meta_key_errors(dj, "배포본")
+    g16_errs += dep_errs
+    snap_root = os.path.join(repo, ".snapshots")
+    snap_ok_n = snap_total = 0
+    snap_labels = []
+    if os.path.isdir(snap_root):
+        sdirs = sorted(d for d in os.listdir(snap_root) if os.path.isfile(os.path.join(snap_root, d, "data.json")))
+        for d in sdirs[-3:]:
+            try:
+                sdj = json.load(open(os.path.join(snap_root, d, "data.json"), encoding="utf-8"))
+            except Exception as e:  # noqa: BLE001
+                g16_errs.append(f"스냅샷 {d} 읽기 실패: {e}")
+                continue
+            errs_s, n_s = morning_meta_key_errors(sdj, d)
+            g16_errs += errs_s
+            snap_total += n_s
+            snap_ok_n += sum(1 for c in ((sdj.get("morning") or {}).get("checks") or [])
+                             if isinstance(c, dict) and all(k in c for k in ("preOpenObservedAt", "source", "track")))
+            snap_labels.append(d[:13])
+    if len(snap_labels) < 3:
+        g16_errs.append(f"최근 3개 스냅샷 부족: {len(snap_labels)}")
+    g16_detail = (f"픽 10종 minute_1530 무결성 {g16_ok}/10 · 로컬 분봉 15:30 재확인 {minute_cache_ok}/10 · "
+                  f"빈칸/폴백/기준일 혼입 0건(errors {len(g16_errs)}) · 거래량·거래대금 비교 제외 · {ext_note} · "
+                  f"morning.checks 메타 키(preOpenObservedAt·source·track) 배포본 {dep_n}/{dep_n} · 최근 3스냅샷({', '.join(snap_labels)}) {snap_ok_n}/{snap_total}")
+    add("G16", "픽 종목 종가 minute_1530 내부 일관성(로컬 정규장 15:30 재확인) · 메타 일치 (거래량·거래대금 제외 · morning 메타 키 존재)", not g16_errs,
+        g16_detail + ((" — " + " / ".join(g16_errs[:6])) if g16_errs else ""))
+
+    # ---- G17 점수 입력 결측 0 + 44~46 구간 재계산 일치 (거래대금 세션 정의 명시)
+    g17_errs: list[str] = []
+    g17_detail = ""
+    try:
+        ranked_path = os.path.join(data_dir, f"ranked_{ymd[4:]}.json")
+        ranked = json.load(open(ranked_path, encoding="utf-8"))
+        rmap = {str(x.get("code")): x for x in ranked if isinstance(x, dict)}
+        band = [x for x in ranked if isinstance(x, dict) and x.get("score") in (44, 45, 46)]
+        band_ok = 0
+        for x in band:
+            rc_ = recompute_score_from_factors(x)
+            if rc_["total"] == x.get("score") and rc_["ax"] == x.get("ax") and rc_["bonus"] == x.get("bonus"):
+                band_ok += 1
+            else:
+                g17_errs.append(f"44~46 구간 {x.get('code')} 재계산 {rc_['total']} ≠ 게시 {x.get('score')}")
+        if not band:
+            g17_errs.append("44~46점 구간 표본 0건")
+        pick_ok = 0
+        missing_inputs = 0
+        kx_counts = {"unavailable": 0, "provisional": 0, "final": 0}
+        for tr, p in picks:
+            code = str(p.get("code"))
+            r = rmap.get(code)
+            if not r:
+                g17_errs.append(f"{tr}:{code} ranked_{ymd[4:]} 에 없음")
+                continue
+            sc = p.get("score") or {}
+            f = r.get("factors") or {}
+            ind = r.get("ind") or {}
+            # S02 F4 — KRX [12008] 외국인계 별도 구조화 필드(수급) 가드: unavailable 정직 · provisional 계산 입력 금지
+            kx = p.get("krxForeignerSupply")
+            if not isinstance(kx, dict):
+                g17_errs.append(f"{tr}:{code} krxForeignerSupply 구조화 필드 누락")
+            else:
+                kst = str(kx.get("status") or "").lower()
+                if kst not in kx_counts:
+                    g17_errs.append(f"{tr}:{code} krxForeignerSupply.status 오류: {kx.get('status')!r}")
+                else:
+                    kx_counts[kst] += 1
+                if kst == "unavailable":
+                    for kk in ("foreigner", "otherForeigner", "foreignerTotal"):
+                        if kx.get(kk) is not None:
+                            g17_errs.append(f"{tr}:{code} krxForeignerSupply unavailable 인데 {kk} 값 존재({kx.get(kk)!r}) — 0·추정 채움 금지")
+                if kst == "provisional" and kx.get("usedInCalculation") is not False:
+                    g17_errs.append(f"{tr}:{code} krxForeignerSupply provisional 인데 usedInCalculation≠false — 잠정 수급 계산 입력 금지")
+                if kx.get("usedInCalculation") is True:
+                    g17_errs.append(f"{tr}:{code} krxForeignerSupply usedInCalculation=true — 수급은 점수·게이트 계산 입력이 아니다")
+            if any(("foreign" in str(k).lower() or "supply" in str(k).lower()) for k in f.keys()):
+                g17_errs.append(f"{tr}:{code} factors 에 수급 키 존재 — 점수 입력은 factors·volume 만")
+            miss_f = [k for k in f if f.get(k) is None]
+            miss_i = [k for k, v in ind.items() if v is None]
+            missing_inputs += len(miss_f) + len(miss_i)
+            if miss_f or miss_i:
+                g17_errs.append(f"{tr}:{code} 점수 입력 결측 factors {len(miss_f)} · ind {len(miss_i)}")
+            rc_ = recompute_score_from_factors(r)
+            ax = (sc.get("a1"), sc.get("a2"), sc.get("a3"), sc.get("a4"))
+            total = sc.get("total")
+            if not all(isinstance(a, (int, float)) and not isinstance(a, bool) for a in ax) or not isinstance(total, (int, float)):
+                g17_errs.append(f"{tr}:{code} score 구성요소 누락")
+                continue
+            if sum(ax) != total:
+                g17_errs.append(f"{tr}:{code} score 합 {sum(ax)} ≠ total {total}")
+            if total != r.get("score") or total != rc_["total"]:
+                g17_errs.append(f"{tr}:{code} 점수 게시 {total} ≠ ranked {r.get('score')} ≠ 재계산 {rc_['total']}")
+            if list(rc_["ax"].values()) != list(ax):
+                g17_errs.append(f"{tr}:{code} 축별 점수 게시 {ax} ≠ 재계산 {list(rc_['ax'].values())}")
+            pick_ok += 1
+            rows_h = hist_rows_tail(data_dir, code, ymd, 20)
+            if rows_h and len(rows_h) == 20:
+                tv = sum(float(r_[4]) * float(r_[5]) for r_ in rows_h) / 20 / 1e8
+                if abs(tv - float(r.get("tval20") or 0)) > max(0.05, abs(tv) * 0.001):
+                    g17_errs.append(f"{tr}:{code} tval20 재계산 {tv:.2f} ≠ ranked {r.get('tval20')}")
+        # 거래대금 세션 정의 (코드: hist 종가×거래량 20일 평균 — 최근 일부는 정규장 minute_1530, 이전은 일봉(시간외 포함))
+        idx_k = json.load(open(os.path.join(data_dir, "index_hist.json"), encoding="utf-8"))
+        win_dates = [str(r[0]) for r in (idx_k.get("KOSPI") or []) if str(r[0]) <= ymd][-20:]
+        hs_days = ((hist_source or {}).get("days") or {})
+        n_min = len([d for d in win_dates if d in hs_days])
+        n_prior = len(win_dates) - n_min
+        # KRX [12008] 외국인계 수급·관찰 로그는 게이트 입력이 아니다(키 존재 금지)
+        for path, obj in (("market.kospiRegime", mk.get("kospiRegime")),
+                          ("tracks.B.gate", (((dj.get("tracks") or {}).get("B") or {}).get("gate")))):
+            if isinstance(obj, dict) and any(("krx" in str(k).lower() or "foreign" in str(k).lower()) for k in obj.keys()):
+                g17_errs.append(f"{path} 에 KRX 외국인계 수급 키 존재 — 게이트 입력 금지")
+        obs_sum = dj.get("observationLog")
+        if not isinstance(obs_sum, dict) or obs_sum.get("usedInCalculation") is not False or obs_sum.get("appliedToRules") is not False:
+            g17_errs.append("observationLog — 관찰 전용(usedInCalculation=false · appliedToRules=false) 아님")
+        g17_detail = (f"픽 10종 점수 입력 결측 {missing_inputs}건(0건 목표) · 점수 재계산 일치 {pick_ok}/10 · "
+                      f"44~46점 구간 재계산 {band_ok}/{len(band)} 일치 · 입력은 factors·volume 만(수급·잠정 indexSupply 미입력) · "
+                      f"KRX [12008] 외국인계 수급 {kx_counts['unavailable']} unavailable/{kx_counts['provisional']} provisional/{kx_counts['final']} final(미연결 시 null · usedInCalculation=false) · "
+                      f"관찰 로그 4건 계산 입력 미사용 · "
+                      f"거래대금 tval20 = 20거래일 종가×거래량 평균, 최근 {n_min}거래일 정규장 minute_1530 + 이전 {n_prior}거래일 일봉(시간외 포함) 혼합 "
+                      f"— 공공데이터포털 전 세션 합산 거래대금과 정의 불일치로 대조 제외")
+    except Exception as e:  # noqa: BLE001
+        g17_errs.append(f"G17 계산 실패: {type(e).__name__}: {e}")
+    add("G17", "점수 입력 결측 0 + 44~46 구간 재계산 일치 (factors·volume 재계산 · 수급 미입력 · 거래대금 세션 정의 명시)", not g17_errs,
+        g17_detail + ((" — " + " / ".join(g17_errs[:6])) if g17_errs else ""))
+
+    # ---- 프로파일(아침 서브셋) — G11·G14는 종가 확정 후 full 에서만 판정
+    if profile == "morning":
+        gates = [g for g in gates if g["id"] in MORNING_PROFILE_GATES]
+        excluded = dict(MORNING_PROFILE_EXCLUDED)
+    else:
+        excluded = {}
     stale_any = any(g["stale"] for g in gates)
     ok_any = all(g["ok"] for g in gates)
-    return {"gates": gates, "ok": ok_any, "stale": stale_any,
+    return {"gates": gates, "ok": ok_any, "stale": stale_any, "profile": profile, "excludedGates": excluded,
             "counts": {"passed": sum(1 for g in gates if g["ok"]), "total": len(gates),
                        "stale": sum(1 for g in gates if g["stale"])},
             "experiments": {k: v for k, v in parsed.items() if k not in ("ids", "observations")},
@@ -1040,6 +1463,10 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True) -> d
 
 
 def print_report(res: dict) -> None:
+    prof = res.get("profile") or "full"
+    gm = res.get("gateManifest") or {}
+    print(f"verify_all profile={prof} · gateVersion {gm.get('gateVersion')} · gateRunId {gm.get('gateRunId')} · "
+          f"{datetime.now(KST).isoformat(timespec='seconds')}")
     for g in res["gates"]:
         tag = "STALE" if g["stale"] else ("PASS" if g["ok"] else "FAIL")
         print(f"[{tag}] {g['id']} {g['name']}")
@@ -1047,8 +1474,46 @@ def print_report(res: dict) -> None:
             print(f"       {g['detail']}")
         if g["stale"] and STALE_MARK not in g["detail"]:
             print(f"       {STALE_MARK}")
+    ex = res.get("excludedGates") or {}
+    if ex:
+        print("아침 서브셋 제외(종가 확정 후 full 검증): " + " / ".join(f"{k} {v}" for k, v in ex.items()))
     c = res["counts"]
-    print(f"\n===== verify_all {c['passed']}/{c['total']} PASS · STALE {c['stale']} → {'OK' if res['ok'] and not res['stale'] else 'BLOCKED'} =====")
+    tagp = " [morning 서브셋]" if prof == "morning" else ""
+    print(f"\n===== verify_all{tagp} {c['passed']}/{c['total']} PASS · STALE {c['stale']} → {'OK' if res['ok'] and not res['stale'] else 'BLOCKED'} =====")
+
+
+def write_gate_log(res: dict, log_dir: str, exit_code: int | None = None) -> tuple[str, str]:
+    """S01 F8 — 요약 + 게이트별 결과 로그를 .log/.json 으로 보존(gateRunId·타임스탬프·exit code 포함)."""
+    os.makedirs(log_dir, exist_ok=True)
+    now = datetime.now(timezone.utc)
+    gm = res.get("gateManifest") or {}
+    gid = gm.get("gateRunId") or "no-gateRunId"
+    prof = res.get("profile") or "full"
+    base = f"verify_all_{prof}_{now.strftime('%Y%m%dT%H%M%SZ')}_{gid}"
+    log_path = os.path.join(log_dir, base + ".log")
+    json_path = os.path.join(log_dir, base + ".json")
+    c = res.get("counts") or {}
+    lines = [f"# verify_all log",
+             f"# profile={prof} · gateVersion={gm.get('gateVersion')} · gateRunId={gid}",
+             f"# savedAt={now.isoformat(timespec='seconds')} · exitCode={exit_code} · counts={json.dumps(c, ensure_ascii=False)}"]
+    for g in res.get("gates") or []:
+        tag = "STALE" if g.get("stale") else ("PASS" if g.get("ok") else "FAIL")
+        lines.append(f"[{tag}] {g['id']} {g['name']}")
+        if g.get("detail"):
+            lines.append("       " + str(g["detail"]))
+    ex = res.get("excludedGates") or {}
+    if ex:
+        lines.append("아침 서브셋 제외(종가 확정 후 full 검증): " + " / ".join(f"{k} {v}" for k, v in ex.items()))
+    lines.append(f"===== verify_all {c.get('passed')}/{c.get('total')} PASS · STALE {c.get('stale')} → "
+                 f"{'OK' if res.get('ok') and not res.get('stale') else 'BLOCKED'} =====")
+    with open(log_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    payload = dict(res)
+    payload["savedAt"] = now.isoformat(timespec="seconds")
+    payload["exitCode"] = exit_code
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=1, default=str)
+    return log_path, json_path
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1057,13 +1522,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workspace", default=WS)
     ap.add_argument("--no-git", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--profile", choices=("full", "morning"), default="full",
+                    help="full=G1~G17 / morning=08:52 아침 서브셋(G11·G14 제외 15게이트)")
+    ap.add_argument("--log-dir", default=None, help="요약+게이트별 결과 로그를 보존할 디렉터리")
     a = ap.parse_args(argv)
-    res = run_all(repo=a.repo, workspace=a.workspace, use_git=not a.no_git)
+    res = run_all(repo=a.repo, workspace=a.workspace, use_git=not a.no_git, profile=a.profile)
+    rc = 0 if (res["ok"] and not res["stale"]) else 1
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1, default=str))
     else:
         print_report(res)
-    return 0 if (res["ok"] and not res["stale"]) else 1
+    if a.log_dir:
+        lp, jp = write_gate_log(res, a.log_dir, rc)
+        if not a.json:
+            print(f"log saved: {lp} · {jp}")
+    return rc
 
 
 if __name__ == "__main__":

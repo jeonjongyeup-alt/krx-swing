@@ -455,7 +455,7 @@
       { id: "signal", name: "Track B 신호 — C (매집봉 · CMF · ATR · 거래대금)", short: "매집봉 20일 이력 · CMF20>0 · ATR≤5% · 거래대금 100억↑ (RSI는 가점/참고)", value: "필수 4종: 매집봉 · CMF(20)>0 · ATR(14)≤5% · 20일 평균 거래대금 100억↑",
         desc: "매집봉 = 거래량 20일 평균 2.0배↑ · 양봉 · 종가가 고가 대비 상위 30% 이내 — 최근 20거래일 내 이력으로 보고 경과일(1~10일/11~20일)을 태그합니다. 필수 신호는 매집봉 + CMF(20)>0 + ATR(14)≤5% + 20일 평균 거래대금 100억↑이고, RSI(14)는 필수·제외 조건에서 빼서 가점·참고 태그로만 남깁니다(RSI<30 가점 · 30~35 참고 · 35 이상은 참고 없음). 2년 실측(2024-11~2026-11·500거래일): n=9,618 · 승률 59.1% · 평균 +0.44% · PF 1.170 · 빈 날 3.4% · 하루 중앙값 18건.", status: "모의 관찰", scope: "Track B" },
       { id: "regimeGate", name: "시장 국면 게이트 · KOSPI 20일선", short: "KOSPI > 20SMA만 진입 · 하회 시 관망(신규 진입 보류 · TOP 5 비노출)", value: "상회: 게이트 상회(진입 허용 표시 · 검증 전용 · 매수 금지) / 하회·확인 불가: 관망(신규 진입 보류 · TOP 5 비노출)",
-        desc: "KOSPI 종합지수 종가가 20일 단순이동평균(20SMA) 위일 때만 Track B 신규 진입 후보를 표시합니다. 하회하면 자동으로 `관망(신규 진입 보류)` 상태로 TOP 5를 노출하지 않으며 모의 관찰 기록은 data.js에 보관합니다. KOSPI 일봉이 부족하면 `확인 불가(신규 진입 보류)`로 두고 역시 TOP 5를 노출하지 않습니다.", status: "모의 관찰", scope: "Track B" },
+        desc: "KOSPI 종합지수 종가가 20일 단순이동평균(20SMA) 위일 때만 Track B 신규 진입 후보를 표시합니다. 하회하면 자동으로 `관망(신규 진입 보류)` 상태로 TOP 5를 노출하지 않으며 모의 관찰 기록은 data.js에 보관합니다. KOSPI 일봉이 부족하면 `확인 불가(신규 진입 보류)`로 두고 역시 TOP 5를 노출하지 않습니다. 지수 20SMA 기준은 **원지수 종가 · 배당락 조정 없음 (TR 미사용)** — 원지수 일봉 종가의 20일 단순평균이며 배당락·총수익률(TR) 조정 계수를 적용하지 않습니다.", status: "모의 관찰", scope: "Track B" },
       { id: "liquidity", name: "거래대금 하한 · 구간 태그", short: "100억 미만 제외 · 100~500억 우선 · 500억 초과 허용", value: "100억↑ 필수 · 100~500억 우선 · 500억 초과 허용(태그 분리)",
         desc: "20일 평균 거래대금 100억 원 미만은 제외하고 100~500억 구간을 우선합니다. 500억 초과는 허용하되 구간 태그를 붙여 분리 집계합니다. 2년 실측: C·100억↑·ATR≤5%는 하루 중앙값 18건의 점수 풀(총 10,877건·빈 날 3.4%)이므로 상위 N 선별이 필요합니다.", status: "모의 관찰", scope: "Track B" },
       { id: "topn", name: "상위 N 선별 · TOP 5", short: "동점·정렬: 4축 점수 → 20일 평균 거래대금 → 종목코드", value: "TOP 5 (4축 점수↓ → 20일 평균 거래대금↓ → 종목코드↑)",
@@ -1490,6 +1490,11 @@
   function gateBlocked(g) {
     return !g || !g.above20Sma || /관망|보류|확인 불가/.test(String(g.status || ""));
   }
+  /* 2027-01-01 S02 F6 — 지수 20SMA 기준 문안: 원지수 종가 · 배당락 조정 없음 (TR 미사용) */
+  function indexBasisText() {
+    var ib = (D.market || {}).indexBasis;
+    return (ib && ib.text) || "원지수 종가 · 배당락 조정 없음 (TR 미사용)";
+  }
   function regimeGateHtml(g, title) {
     if (!g || typeof g !== "object") return "";
     var blocked = gateBlocked(g);
@@ -1504,7 +1509,8 @@
     return '<div class="gate-box ' + (blocked ? "warn" : "ok") + '" role="group">' +
       '<b class="gt">' + esc(head) + '</b> <span class="num">' + esc(nums) + '</span>' +
       '<div class="tiny muted">' + esc(g.rule || "KOSPI 종가 > 20일 단순이동평균(20SMA)일 때만 Track B 신규 진입 허용 · 하회 시 관망(신규 진입 보류 · 모의 관찰 기록은 유지)") +
-      (blocked ? '<br><b style="color:var(--warn)">관망(신규 진입 보류)</b> — 신규 진입은 보류하고 모의 관찰 기록만 유지합니다.' : '') + '</div></div>';
+      (blocked ? '<br><b style="color:var(--warn)">관망(신규 진입 보류)</b> — 신규 진입은 보류하고 모의 관찰 기록만 유지합니다.' : '') +
+      '<br><span class="idx-basis">지수 기준: <b>' + esc(indexBasisText()) + '</b></span></div></div>';
   }
   function renderModeStrip() {
     var box = $("#modeStrip");
@@ -1591,6 +1597,7 @@
         '<div class="idx-strip">' + strip + '</div>' +
         breadthHtml(mk) +
         regimeGateHtml(mk.kospiRegime, "Track B 국면 게이트 · KOSPI 20일선") +
+        '<p class="tiny muted" id="indexBasisNote" style="margin:8px 0 0">지수 20SMA 기준: <b>' + esc(indexBasisText()) + '</b> — 원지수 일봉 종가의 20일 단순평균(배당락·총수익률(TR) 조정 계수 미적용)</p>' +
         hintsRow(["ema200", "high52", "rsi"]) +
         '<details class="fold">' +
           '<summary>지수 상세 · 메모 · 이번 주 변수 ' + (mk.events || []).length + '건</summary>' +
@@ -2490,28 +2497,52 @@
     var o902 = Array.isArray(m.open902) ? m.open902 : [];
     var o902Html = "";
     if (o902.length) {
-      /* 2026-12-22 감사: 실제 관측 시각(09:02 / 특별 개장 10:00) 보존 — 카드 제목 동적화 */
+      /* 2026-12-22 감사: 실제 관측 시각(09:02 / 특별 개장 10:00) 보존 — 카드 제목 동적화
+         2027-01-01 S01 F1: sessionDate(기준 거래일)로 오늘/직전 거래일을 분리 — 전일 값을 '오늘 시초가'로 표시하지 않는다 */
+      var curSession = morningSessionDate();
+      var sessSet = [];
+      var curCount = 0;
+      o902.forEach(function (c) {
+        var sd = open902SessionOf(c) || "기준일 미상";
+        if (sessSet.indexOf(sd) < 0) sessSet.push(sd);
+        if (open902IsToday(c)) curCount++;
+      });
+      var allPrior = curCount === 0;
+      var priorDate = (sessSet.length === 1 && sessSet[0] !== "기준일 미상") ? sessSet[0] : "";
       var obsList = [];
       o902.forEach(function (c) {
         var ot = c.openObservedAt || ((/(\d{1,2}:\d{2})/.exec(String(c.source || "")) || [])[1]) || "";
         if (ot && obsList.indexOf(ot) < 0) obsList.push(ot);
       });
-      var o902Title = obsList.length === 1 ? (obsList[0] + " 시초가 확정 재확인") :
-        (obsList.length > 1 ? ("확정 시초가 재확인 (" + obsList.join(" / ") + ")") : "확정 시초가 재확인");
-      var o902Special = obsList.length === 1 && obsList[0] !== "09:02";
+      var curObs = [];
+      o902.forEach(function (c) {
+        if (open902IsToday(c)) {
+          var co = c.openObservedAt || "";
+          if (co && curObs.indexOf(co) < 0) curObs.push(co);
+        }
+      });
+      var o902Title;
+      if (allPrior && priorDate) o902Title = "직전 거래일(" + priorDate + ") " + (obsList.join(" / ") || "09:02") + " 시초가 · 과거 로그";
+      else if (allPrior) o902Title = "과거 시초가 로그 (기준일 미상 · 오늘 시초가 아님)";
+      else o902Title = curObs.length === 1 ? ("오늘 시초가(" + curObs[0] + ") 확정 재확인") :
+        (curObs.length > 1 ? ("오늘 확정 시초가 재확인 (" + curObs.join(" / ") + ")") : "오늘 확정 시초가 재확인");
+      var o902Special = !allPrior && obsList.length === 1 && obsList[0] !== "09:02";
       var o902Open = (o902[0] && o902[0].openTime) || (o902Special ? obsList[0] : "09:00");
       o902Html = '<div class="card" id="open902Card">' +
-        '<div class="card-head"><h2>' + esc(o902Title) + (o902Special ? ' <span class="tiny muted">(개장 연기 · 개장 ' + esc(o902Open) + ')</span>' : '') + '</h2><span class="aside">08:52 사전 판정과 분리한 로그</span></div>' +
+        '<div class="card-head"><h2>' + esc(o902Title) + (o902Special ? ' <span class="tiny muted">(개장 연기 · 개장 ' + esc(o902Open) + ')</span>' : '') + '</h2><span class="aside">' + (allPrior ? '직전 거래일 값 · 오늘 시초가 아님' : '08:52 사전 판정과 분리한 로그') + '</span></div>' +
         '<div class="tbl-wrap"><table class="min"><thead><tr><th>종목</th><th class="r">전일 종가</th><th class="r">확정 시초가</th><th class="r">갭</th><th class="c">A</th><th class="c">B</th></tr></thead><tbody>' +
         o902.map(function (c) {
           var ot = c.openObservedAt || "";
+          var obsLbl = open902IsToday(c) ? (ot ? esc(ot) + ' 관측' : '') : esc(open902Label(c));
           return '<tr><td><b>' + esc(c.name) + '</b><div class="tiny muted">' + esc(c.code || "") + '</div></td>' +
             '<td class="r num">' + nf(c.prevClose) + '</td><td class="r num">' + nf(c.open) +
-            (ot ? '<div class="tiny muted nw">' + esc(ot) + ' 관측</div>' : '') + '</td>' +
+            (obsLbl ? '<div class="tiny muted nw">' + obsLbl + '</div>' : '') + '</td>' +
             '<td class="r num ' + signCls(c.gapPct) + '">' + pct(c.gapPct) + '</td>' +
             '<td class="c">' + verdictPill(c.verdictA) + '</td><td class="c">' + verdictPill(c.verdictB) + '</td></tr>';
         }).join("") + '</tbody></table></div>' +
-        '<p class="tiny muted" style="margin:8px 0 0">' + esc((obsList.join(" / ") || "09:02")) + ' 시초가 확정값은 08:52 동시호가 예상체결가와 다른 시점·출처의 관측입니다 — 같은 표에 섞지 않고 따로 보관하며, 실제 관측 시각을 그대로 보존합니다.' +
+        '<p class="tiny muted" style="margin:8px 0 0">' +
+        (allPrior ? '이 표는 직전 거래일(' + esc(priorDate || '기준일 미상') + ') ' + esc(obsList.join(" / ") || "09:02") + '에 관측된 시초가 로그입니다 — 오늘(' + esc(curSession || '기준일 미상') + ') 시초가가 아니므로 “오늘 시초가”로 표시하지 않습니다. ' : '') +
+        esc((obsList.join(" / ") || "09:02")) + ' 시초가 확정값은 08:52 동시호가 예상체결가와 다른 시점·출처의 관측입니다 — 같은 표에 섞지 않고 따로 보관하며, 실제 관측 시각을 그대로 보존합니다.' +
         (o902Special ? ' (2027-01-04(월) 개장 연기 — 정규장 ' + esc(o902Open) + '~15:30)' : '') + '</p>' +
       '</div>';
     }
@@ -2853,6 +2884,44 @@
           '<tr><th class="nw" style="color:var(--dim);font-weight:600;vertical-align:top">확인 못 한 날</th><td class="tiny">정보를 확인하지 못했거나 다음 확인 시각이 지났으면 <b>판단하지 않습니다</b>. 지난 검사 결과는 기준일을 붙여 참고로만 남깁니다.</td></tr>' +
         '</tbody></table></div>' +
       '</div>';
+  }
+
+  /* 2027-01-01 S02 #146 — 관찰 로그 4건(관찰 전용 · 실규칙 미변경) 렌더 */
+  function renderObservationLog() {
+    var box = $("#observationLogBox");
+    if (!box) return;
+    var ol = D.observationLog;
+    if (!ol || typeof ol !== "object" || !Array.isArray(ol.items)) {
+      box.innerHTML = '<p class="tiny muted" style="margin:0">관찰 로그 데이터가 없습니다(관찰 전용 · 실규칙 미변경).</p>';
+      return;
+    }
+    var items = ol.items.map(function (it) {
+      var extra = "";
+      if (it.key === "badNewsFilter") extra = "사건 " + esc(String(it.events == null ? 0 : it.events)) + "건 · " + esc(it.verdictRule || ("정확히 " + String(it.targetEvents || 100) + "건 도달 시 1회 판정(중간 판정 금지)")) + " · 판정 " + esc(it.verdict || "보류") + " · 분류 목록 " + esc(it.classificationListVersion || "버전 고정") + "(미등재=미분류·소급 금지) · as-of KST 명시";
+      else if (it.key === "postExitTracking") extra = "기록 " + esc(String(it.records == null ? 0 : it.records)) + "건 · 기간 " + esc((it.windows || []).join(" / ")) + " · 48h=" + esc(it.window48hBasis || "달력시간(KST)") + " · MFE/MAE 기준가=" + esc(it.mfeMaeBasePrice || "청산가");
+      else if (it.key === "consecutiveStopBrake") {
+        var thr = it.thresholds || {};
+        var thrTxt = (typeof thr.consecutiveStops === "number" && typeof thr.cooldownTradingDays === "number")
+          ? ("N=" + esc(String(thr.consecutiveStops)) + "회 연속 손절 · M=" + esc(String(thr.cooldownTradingDays)) + "거래일 쿨다운")
+          : "임계 미확인";
+        extra = esc(it.firedLabel || "발동 0회 = 시험 안 됨") + " · " + thrTxt;
+      }
+      else if (it.key === "kisHygieneChecklist") extra = "체크리스트 " + esc(String((it.checklist || []).length)) + "항목 · 연결 " + (it.connected ? "됨" : "미연결");
+      var detail = "";
+      if (it.key === "kisHygieneChecklist" && Array.isArray(it.checklist)) {
+        detail = '<ul class="small" style="margin:4px 0 0;padding-left:16px;color:var(--txt-2);line-height:1.5">' + it.checklist.map(function (c) {
+          return '<li>' + (c.done ? "✅ " : "⬜ ") + esc(c.item || "") + '</li>';
+        }).join("") + '</ul>';
+      }
+      return '<tr><td class="nw"><b>' + esc(it.name || it.key || "") + '</b><div class="tiny muted">' + esc(it.statusLabel || "") + '</div></td>' +
+        '<td class="tiny">' + extra + detail + '</td></tr>';
+    }).join("");
+    var pre = ol.preregistration || {};
+    var preTxt = pre.confirmedAtKst ? (" · 사전 등록 확정 " + esc(pre.confirmedAtKst) + " KST · 확정자 " + esc(pre.confirmedBy || "방장님")) : "";
+    box.innerHTML = '<div class="card-head"><h2>🔎 #146 관찰 로그 4건</h2><span class="pill sm warn">관찰 전용 · 실규칙 미변경</span></div>' +
+      '<p class="tiny muted" style="margin:0 0 8px">' + esc(ol.note || "관찰 전용 기록 — 계산·게이트 입력 사용 금지(usedInCalculation=false) · 기존 추천·성적과 합산 금지") + '</p>' +
+      '<div class="tbl-wrap"><table class="min" id="observationLogTable"><tbody>' + items + '</tbody></table></div>' +
+      '<p class="tiny muted" style="margin:8px 0 0">기준일 ' + esc(ol.asOf || "-") + ' · 기준: ' + esc(ol.source || "#146 스윙방 합의") + preTxt + '</p>';
   }
 
   /* ------------------------------------------------------------------ *
@@ -4910,14 +4979,67 @@
     }, 30000);
   }
 
+  /* 2027-01-01 S01 F1: open902 기준일(sessionDate) 가드 — 오늘 세션과 일치할 때만 '오늘 시초가' 라벨 */
+  function morningSessionDate() {
+    var m = D.morning || {};
+    if (m.sessionDate) return String(m.sessionDate).slice(0, 10);
+    var lr = String(m.lastRun || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(lr)) return lr;
+    return String(((D.meta || {}).baseDate) || "").slice(0, 10);
+  }
+  function open902SessionOf(row) {
+    return String((row && row.sessionDate) || "").slice(0, 10);
+  }
+  function open902IsToday(row) {
+    var sd = open902SessionOf(row);
+    return !!(sd && sd === morningSessionDate());
+  }
+  function open902Label(row) {
+    var sd = open902SessionOf(row);
+    var cur = morningSessionDate();
+    var at = (row && row.openObservedAt) ? String(row.openObservedAt) : "09:02";
+    if (sd && cur && sd === cur) return "오늘 시초가(" + at + ")";
+    if (sd) return "직전 거래일(" + sd + ") " + at;
+    return "시초가(" + at + " · 기준일 미상)";
+  }
+  /* 2027-01-01 S01 F3: flow5 소비 가드 — asOf/status를 읽어 미수신·확인 불가를 0으로 렌더하지 않고 '확인 불가'로 표시 */
+  function flow5View(fl) {
+    var none = { available: false, text: "확인 불가" };
+    if (!fl || typeof fl !== "object") return none;
+    var st = String(fl.status || "").toLowerCase();
+    var asOf = String(fl.asOf || "");
+    if (st === "unavailable" || /확인\s*불가|unavailable/i.test(asOf)) return none;
+    var fr = numField(fl.fr), orq = numField(fl.orq);
+    if (fr === null || orq === null) return none;
+    var d = asOf.replace(/[^0-9]/g, "");
+    var dayTxt = d.length >= 8 ? (d.slice(4, 6) + "/" + d.slice(6, 8) + " 기준") : (asOf || "기준일 미상");
+    return { available: true, text: "외국인 " + (fr > 0 ? "+" : "") + fr.toFixed(1) + "억 · 기관 " + (orq > 0 ? "+" : "") + orq.toFixed(1) + "억 (" + dayTxt + ")" };
+  }
+  /* 2027-01-01 S02 F4: KRX [12008] 외국인계(외국인+기타외국인) 소비 가드 — unavailable 은 '확인 불가'(0·추정 채움 금지), provisional 은 잠정 표기 */
+  function krxForeignerView(kx) {
+    var none = { available: false, text: "확인 불가 — KRX [12008] 미연결(추정치 없음)" };
+    if (!kx || typeof kx !== "object") return none;
+    var st = String(kx.status || "").toLowerCase();
+    if (st === "unavailable") return none;
+    var f = numField(kx.foreigner), o = numField(kx.otherForeigner), t = numField(kx.foreignerTotal);
+    if (f === null || o === null || t === null) return none;
+    var asOf = String(kx.asOf || "").slice(0, 10);
+    var tag = (st === "provisional") ? "잠정 · 계산 미입력" : "확정";
+    return { available: true,
+      text: "외국인 " + (f > 0 ? "+" : "") + f.toFixed(1) + "억 · 기타외국인 " + (o > 0 ? "+" : "") + o.toFixed(1) +
+        "억 · 외국인계 " + (t > 0 ? "+" : "") + t.toFixed(1) + "억 (" + (asOf || "기준일 미상") + " · " + tag + ")" };
+  }
   /* 종목 탭 아코디언 — 전일 종가·등락률 · 오늘 시초가(09:02) 갭 (미수신은 '확인 불가', 추정 금지) */
   function stockOpen902(p) {
     var arr = (D.morning && Array.isArray(D.morning.open902)) ? D.morning.open902 : [];
     var code = String((p && p.code) || "");
+    var prior = null;
     for (var i = 0; i < arr.length; i++) {
-      if (String(arr[i].code || "") === code) return arr[i];
+      if (String(arr[i].code || "") !== code) continue;
+      if (open902IsToday(arr[i])) return arr[i];
+      if (!prior) prior = arr[i];
     }
-    return null;
+    return prior;
   }
   function numField(v) {
     if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
@@ -5007,7 +5129,9 @@
     var baseLbl = (D.meta || {}).baseDateLabel || "";
     var baseShort = String(baseLbl).replace(/\s*종가 기준\s*$/, "") || "기준일";
     var o = stockOpen902(p);
-    var at = (o && o.openObservedAt) ? String(o.openObservedAt) : "09:02";
+    var oLabel = o ? open902Label(o) : "";
+    var fv = (p && p.flow5) ? flow5View(p.flow5) : null;
+    var kx = (p && p.krxForeignerSupply) ? krxForeignerView(p.krxForeignerSupply) : null;
     var isB = track === "B";
     var stop = isB ? (p ? p.stop7 : null) : (p ? p.stop : null);
     var nextW = stocksNextWhen();
@@ -5021,7 +5145,9 @@
       : (won(gapBan) + (gapPct === null ? "" : "(+" + gapPct + "%)") + " 이상이면 건너뛰어요");
     return '<div class="stock-meta" role="group" aria-label="가격 정보">' +
       stockPriceRow("기준가 (" + baseShort + " 종가)", p ? p.close : null, p ? p.change : null) +
-      (o ? stockPriceRow("오늘 시초가(" + at + ")", o.open, o.gapPct) : "") +
+      (o ? stockPriceRow(oLabel, o.open, o.gapPct) : "") +
+      (fv ? '<div class="stock-kv"><span class="stock-k">수급(최근 5거래일)</span><span class="stock-v' + (fv.available ? '' : ' is-missing') + '">' + esc(fv.text) + '</span></div>' : "") +
+      (kx ? '<div class="stock-kv"><span class="stock-k">KRX 외국인계(12008)</span><span class="stock-v' + (kx.available ? '' : ' is-missing') + '">' + esc(kx.text) + '</span></div>' : "") +
       stockPriceRow("목표 (+10%)", p ? p.target : null, null) +
       stockPriceRow("손절 (" + (isB ? "-7%" : "-5%") + ")", stop, null) +
       '<div class="stock-kv"><span class="stock-k">다음 거래일 (' + esc(stocksNextShort() || "예정 없음") + ')</span>' +
@@ -5389,6 +5515,7 @@
     renderBacktest();
     renderRules();
     renderCheckRules();
+    renderObservationLog();
     renderManifest();
     renderFoot();
     window.requestAnimationFrame(drawCharts);

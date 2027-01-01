@@ -342,16 +342,19 @@ class RehearsalAndIntegrationTest(unittest.TestCase):
         self.assertEqual(rr["total"], 6)
         self.assertEqual(rr["passed"], 6)
 
-    def test_fourteen_gates_and_details(self):
+    def test_seventeen_gates_and_details(self):
         self.assertEqual([g["id"] for g in self.res["gates"]],
-                         [f"G{i}" for i in range(1, 15)])
+                         [f"G{i}" for i in range(1, 18)])
         self.assertTrue(self.by_id["G11"]["ok"], self.by_id["G11"]["detail"])
         self.assertTrue(self.by_id["G12"]["ok"], self.by_id["G12"]["detail"])
         self.assertTrue(self.by_id["G13"]["ok"], self.by_id["G13"]["detail"])
         self.assertTrue(self.by_id["G14"]["ok"], self.by_id["G14"]["detail"])
+        self.assertTrue(self.by_id["G15"]["ok"], self.by_id["G15"]["detail"])
+        self.assertTrue(self.by_id["G16"]["ok"], self.by_id["G16"]["detail"])
+        self.assertTrue(self.by_id["G17"]["ok"], self.by_id["G17"]["detail"])
         self.assertIn("실전 발동 0회 = 미검증", self.by_id["G13"]["detail"])
         self.assertIn("reconcile PASS", self.by_id["G8"]["detail"])
-        self.assertEqual(self.res["gateManifest"]["gateVersion"], "gates-14")
+        self.assertEqual(self.res["gateManifest"]["gateVersion"], "gates-17")
 
     def test_ui_has_new_labels_and_sync(self):
         for d in (REPO, os.path.join(WS, "mini-apps", "krx-swing"), os.path.join(WS, "mini-apps", "krx-swing-share")):
