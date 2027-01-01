@@ -180,7 +180,11 @@ class HeartbeatTest(unittest.TestCase):
         mj, hs = fg.load_deployed_inputs(REPO, DATA)
         r = fg.check_heartbeat(mj, hs, now=datetime.now(KST))
         self.assertTrue(r["ok"], r.get("messages"))
-        self.assertEqual(r["lastCollectionAt"], "2026-12-25T12:19:19+09:00")
+        # 12-25 시각 하드코딩 제거 → 배포 원천(hist_source.updatedAt · 기준일 checkedAt · manifest.generatedAt) 실측값과 동적 자기일관 대조
+        self.assertEqual(r["lastCollectionAt"], hs["updatedAt"])
+        self.assertTrue(r["lastCollectionAt"].endswith("+09:00"))
+        self.assertEqual(r["lastCheckedAt"], hs["days"][mj["tradeDate"].replace("-", "")]["checkedAt"])
+        self.assertEqual(r["lastPublishedAt"], mj["generatedAt"])
 
 
 class ExperimentsChainTest(unittest.TestCase):

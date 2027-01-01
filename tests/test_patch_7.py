@@ -37,20 +37,48 @@ HISTORY = DATA_JSON["history"]
 
 
 class QuarantineTest(unittest.TestCase):
+    @staticmethod
+    def _raw_expected():
+        """원장(data.json history)에서 직접 계산한 기대 집계 — 함수 결과를 기대값으로 재사용하지 않는다."""
+        head, quar, by_reason = [], [], {}
+        for h in HISTORY:
+            if not isinstance(h, dict) or not h.get("review"):
+                continue
+            reasons = []
+            if qa.normalize_session(h.get("priceBasis")) != qa.HEADLINE_SESSION:
+                reasons.append("session_mismatch")
+            if str(h.get("date") or "") < qa.EARLIEST_SNAPSHOT_DATE:
+                reasons.append("snapshot_unavailable")
+            picks = {tk: len(((h.get("tracks") or {}).get(tk) or {}).get("picks") or []) for tk in ("A", "B")}
+            rows = picks["A"] + picks["B"]
+            if reasons:
+                quar.append((h, rows, picks))
+                key = "+".join(reasons)
+                by_reason[key] = by_reason.get(key, 0) + rows
+            else:
+                head.append((h, rows, picks))
+        return head, quar, by_reason
+
     def test_real_history_headline_vs_quarantine(self):
+        head, quar, by_reason = self._raw_expected()
         ev = qa.evaluate_history(HISTORY)
         self.assertEqual(ev["headlineSession"], "minute_1530")
-        self.assertEqual(ev["headline"]["rows"], 10)
-        self.assertEqual(ev["headline"]["byTrack"], {"A": 5, "B": 5})
-        self.assertEqual(ev["headline"]["evalDays"], 1)
-        self.assertEqual(ev["headline"]["dates"], ["2026-12-23"])
-        self.assertEqual(ev["quarantined"]["rows"], 79)
-        self.assertEqual(ev["quarantined"]["byTrack"], {"A": 40, "B": 39})
-        self.assertEqual(ev["excludedCount"], 79)
-        self.assertEqual(ev["allRows"], 89)
-        self.assertEqual(ev["quarantined"]["byReason"],
-                         {"session_mismatch+snapshot_unavailable": 20, "session_mismatch": 59})
+        # 고정 기대값(10행·1일) 대신 원장 실측 행수·불변식 동적 검증
+        self.assertEqual(ev["headline"]["rows"], sum(r for _, r, _ in head))
+        self.assertEqual(ev["headline"]["byTrack"],
+                         {"A": sum(p["A"] for *_, p in head), "B": sum(p["B"] for *_, p in head)})
+        self.assertEqual(ev["headline"]["evalDays"], len(head))
+        self.assertEqual(ev["headline"]["dates"], sorted(h["date"] for h, *_ in head))
+        self.assertEqual(ev["quarantined"]["rows"], sum(r for _, r, _ in quar))
+        self.assertEqual(ev["quarantined"]["byTrack"],
+                         {"A": sum(p["A"] for *_, p in quar), "B": sum(p["B"] for *_, p in quar)})
+        self.assertEqual(ev["quarantined"]["byReason"], by_reason)
+        self.assertEqual(ev["excludedCount"], ev["quarantined"]["rows"])
+        self.assertEqual(ev["allRows"], ev["headline"]["rows"] + ev["quarantined"]["rows"])
         self.assertEqual(ev["quarantineRowsInHeadline"], 0)
+        # 격리 행 제외 단언 유지: 격리 행이 실제로 존재하고 헤드라인 날짜와 격리 날짜가 겹치지 않는다
+        self.assertGreater(ev["quarantined"]["rows"], 0)
+        self.assertEqual(set(ev["headline"]["dates"]) & set(ev["quarantined"]["dates"]), set())
 
     def test_row_quarantine_reasons(self):
         r_daily = {"date": "2026-12-22", "priceBasis": "daily_after_hours"}
@@ -71,13 +99,25 @@ class QuarantineTest(unittest.TestCase):
                          ["session_mismatch"])
 
     def test_headline_aggregate_excludes_quarantine(self):
+        head, quar, _ = self._raw_expected()
         agg = qa.headline_aggregate(HISTORY)
-        self.assertEqual(agg["headline"]["A"]["n"], 5)
-        self.assertEqual(agg["headline"]["B"]["n"], 5)
-        self.assertAlmostEqual(agg["headline"]["A"]["avgRet"], -2.23, places=4)
-        self.assertAlmostEqual(agg["headline"]["B"]["avgRet"], 0.42, places=4)
-        self.assertEqual(agg["excluded"], 79)
+        # 고정 기대값(5·-2.23) 대신 원장 review 실측에서 동적 합산 기대값 계산
+        for tk in ("A", "B"):
+            rvs = [((h.get("review") or {}).get(tk) or {}) for h, *_ in head]
+            n = sum(int(x.get("n") or 0) for x in rvs)
+            s = sum(float(x["avgRet"]) * int(x["n"]) for x in rvs
+                    if x.get("avgRet") is not None and int(x.get("n") or 0) > 0)
+            self.assertEqual(agg["headline"][tk]["n"], n)
+            self.assertEqual(agg["headline"][tk]["days"], len(head))
+            self.assertAlmostEqual(agg["headline"][tk]["avgRet"], round(s / n, 4) if n else None, places=4)
+            self.assertEqual(agg["headline"][tk]["quarantineRowsIncluded"], 0)
+        self.assertEqual(agg["excluded"], sum(r for _, r, _ in quar))
+        self.assertEqual(agg["headlineRows"], sum(r for _, r, _ in head))
         self.assertEqual(agg["quarantineRowsInHeadline"], 0)
+        # 격리 행 제외 단언 유지: 격리 행까지 합산한 n 보다 헤드라인 n 이 작아야 한다(제외가 실제로 작동)
+        all_n = sum(int(((h.get("review") or {}).get(tk) or {}).get("n") or 0)
+                    for h in HISTORY if h.get("review") for tk in ("A", "B"))
+        self.assertLess(agg["headline"]["A"]["n"] + agg["headline"]["B"]["n"], all_n)
 
     def test_assert_headline_clean_real(self):
         self.assertEqual(qa.assert_headline_clean(HISTORY), [])
@@ -93,6 +133,7 @@ class QuarantineTest(unittest.TestCase):
         self.assertTrue(any("섞임" in e for e in errs))
 
     def test_old_row_quarantined_not_in_headline(self):
+        before = qa.evaluate_history(HISTORY)
         h = copy.deepcopy(HISTORY)
         base = next(x for x in h if x["date"] == "2026-12-23")
         old = copy.deepcopy(base)
@@ -100,8 +141,11 @@ class QuarantineTest(unittest.TestCase):
         old["priceBasis"] = "minute_1530"   # 세션은 정규장이지만 스냅샷 부재 구간
         h.append(old)
         ev = qa.evaluate_history(h)
-        self.assertEqual(ev["headline"]["rows"], 10)        # 추가 행은 헤드라인에 안 들어감
-        self.assertGreater(ev["quarantined"]["rows"], 79)
+        # 고정 10행 대신 추가 전 실측 행수 기준 — 추가 행은 헤드라인에 안 들어감
+        self.assertEqual(ev["headline"]["rows"], before["headline"]["rows"])
+        self.assertEqual(ev["headline"]["evalDays"], before["headline"]["evalDays"])
+        self.assertEqual(ev["headline"]["dates"], before["headline"]["dates"])
+        self.assertGreater(ev["quarantined"]["rows"], before["quarantined"]["rows"])
         self.assertTrue(any("snapshot_unavailable" in k for k in ev["quarantined"]["byReason"]))
 
 
@@ -331,11 +375,17 @@ class GateExtensionTest(unittest.TestCase):
 
     def test_g3_quarantine_excluded_from_headline(self):
         d = self.by_id["G3"]["detail"]
-        self.assertIn("격리(quarantine) 제외 79행", d)
+        ev = qa.evaluate_history(HISTORY)
+        # 고정 10행·79행 대신 실측 재계산 기대 문구와 대조(행수·트랙·평가일 동적)
+        self.assertIn(f"격리(quarantine) 제외 {ev['excludedCount']}행", d)
         self.assertIn("격리 행 헤드라인 포함 0건", d)
-        self.assertIn("정규장 헤드라인 10행 (A 5 · B 5 · 평가일 1일)", d)
-        self.assertEqual(self.res["quarantine"]["excludedCount"], 79)
-        self.assertEqual(self.res["quarantine"]["headline"]["rows"], 10)
+        self.assertIn(f"정규장 헤드라인 {ev['headline']['rows']}행 (A {ev['headline']['byTrack']['A']} · B {ev['headline']['byTrack']['B']} · 평가일 {ev['headline']['evalDays']}일)", d)
+        self.assertEqual(self.res["quarantine"]["excludedCount"], ev["excludedCount"])
+        self.assertEqual(self.res["quarantine"]["headline"]["rows"], ev["headline"]["rows"])
+        self.assertEqual(self.res["quarantine"]["headline"]["rows"],
+                         ev["headline"]["byTrack"]["A"] + ev["headline"]["byTrack"]["B"])
+        self.assertEqual(self.res["quarantine"]["quarantineRowsInHeadline"], 0)
+        self.assertGreater(ev["excludedCount"], 0)
 
     def test_g4_cost_selection_and_sign(self):
         d = self.by_id["G4"]["detail"]

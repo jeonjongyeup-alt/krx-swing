@@ -177,7 +177,7 @@
             <button type="button" class="menu-row" data-more="research" id="moreBtn-research">
               <span class="menu-txt">
                 <b class="menu-name">연구 현황</b>
-                <span class="menu-sub">백테스트 11건 · SHADOW-001 v3 그림자 검증</span>
+                <span class="menu-sub">백테스트 12건 · SHADOW-001 v3 그림자 검증</span>
               </span>
               <span class="menu-chip" id="researchMenuChip">읽기 전용</span>
               <svg class="menu-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -241,23 +241,23 @@
           <section class="more-panel" id="mpanel-research" data-panel="research" aria-label="연구 현황" hidden>
             <div class="sec-head" id="researchHead">
               <h3>연구 현황 · SHADOW-001 v3 <span class="pill acc" id="researchReadonlyBadge">읽기 전용 · 실전/추천 미반영</span></h3>
-              <p>백테스트 11건의 결과와 2027년 그림자 전진 검증(SHADOW-001 v3)의 준비 상태예요. 이 화면은 읽기 전용이며 추천 종목·실전 매매에는 반영하지 않아요.</p>
+              <p>백테스트 12건의 결과와 2027년 그림자 전진 검증(SHADOW-001 v3)의 준비 상태예요. 이 화면은 읽기 전용이며 추천 종목·실전 매매에는 반영하지 않아요. <span class="tiny muted">(2027-01-01 EXP-012 사후 등재 반영 · 등재 전 11건·18.2%는 이력)</span></p>
             </div>
 
             <div class="card" id="researchSummaryCard">
-              <div class="card-head"><h2>📊 핵심 현황 요약</h2><span class="aside">기준일 2026-12-27 (KST)</span></div>
+              <div class="card-head"><h2>📊 핵심 현황 요약</h2><span class="aside">기준일 2027-01-01 (KST)</span></div>
               <div class="kpis">
-                <div class="kpi"><div class="k">백테스트 시도</div><div class="v num">11건</div><div class="s">EXP-001 ~ EXP-011</div></div>
+                <div class="kpi"><div class="k">백테스트 시도</div><div class="v num">12건</div><div class="s">EXP-001 ~ EXP-012</div></div>
                 <div class="kpi"><div class="k">통과 (채택 후보)</div><div class="v num ok">2건</div><div class="s">EXP-010·011 · 저변동성 (V)</div></div>
-                <div class="kpi"><div class="k">기각</div><div class="v num">8건</div><div class="s">EXP-001~006 · 008 · 009</div></div>
+                <div class="kpi"><div class="k">기각</div><div class="v num">9건</div><div class="s">EXP-001~006 · 008 · 009 · 012</div></div>
                 <div class="kpi"><div class="k">보류</div><div class="v num warn">1건</div><div class="s">EXP-007 (KIS 연결 후)</div></div>
               </div>
-              <div class="note" style="margin-top:10px"><b>통과율 2 / 11 = 18.2%</b> — 통과한 후보 <b>저변동성 (V)</b>는 <b>관찰 전용</b>이에요. 매수 추천·자동 주문·미니앱 추천 반영은 없어요. "통과"는 다음 검증 단계로 넘어갈 자격이라는 뜻이에요.</div>
+              <div class="note" style="margin-top:10px"><b>통과율 2 / 12 = 16.7%</b> — 통과한 후보 <b>저변동성 (V)</b>는 <b>관찰 전용</b>이에요. 매수 추천·자동 주문·미니앱 추천 반영은 없어요. "통과"는 다음 검증 단계로 넘어갈 자격이라는 뜻이에요.<br><span class="tiny muted">이력: 2027-01-01 EXP-012(V_buf(30)) 사후 등재 전에는 2 / 11 = 18.2%였어요 — EXP-012는 사후 등재이며 사전 등록이 아니에요.</span></div>
               <p class="tiny muted" style="margin:8px 0 0">쉬운 말: <b>저변동성 (V)</b> = 최근 60거래일 동안 가격이 가장 덜 출렁인 20종목 · <b>GPA</b> = 매출총이익 ÷ 총자산(자산 1원으로 버는 알짜 이익) · <b>샤프</b> = 흔들림 대비 수익 · <b>MDD</b> = 가장 높은 곳에서 가장 낮은 곳까지 최대 낙폭 · <b>C</b> = 같은 대상군 전체 평균 · <b>L20</b> = 시가총액 상위 20 대형주.</p>
             </div>
 
             <div class="card" id="researchExpCard">
-              <div class="card-head"><h2>🧪 최근 실험 — EXP-008 ~ EXP-011 · V_buf(30)</h2><span class="aside">왕복 비용 차감 후 · 과거 실측</span></div>
+              <div class="card-head"><h2>🧪 최근 실험 — EXP-008 ~ EXP-012 · V_buf(30)</h2><span class="aside">왕복 비용 차감 후 · 과거 실측</span></div>
               <div class="tbl-wrap">
                 <table class="min exp-tbl" id="researchExpTable">
                   <colgroup><col style="width:33%"><col><col style="width:76px"></colgroup>
@@ -284,19 +284,19 @@
                       <td class="nw"><span class="pill sm ok">통과</span></td>
                     </tr>
                     <tr>
-                      <td><b>V_buf(30)</b><div class="tiny muted">참고 기준선 — 30위 밖 밀릴 때만 교체</div></td>
-                      <td class="tiny">교체율 40.8% → 30.1% (<b>−26.3%</b>) · 누적 +38.02% vs (V) +31.89% · 방어력 악화(변동성 14.56→15.47% · MDD −25.64%) → <b>2/3 통과</b></td>
-                      <td class="nw"><span class="pill sm warn">참고</span><div class="tiny muted">관찰 병행</div></td>
+                      <td><b>EXP-012</b><div class="tiny muted">V_buf(30) 30위 버퍼 — 과거 기준선</div></td>
+                      <td class="tiny">교체율 40.8% → 30.1% (<b>−26.3%</b>) · 누적 +38.02% vs (V) +31.89% · 방어력 악화(변동성 14.56→15.47% · MDD −25.64%) → <b>2/3 통과</b> · <b>사후 등재(사전 등록 아님)</b> → 채택 불가</td>
+                      <td class="nw"><span class="pill sm up">기각</span><div class="tiny muted">사후 등재</div></td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-              <p class="tiny muted" style="margin:8px 0 0">A = 시장(KOSPI·KOSDAQ) × 시총 3구간 6칸 비중을 전체 평균과 맞춘 저변동성 하위 20% · (G)=GPA 단독 · (GV)=GPA·저변동성 50:50 결합 · EXP-008 평가창은 시간외 포함 일봉 기준(생존편향 있음). V_buf(30)은 실험이 아니라 참고 기준선이고, 2027년 SHADOW-001에서 (V)·L20·KOSPI200_eq와 나란히 관찰해요.</p>
+              <p class="tiny muted" style="margin:8px 0 0">A = 시장(KOSPI·KOSDAQ) × 시총 3구간 6칸 비중을 전체 평균과 맞춘 저변동성 하위 20% · (G)=GPA 단독 · (GV)=GPA·저변동성 50:50 결합 · EXP-008 평가창은 시간외 포함 일봉 기준(생존편향 있음). V_buf(30)은 2027-01-01 EXP-012로 사후 등재(기각 · 사전 등록 아님)됐고, 2027년 SHADOW-001에서 (V)·L20·KOSPI200_eq와 나란히 관찰해요.</p>
             </div>
 
             <div class="card" id="shadow001Card">
               <div class="card-head"><h2>📒 SHADOW-001 v3 상태</h2><span class="pill sm acc">그림자 전진 검증 · 2027-01 ~ 2027-12</span></div>
-              <p class="tiny muted" style="margin:0 0 8px">내 돈을 넣지 않고 2027년 실제 시장에서 매달 성적만 기록하는 전진 관찰이에요. 백테스트 11건의 다중검정 분모(통과율)에는 넣지 않아요 — EXP-001~011 집계는 그대로예요.</p>
+              <p class="tiny muted" style="margin:0 0 8px">내 돈을 넣지 않고 2027년 실제 시장에서 매달 성적만 기록하는 전진 관찰이에요. 백테스트 12건의 다중검정 분모(통과율)에는 넣지 않아요 — EXP-001~012 집계는 그대로예요. <span class="tiny muted">(2027-01-01 EXP-012 사후 등재 전에는 11건 · 18.2%)</span></p>
               <div class="tbl-wrap">
                 <table class="min" id="shadow001Table"><tbody>
                   <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">상태</th><td class="tiny"><span class="pill sm ok">사전 등록 · 규칙 동결 (v3)</span> <span class="tiny muted">2026-12-27 13:34 · 실제 장부 0건 상태에서 재동결</span></td></tr>
