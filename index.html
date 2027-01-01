@@ -121,6 +121,7 @@
               <h3 class="group-title">Track A TOP 5 <span class="group-role">비교 관찰군 · 손절 -5%</span></h3>
               <span class="group-next">다음 확인</span>
             </div>
+            <p class="tiny muted" id="trackADa4Note" role="note" style="margin:2px 0 8px;line-height:1.5"><b>비교 관찰군(검증 무관 · EV 음수 구간 경고)</b> — <b>ATR·거래대금 상한 없음 (내부 코드 기준 20일 평균 거래대금 15억↑만 적용)</b>. 연구 계약(Track B: ATR≤5% · 100억↑)과 다름(감사 DA4). OOS 기대값(EV) 음수 종목은 경고 배지로 표시.</p>
             <ul class="stock-list" id="stockListA"></ul>
           </section>
           <section class="pick-group" id="groupB" data-track="B" aria-label="Track B TOP 5">
@@ -147,7 +148,7 @@
       </div>
     </section>
 
-    <!-- ============================ 자세히 탭 — 메뉴 허브 5줄 + 상세(← 자세히) ============================ -->
+    <!-- ============================ 자세히 탭 — 메뉴 허브 6줄 + 상세(← 자세히) ============================ -->
     <section class="view" id="view-more" role="tabpanel" aria-labelledby="bn-more" hidden>
 
       <!-- 허브: 오늘·종목과 같은 껍데기(subwrap · view-title · 얇은 구분선 리스트) -->
@@ -303,7 +304,7 @@
                   <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">설정 지문</th><td class="tiny"><b class="num">2605bc77…3ae411ed</b> <span class="tiny muted">shadow001_config.json SHA-256</span></td></tr>
                   <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">단위 테스트</th><td class="tiny"><b>51/51 PASS</b> <span class="tiny muted">test_shadow001.py — T+1 소급 체결 거부 · runId 중복 거부 · 10:00 개장 등</span></td></tr>
                   <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">실데이터 점검</th><td class="tiny"><b>4,647,562행</b> · (거래일, 종목코드) <b>중복 0건</b> · 수정/비수정 혼용 0건 · OpenDART 접수일 위반 0건 <span class="tiny muted">(읽기 전용 감사 · 1,713거래일 · 3,344코드)</span></td></tr>
-                  <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">현재 기록</th><td class="tiny"><b>0건</b> <span class="tiny muted">(초기화 상태 · 가짜 데이터 없음 · shadow001_ledger.jsonl 0바이트)</span></td></tr>
+                  <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">현재 기록</th><td class="tiny"><b>관측 0건</b> <span class="tiny muted">(waiting baseline 1행 선기록 · shadow001_ledger.jsonl 1행 1,361B · 가짜 데이터 없음)</span></td></tr>
                   <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">첫 기준선</th><td class="tiny"><b>2026-12-30(수) 18:00</b> <span class="tiny muted">KST · signal_snapshot · recordRole=baseline (집계 제외)</span></td></tr>
                   <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">첫 체결</th><td class="tiny"><b>2027-01-04(월) 10:00</b> <span class="tiny muted">KST 시가 · 연초 개장식 1시간 연기 반영 (dataReceivedKst &lt; open_kst)</span></td></tr>
                   <tr><th class="nw" style="color:var(--dim);font-weight:700;vertical-align:top;padding-right:10px">자동 스케줄</th><td class="tiny">평일 <b>13:38</b> 확정·체결 확인 · 월말 영업일 <b>18:08</b> 신호 스냅샷 <span class="tiny muted">(유연 실행 기준 다음 실행 시각)</span></td></tr>

@@ -71,6 +71,31 @@ KRX_REGULAR_CLOSE = "15:30"
 VERIFY_BANNER = "[매수 금지 · 파이프라인 검증 전용]"
 VERIFY_STATUS = "rejected"
 TRACK_B_ROLE = "관찰 트랙 (EXP-001 기각)"
+# ---- P0 6건(2027-01-01) 정적 정합 템플릿 ----
+# P0-3: 실전 누적 성적은 종가→종가 참고치 — 수치 변조 없이 표기만 정합.
+REVIEW_REFERENCE_NOTE = "종가→종가 참고치 (익일 시가 진입·갭 손절 미반영)"
+# P0-2: Track A DA4 표기·EV 음수 경고 (atrFilter=None 은 정상 선언 — 버그 아님).
+DA4_LABEL = "ATR·거래대금 상한 없음 (내부 코드 기준 20일 평균 거래대금 15억↑만 적용)"
+DA4_RESEARCH_CONTRACT = "연구 계약(Track B: ATR≤5% · 100억↑)과 다름 — 서비스 Track A는 상한 없음(감사 DA4)"
+DA4_ROLE_WARNING = "비교 관찰군(검증 무관 · EV 음수 구간 경고)"
+DA4_NOTE = ("Track A는 4축 원안 비교 관찰군으로 검증 대상이 아니며(검증 무관), " + DA4_LABEL + " — " +
+            DA4_RESEARCH_CONTRACT + ". 종목별 OOS 기대값(EV)이 음수인 구간은 EV 음수 경고 배지로 표시합니다.")
+DA4_ROLE_NOTE = ("원안(4축 합산) 기준을 비교·관찰하기 위한 기록 트랙 — " + DA4_ROLE_WARNING + ". " + DA4_LABEL +
+                 " — " + DA4_RESEARCH_CONTRACT + ". 2년 OOS PF 0.93 · MDD -50.9%. 관찰 대상은 Track B"
+                 "(EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)입니다.")
+# P0-5: EXP-006 기각 문구 표준(생성 원천) — 재빌드·스냅샷 복원으로 되돌아가지 않게 여기서 항상 보정한다.
+EXP006_REJECT_VERDICT = "기각 (코호트 A·B 모두)"
+EXP006_BUY_BODY = ("Track B C는 무작위 기준선 A 대조에서 5개 구간 전부 무작위 이하로 기각(EXP-001 · 매수 금지)됐습니다. "
+                   "EXP-001~005 기각 · OBS-001~002 동결 관찰 · EXP-006(OpenDART PEAD) 기각 (코호트 A·B 모두). "
+                   "새 신호 가설이 기준선 A 95백분위를 통과하기 전까지 이 화면의 수치는 매수 판단이 아니라 "
+                   "데이터 파이프라인·잠정치 격리·모의 기록 검증용입니다.")
+EXP006_RISK_SHORT = ("[매수 금지 · 파이프라인 검증 전용] EXP-001~005 기각 · OBS-001~002 동결 관찰 · "
+                     "EXP-006 기각 (코호트 A·B 모두)")
+EXP006_RISK_DESC = ("experiments.md(2026-12-22 확정): EXP-001 Track B C · EXP-002 시장폭 보조 게이트 · EXP-003 단기 반전 · "
+                    "EXP-004 상대강도 · EXP-005 신고가 돌파가 모두 기각됐고, OBS-001·OBS-002는 2027 미사용 구간 동결 관찰, "
+                    "EXP-006(실적공시 후 표류 · PEAD · OpenDART 실측)은 기각(2026-12-22, 코호트 A·B 모두)됐습니다. "
+                    "새 신호 가설이 기준선 A(같은 날짜·같은 건수 무작위 · 95백분위)를 통과하기 전까지 이 대시보드는 "
+                    "매수 추천이 아니라 데이터 파이프라인·잠정치 격리·모의 기록 규격 검증 전용입니다.")
 RISK_APPLIES_TO = "Track B 관찰 트랙 (EXP-001 기각) 단독 기준 (Track A 모의 기록 분리 · 페이퍼 규칙 상태 · 자동 주문 없음)"
 DD_EPS_PCT = 1e-9   # 낙폭(%) 경계 비교 엡실론 — 100→90.0 = 정확히 -10.0% 발동
 DATA_SOURCES = [
@@ -791,6 +816,98 @@ def _observation_log_errors(data):
     return ol.summary_errors((data or {}).get("observationLog"))
 
 
+def apply_static_consistency(data):
+    """P0-2·P0-3·P0-5 정적 문안을 데이터에서 생성·복구한다(재빌드·스냅샷 복원으로 원복 금지).
+
+    · P0-5: principles 의 EXP-006 문구를 verification.rejected 의 EXP-006 판정(기각)에 맞춰 생성한다.
+    · P0-2: tracks.A.da4(DA4 정책 + 픽별 EV 음수 경고)를 picks 에서 다시 계산한다.
+    · P0-3: review 가 있는 history 행에 review.note = 종가→종가 참고치 (수치·다른 필드는 무변경).
+    반환: 변경 요약 문자열 목록.
+    """
+    changes = []
+    # P0-5 — principles vs verification.rejected 상태 모순 복구/생성
+    ver = data.get("verification") if isinstance(data.get("verification"), dict) else {}
+    rejected = ver.get("rejected") if isinstance(ver.get("rejected"), list) else []
+    exp6 = next((x for x in rejected if isinstance(x, dict) and x.get("id") == "EXP-006"), None)
+    p = data.get("principles") if isinstance(data.get("principles"), dict) else None
+    if p and exp6 and str(exp6.get("verdict") or "").startswith("기각"):
+        for b in p.get("buys") or []:
+            if isinstance(b, dict) and "파이프라인 검증 전용" in str(b.get("title") or ""):
+                if b.get("body") != EXP006_BUY_BODY:
+                    b["body"] = EXP006_BUY_BODY
+                    changes.append("principles.buys[파이프라인 검증 전용].body → EXP-006 기각 (코호트 A·B 모두)")
+        for r in p.get("riskRules") or []:
+            if isinstance(r, dict) and r.get("id") == "verification":
+                if r.get("short") != EXP006_RISK_SHORT:
+                    r["short"] = EXP006_RISK_SHORT
+                    changes.append("principles.riskRules[verification].short → EXP-006 기각 (코호트 A·B 모두)")
+                if r.get("desc") != EXP006_RISK_DESC:
+                    r["desc"] = EXP006_RISK_DESC
+                    changes.append("principles.riskRules[verification].desc → EXP-006 기각 (코호트 A·B 모두)")
+    # P0-2 — Track A DA4 표기 + EV 음수 경고
+    tracks = data.get("tracks") if isinstance(data.get("tracks"), dict) else {}
+    A = tracks.get("A") if isinstance(tracks.get("A"), dict) else None
+    if A is not None:
+        picks = A.get("picks") if isinstance(A.get("picks"), list) else []
+        neg = [x for x in picks if isinstance(x, dict) and isinstance(x.get("oos"), dict)
+               and isinstance(x["oos"].get("ev"), (int, float)) and not isinstance(x["oos"].get("ev"), bool)
+               and x["oos"]["ev"] < 0]
+        da4 = {
+            "finding": "DA4",
+            "label": DA4_LABEL,
+            "researchContract": DA4_RESEARCH_CONTRACT,
+            "roleWarning": DA4_ROLE_WARNING,
+            "note": DA4_NOTE,
+            "atrFilter": None,
+            "valueFilter": None,
+            "evNegative": {
+                "count": len(neg), "total": len(picks),
+                "codes": [str(x.get("code")) for x in neg],
+                "label": f"EV 음수 {len(neg)}/{len(picks)} — {DA4_ROLE_WARNING}",
+            },
+            "source": "감사 DA4(#303~#305 정정: atrFilter=None 은 정상 선언 · 5는 tracks.B 필드) — 표기·정책 정리",
+        }
+        if A.get("da4") != da4:
+            A["da4"] = da4
+            changes.append("tracks.A.da4 → DA4 표기·EV 음수 경고 재계산")
+        if A.get("roleNote") != DA4_ROLE_NOTE:
+            A["roleNote"] = DA4_ROLE_NOTE
+            changes.append("tracks.A.roleNote → 비교 관찰군(검증 무관 · EV 음수 구간 경고)")
+        for x in picks:
+            if not isinstance(x, dict):
+                continue
+            ev = (x.get("oos") or {}).get("ev") if isinstance(x.get("oos"), dict) else None
+            if isinstance(ev, (int, float)) and not isinstance(ev, bool) and ev < 0:
+                warn = f"EV 음수 {ev:+.2f}% — {DA4_ROLE_WARNING}"
+                if x.get("evWarning") != warn:
+                    x["evWarning"] = warn
+                    changes.append(f"tracks.A.picks[{x.get('code')}].evWarning 추가")
+            elif "evWarning" in x:
+                x.pop("evWarning", None)
+                changes.append(f"tracks.A.picks[{x.get('code')}].evWarning 제거(EV 음수 아님)")
+    # P0-2 — summary 의 관망 라벨 정정(기존 저장값이 옛 문구면 새 문구로)
+    sm = data.get("summary") if isinstance(data.get("summary"), dict) else None
+    if sm:
+        dq = sm.get("dataQuality") if isinstance(sm.get("dataQuality"), dict) else None
+        if dq and dq.get("label") == "검사한 종목 없음":
+            dq["label"] = "관찰 대상 없음(관망)"
+            changes.append("summary.dataQuality.label → 관찰 대상 없음(관망)")
+        el = sm.get("eligibility") if isinstance(sm.get("eligibility"), dict) else None
+        if el and el.get("reason") == "검사한 종목 없음(관망·비노출)":
+            el["reason"] = "관찰 대상 없음(관망·비노출)"
+            changes.append("summary.eligibility.reason → 관찰 대상 없음(관망·비노출)")
+    # P0-3 — history[].review.note 참고치 명시(수치·다른 필드 무변경)
+    for h in data.get("history") or []:
+        if not isinstance(h, dict):
+            continue
+        rv = h.get("review")
+        if isinstance(rv, dict) and (rv.get("A") or rv.get("B")):
+            if rv.get("note") != REVIEW_REFERENCE_NOTE:
+                rv["note"] = REVIEW_REFERENCE_NOTE
+                changes.append(f"history[{h.get('date')}].review.note = 참고치 문구")
+    return changes
+
+
 def validate_snapshot(data, now=None):
     """공개 전 스냅샷 검증 — 오류 메시지 목록(빈 목록이면 통과)."""
     errs = []
@@ -1104,6 +1221,15 @@ def validate_snapshot(data, now=None):
         if mf.get("run_id") is not None and data.get("run_id") is not None \
                 and int(mf.get("run_id")) != int(data.get("run_id")):
             errs.append("data 와 manifest 의 run_id 불일치")
+
+    # P0-5 회귀 검출 — principles 의 EXP-006 상태가 verification.rejected 의 기각과 모순되면 오류
+    pv = data.get("principles") if isinstance(data.get("principles"), dict) else None
+    if pv and isinstance(ver, dict):
+        rej_ids = {x.get("id") for x in (ver.get("rejected") or []) if isinstance(x, dict)}
+        if "EXP-006" in rej_ids:
+            ptxt = json.dumps(pv, ensure_ascii=False)
+            if re.search(r"EXP-006[^\"]{0,80}대기", ptxt):
+                errs.append("principles EXP-006 문구가 verification.rejected(기각)와 모순 — '대기' 금지")
 
     # 규칙 상태 기계(riskState) — 필드 형식·스냅샷 일치
     rs = data.get("riskState")
@@ -2552,6 +2678,15 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
     stale = bdays >= STALE_BUSINESS_DAYS
     meta = data.get("meta") or {}
     status = "stale" if stale else ("partial" if warnings else "ok")
+    try:
+        import external_confirm as _xc
+        _ext_conf = _xc.evaluate(str(meta.get("baseDate") or ""),
+                                 [p for tk in ("A", "B") for p in (((data.get("tracks") or {}).get(tk) or {}).get("picks") or [])],
+                                 os.path.join(WS, "work", "quant", "data"), now=now)
+    except Exception as _e:  # noqa: BLE001
+        _ext_conf = {"policy": "WARN", "label": "WARN / 임시 방어선 — 정본 전환 완료 아님",
+                     "lockText": "매수 잠금 유지", "buyLock": True, "warn": True, "status": "error",
+                     "detail": f"외부 확정 대조 상태 계산 실패: {type(_e).__name__}"}
     m = {
         "schemaVersion": SNAP_SCHEMA_VERSION,
         "run_id": run_id if run_id is not None else data.get("run_id"),
@@ -2585,8 +2720,11 @@ def build_manifest(data, now=None, warnings=None, components=None, run_id=None, 
         "coverage": coverage if coverage is not None else build_coverage(data),
         "symbolErrors": list(symbol_errors or []),
         "components": components or {},
+        "externalConfirm": _ext_conf,
         "validation": {"ok": True, "errors": []},
     }
+    # 외부 확정 대조 WARN 은 manifest.externalConfirm 에 구조화하고 화면 기준 띠·verify_all G16 로그에 노출한다
+    # (manifest.warnings 개수·status 의미를 바꿔 기존 경고 계약을 훼손하지 않는다).
     rs = data.get("riskState")
     if isinstance(rs, dict):
         m["riskState"] = {
@@ -2708,7 +2846,7 @@ def build_data_quality(data):
     picks = _watched_picks(data)
     total = len(picks)
     if not total:
-        return {"status": "unknown", "checked": 0, "total": 0, "label": "검사한 종목 없음"}
+        return {"status": "unknown", "checked": 0, "total": 0, "label": "관찰 대상 없음(관망)"}
     checked = 0
     for p in picks:
         el = p.get("eligibility") if isinstance(p.get("eligibility"), dict) else {}
@@ -2732,7 +2870,7 @@ def build_eligibility(data):
     picks = _watched_picks(data)
     total = len(picks)
     if not total:
-        return {"status": "blocked", "eligibleCount": 0, "waitCount": 0, "reason": "검사한 종목 없음(관망·비노출)"}
+        return {"status": "blocked", "eligibleCount": 0, "waitCount": 0, "reason": "관찰 대상 없음(관망·비노출)"}
     ready = sum(1 for p in picks if _pick_entry_ready(p))
     wait = unverified = excluded = 0
     for p in picks:
@@ -3205,6 +3343,12 @@ def main():
 
     # 2) 병합
     deep_merge(data, payload)
+    # P0-2·P0-3·P0-5 정적 문안 생성·복구 — 재빌드·스냅샷 복원으로 'EXP-006 대기'·DA4 표기 누락·참고치 문구가 원복되지 않게 한다.
+    try:
+        for _ch in apply_static_consistency(data):
+            print("  · 정적 문안 정합:", _ch)
+    except Exception as _e:  # noqa: BLE001
+        print(f"  ! 정적 문안 정합 실패(계속): {type(_e).__name__}: {_e}")
 
     # payload 가 history 배열을 통째로 줬는데 직전 기준일 항목이 빠져 있으면 방금 남긴 스냅샷을 되살립니다.
     if archived and archived.get("date") not in history_keys(data):

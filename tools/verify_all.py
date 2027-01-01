@@ -64,6 +64,7 @@ if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
 import experiments_chain as ec  # noqa: E402
+import external_confirm as xc  # noqa: E402
 import freshness_gate as fg  # noqa: E402
 import opendart_asof as oda  # noqa: E402
 import observation_log as ol  # noqa: E402
@@ -78,6 +79,17 @@ KST = timezone(timedelta(hours=9))
 STALE_MARK = "낡음 경고 (STALE)"
 GATE_MANIFEST_NAME = "gate_manifest.json"
 GATE_VERSION = "gates-17"
+# @뮤즈 #297 합의 — 게이트 명칭에 운영 게이트 vs 전략 판정 게이트 분리 표기(메타데이터 수준).
+GATE_KIND_OPERATIONAL = "운영 게이트"
+GATE_KIND_STRATEGY = "전략 판정 게이트"
+STRATEGY_GATE_IDS = ("G3", "G4", "G12")
+ALL_GATE_IDS = ("G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10",
+                "G11", "G12", "G13", "G14", "G15", "G16", "G17")
+GATE_KINDS = {gid: (GATE_KIND_STRATEGY if gid in STRATEGY_GATE_IDS else GATE_KIND_OPERATIONAL)
+              for gid in ALL_GATE_IDS}
+GATE_KIND_NOTE = ("운영 게이트 = 데이터·배포·운영 무결성 검사 / 전략 판정 게이트 = 실험 기록·비용 가정·다중검정 "
+                  "정합성 검사(G3·G4·G12). G1~G17 어느 것도 전략 우위(알파) 판정은 아니며, 통계 판정(무작위 기준선·"
+                  "블록 부트스트랩 CI·t값·PSR·DSR·OOS 봉인)은 P1 과제로 분리한다.")
 # S01 F8 — 08:52 아침 실행은 종가 확정 전이므로 G11(원천-파생 신선도)·G14(수집 생존 heartbeat)는 구조적으로 충족 불가/STALE 가능.
 # 아침 판정은 이 둘을 제외한 15게이트 서브셋으로 하고, 둘은 종가 확정 후 full 실행에서 검증한다.
 MORNING_PROFILE_GATES = ("G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10",
@@ -654,6 +666,10 @@ def build_gate_manifest(repo: str = REPO, workspace: str = WS, now: datetime | N
                   "tradeDate": mj.get("tradeDate")},
         "assets": {"web": web, "personal": pers, "share": shr},
         "sync": check_miniapp_sync(deploy, personal, share),
+        "gateKinds": {"operationalLabel": GATE_KIND_OPERATIONAL, "strategyLabel": GATE_KIND_STRATEGY,
+                      "operational": [g for g in ALL_GATE_IDS if GATE_KINDS[g] == GATE_KIND_OPERATIONAL],
+                      "strategy": [g for g in ALL_GATE_IDS if GATE_KINDS[g] == GATE_KIND_STRATEGY],
+                      "note": GATE_KIND_NOTE},
     }
 
 
@@ -809,7 +825,8 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True,
     share = os.path.join(workspace, "mini-apps", "krx-swing-share")
 
     def add(gid: str, name: str, ok: bool, detail: str = "", stale: bool = False):
-        gates.append({"id": gid, "name": name, "ok": bool(ok), "stale": bool(stale), "detail": detail})
+        gates.append({"id": gid, "name": name, "ok": bool(ok), "stale": bool(stale), "detail": detail,
+                      "kind": GATE_KINDS.get(gid, GATE_KIND_OPERATIONAL)})
 
     dj = json.load(open(os.path.join(deploy, "data.json"), encoding="utf-8"))
     mj = json.load(open(os.path.join(deploy, "manifest.json"), encoding="utf-8"))
@@ -1295,24 +1312,17 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True,
             g16_ok += 1
         else:
             g16_errs.append(f"{tr}:{code} " + ", ".join(cerr))
-    # 외부 확정 소스(공공데이터포털 clpr) 연결 시: 종가만 대조, 거래량·거래대금 비교 제외(전 세션 합산이라 정의 불일치)
-    ext_path = os.path.join(data_dir, f"krx_confirm_{ymd}.json")
-    ext_note = "외부 KRX 확정 소스 미연결 — 범위: 로컬 정규장 15:30 재확인"
-    if os.path.exists(ext_path):
-        try:
-            ext = json.load(open(ext_path, encoding="utf-8"))
-            erows = ext if isinstance(ext, list) else (ext.get("rows") or [])
-            emap = {str(x.get("code")): x for x in erows if isinstance(x, dict)}
-            matched = 0
-            for tr, p in picks:
-                e = emap.get(str(p.get("code")))
-                if e and e.get("clpr") is not None and abs(float(e.get("clpr")) - float(p.get("close"))) < 0.01:
-                    matched += 1
-            ext_note = f"외부 확정 소스 clpr 종가 대조 {matched}/10 일치(거래량·거래대금은 세션 정의 불일치로 비교 제외)"
-            if matched != 10:
-                g16_errs.append(f"외부 확정 소스 clpr 대조 {matched}/10")
-        except Exception as e:  # noqa: BLE001
-            g16_errs.append(f"외부 확정 소스 파일 오류: {type(e).__name__}")
+    # 외부 확정 시세 대조 (P0-4 · krx_confirm_*.json 자동 대조 + 없음/지연 시 WARN 정책)
+    #   · 파일 있음 → clpr 종가 10/10 자동 대조(불일치 = FAIL)
+    #   · 파일 없음/공식 게시 지연 → 기본 정책 WARN / 임시 방어선 — 정본 전환 완료 아님 · 매수 잠금 유지(G16 PASS)
+    ext_confirm = xc.evaluate(base_date, [p for _tr, p in picks], data_dir, now=now_kst)
+    if ext_confirm.get("status") == "confirmed":
+        ext_note = (f"외부 확정 대조 {ext_confirm['matched']}/{ext_confirm['total']} 일치(confirmed) · "
+                    "거래량·거래대금 비교 제외 · 임시 방어선(정본 전환 완료 아님)")
+    else:
+        ext_note = "외부 확정 대조 " + str(ext_confirm.get("detail") or xc.WARN_LABEL)
+        if ext_confirm.get("fail"):
+            g16_errs.append(str(ext_confirm.get("detail") or "외부 확정 소스 대조 실패"))
     # S01 F2 — morning.checks 메타 키 존재: 배포본 + 최근 3개 스냅샷(r27·r28·r29)
     dep_errs, dep_n = morning_meta_key_errors(dj, "배포본")
     g16_errs += dep_errs
@@ -1446,7 +1456,14 @@ def run_all(*, repo: str = REPO, workspace: str = WS, use_git: bool = True,
         excluded = {}
     stale_any = any(g["stale"] for g in gates)
     ok_any = all(g["ok"] for g in gates)
+    gate_kinds = {
+        "labels": {"operational": GATE_KIND_OPERATIONAL, "strategy": GATE_KIND_STRATEGY},
+        "operational": [g["id"] for g in gates if g.get("kind") == GATE_KIND_OPERATIONAL],
+        "strategy": [g["id"] for g in gates if g.get("kind") == GATE_KIND_STRATEGY],
+        "strategyGateIds": list(STRATEGY_GATE_IDS), "strategyGateNote": GATE_KIND_NOTE,
+    }
     return {"gates": gates, "ok": ok_any, "stale": stale_any, "profile": profile, "excludedGates": excluded,
+            "gateKinds": gate_kinds, "externalConfirm": ext_confirm,
             "counts": {"passed": sum(1 for g in gates if g["ok"]), "total": len(gates),
                        "stale": sum(1 for g in gates if g["stale"])},
             "experiments": {k: v for k, v in parsed.items() if k not in ("ids", "observations")},
@@ -1467,9 +1484,12 @@ def print_report(res: dict) -> None:
     gm = res.get("gateManifest") or {}
     print(f"verify_all profile={prof} · gateVersion {gm.get('gateVersion')} · gateRunId {gm.get('gateRunId')} · "
           f"{datetime.now(KST).isoformat(timespec='seconds')}")
+    print(f"게이트 구분: {GATE_KIND_OPERATIONAL} {len((res.get('gateKinds') or {}).get('operational') or [])}종 · "
+          f"{GATE_KIND_STRATEGY} {len((res.get('gateKinds') or {}).get('strategy') or [])}종"
+          f"(G3·G4·G12 — 전략 우위 판정 아님 · 통계 판정은 P1)")
     for g in res["gates"]:
         tag = "STALE" if g["stale"] else ("PASS" if g["ok"] else "FAIL")
-        print(f"[{tag}] {g['id']} {g['name']}")
+        print(f"[{tag}] {g['id']} [{g.get('kind') or GATE_KIND_OPERATIONAL}] {g['name']}")
         if g["detail"]:
             print(f"       {g['detail']}")
         if g["stale"] and STALE_MARK not in g["detail"]:
@@ -1496,9 +1516,12 @@ def write_gate_log(res: dict, log_dir: str, exit_code: int | None = None) -> tup
     lines = [f"# verify_all log",
              f"# profile={prof} · gateVersion={gm.get('gateVersion')} · gateRunId={gid}",
              f"# savedAt={now.isoformat(timespec='seconds')} · exitCode={exit_code} · counts={json.dumps(c, ensure_ascii=False)}"]
+    gk = res.get("gateKinds") or {}
+    lines.append(f"# gateKinds: {GATE_KIND_OPERATIONAL} {len(gk.get('operational') or [])}종 · "
+                 f"{GATE_KIND_STRATEGY} {len(gk.get('strategy') or [])}종 ({', '.join(gk.get('strategy') or [])})")
     for g in res.get("gates") or []:
         tag = "STALE" if g.get("stale") else ("PASS" if g.get("ok") else "FAIL")
-        lines.append(f"[{tag}] {g['id']} {g['name']}")
+        lines.append(f"[{tag}] {g['id']} [{g.get('kind') or GATE_KIND_OPERATIONAL}] {g['name']}")
         if g.get("detail"):
             lines.append("       " + str(g["detail"]))
     ex = res.get("excludedGates") or {}

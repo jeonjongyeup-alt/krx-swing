@@ -269,7 +269,7 @@
    * ------------------------------------------------------------------ */
   var TRACK_ROLE_FALLBACK = {
     A: { label: "비교 관찰군", cls: "watch",
-         note: "원안(4축 합산) 기준을 비교·관찰하기 위한 기록 트랙 — 2년 OOS PF 0.93 · MDD -50.9%. 관찰 대상은 Track B(EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)입니다." },
+         note: "원안(4축 합산) 기준을 비교·관찰하기 위한 기록 트랙 — 비교 관찰군(검증 무관 · EV 음수 구간 경고). ATR·거래대금 상한 없음 (내부 코드 기준 20일 평균 거래대금 15억↑만 적용) — 연구 계약(Track B: ATR≤5% · 100억↑)과 다름 — 감사 DA4. 2년 OOS PF 0.93 · MDD -50.9%. 관찰 대상은 Track B(EXP-001 기각 · 매수 금지 · 파이프라인 검증 전용)입니다." },
     B: { label: "관찰 트랙 (EXP-001 기각)", cls: "rejected",
          note: "EXP-001 무작위 기준선 A 대조(5개 구간 전부 무작위 이하 · 2년 1.170 vs 1.273)에서 기각된 관찰 트랙 — 매수 금지 · 파이프라인 검증 전용입니다. Track A 4축 점수는 보조 참고 기록입니다." }
   };
@@ -425,7 +425,15 @@
         esc(String(qs.headlineRows)) + '종목 (A ' + esc(String(qs.headlineA)) + ' · B ' + esc(String(qs.headlineB)) + ')</span>' +
       '<span class="ts-seg ts-line"><b>제외(격리)</b> ' + esc(String(qs.quarantineRows)) + '행 — 시간외 세션 ' +
         esc(String(qs.reasonSession)) + ' · 스냅샷 부재(재현 불가) ' + esc(String(qs.reasonSnapshot)) + '</span>' +
-      '<span class="ts-seg ts-line"><b>스냅샷</b> ' + esc(String(snap)) + '</span>';
+      '<span class="ts-seg ts-line"><b>스냅샷</b> ' + esc(String(snap)) + '</span>' +
+      ((m.externalConfirm && m.externalConfirm.warn)
+        ? '<span class="ts-seg ts-line" id="tsExternalConfirm"><b>외부 확정 대조</b> ' +
+            esc(String(m.externalConfirm.label || "WARN / 임시 방어선 — 정본 전환 완료 아님")) + ' · ' +
+            esc(String(m.externalConfirm.lockText || "매수 잠금 유지")) + '</span>'
+        : (m.externalConfirm && m.externalConfirm.status === "confirmed"
+          ? '<span class="ts-seg ts-line" id="tsExternalConfirm"><b>외부 확정 대조</b> ' +
+              esc(String(m.externalConfirm.matched)) + '/' + esc(String(m.externalConfirm.total)) + ' 일치 · 임시 방어선(정본 전환 완료 아님)</span>'
+          : ''));
   }
 
   function riskRules() {
@@ -1624,7 +1632,7 @@
           '<span class="chip">손절 <b class="down">-' + (r.stop || 0) + '%</b></span>' +
           '<span class="chip">보유 <b>' + (r.hold || 0) + '일</b></span>' +
           '<span class="chip">시초가 <b>+' + (r.gapBan || 0) + '%↑ 금지</b></span>' +
-          '<span class="chip">변동 <b>' + (r.atrFilter ? "ATR " + r.atrFilter + "%↑ 제외" : "필터 없음") + '</b></span>' +
+          '<span class="chip">변동 <b>' + (r.atrFilter ? "ATR " + r.atrFilter + "%↑ 제외" : (cls === "a" ? "ATR 상한 없음 (15억↑만)" : "필터 없음")) + '</b></span>' +
         '</div>' +
         '<div style="margin-top:8px">' + statusPill + '</div>' +
       '</div>';
@@ -1634,9 +1642,10 @@
 
     var riskShort = riskRules().map(function (x) { return x.short || (x.name + " " + x.value); }).join(" · ");
     var rows = [
-      ["트랙 역할", "비교 관찰군 — 원안 기준 비교·관찰", "관찰 트랙 (EXP-001 기각) — 모의 관찰 · 매수 금지 (파이프라인 검증 전용)"],
+      ["트랙 역할", "비교 관찰군(검증 무관 · EV 음수 구간 경고) — 원안 기준 비교·관찰", "관찰 트랙 (EXP-001 기각) — 모의 관찰 · 매수 금지 (파이프라인 검증 전용)"],
       ["선정 신호", A.rule && A.rule.signal, B.rule && B.rule.signal],
-      ["거래대금 필터", (A.rule && A.rule.valueFilter) || "20일 평균 15억↑", (B.rule && B.rule.valueFilter) || "100억↑ (100~500억 우선 · 500억 초과 허용)"],
+      ["ATR·거래대금 상한", (A.da4 && A.da4.label) || "ATR·거래대금 상한 없음 (내부 코드 기준 20일 평균 거래대금 15억↑만 적용) — 연구 계약(Track B: ATR≤5% · 100억↑)과 다름(DA4)", (B.rule && B.rule.atrFilter ? "ATR " + B.rule.atrFilter + "%↑ 제외 · " : "") + ((B.rule && B.rule.valueFilter) || "100억↑ (100~500억 우선 · 500억 초과 허용)")],
+      ["거래대금 필터", (A.rule && A.rule.valueFilter) || "20일 평균 15억↑만 (상한 없음)", (B.rule && B.rule.valueFilter) || "100억↑ (100~500억 우선 · 500억 초과 허용)"],
       ["RSI(14)", "참고 지표", (B.rule && B.rule.rsi) || "가점·참고 태그 (제외 조건 아님)"],
       ["시장 국면 필터", "기록용 — 상한 미적용", (B.rule && B.rule.gate) || "KOSPI 종가 > 20SMA일 때만 신규 진입 · 하회 시 관망(신규 진입 보류)"],
       ["시초가 갭 처리", "＋2~5% 1/3만 · ＋2% 미만 50/50 분할", "＋2% 이상 전면 진입 금지"],
@@ -1652,6 +1661,9 @@
       '<div class="card">' +
         '<div class="card-head"><h2>Track A(비교 관찰군) vs Track B(관찰 트랙 · EXP-001 기각)</h2><span class="aside">' + esc((D.meta || {}).baseDateLabel || "") + '</span></div>' +
         verifyBannerHtml(true) +
+        '<div class="note" id="compareDa4Note" role="note" style="margin:6px 0 8px"><b>DA4 · ' + esc(((A.da4 || {}).roleWarning) || "비교 관찰군(검증 무관 · EV 음수 구간 경고)") + '</b> — ' +
+          esc(((A.da4 || {}).label) || "ATR·거래대금 상한 없음 (내부 코드 기준 20일 평균 거래대금 15억↑만 적용)") + '. ' +
+          esc(((A.da4 || {}).researchContract) || "연구 계약(Track B: ATR≤5% · 100억↑)과 다름 — 서비스 Track A는 상한 없음(감사 DA4)") + '.</div>' +
         '<div class="vs">' + vsCard(A, "a", aPill) + vsCard(B, "b", bPill) + '</div>' +
         hintsRow(["gap", "atr14", "split", "stop"]) +
         '<details class="fold"><summary>트랙 역할 · 선정 신호 · 필터 · 분할 방식 비교</summary><div class="params">' + rows + '</div></details>' +
@@ -2040,6 +2052,9 @@
       : (e.basis ? '<span><i>진입가</i><b class="num">' + nf(e.basis) + '</b> 부근</span>' : "");
     var why = pickWhy(p);
     var sec = shortSector(p);
+    var evVal = (p && p.oos) ? p.oos.ev : null;
+    var evWarn = (trackId === "A" && typeof evVal === "number" && evVal < 0)
+      ? '<span class="pill sm up" data-ev-warning="1" title="비교 관찰군(검증 무관 · EV 음수 구간 경고)">EV 음수 ' + pct(evVal) + '</span>' : "";
     return '<div class="pick" data-pick="' + p.rank + '" data-code="' + code + '">' +
       '<button type="button" class="pick-head" aria-expanded="false">' +
         '<span class="ph1">' +
@@ -2050,7 +2065,7 @@
         '</span>' +
         '<span class="ph2">' +
           '<span class="jv ' + vd.cls + '">' + vd.label + '</span>' +
-          profitBadge(p) + heatPill(p, trackId) + eligBadge(p) + entryBlockBadge(p) +
+          profitBadge(p) + heatPill(p, trackId) + eligBadge(p) + entryBlockBadge(p) + evWarn +
         '</span>' +
         '<span class="ph3">' +
           '<span class="ps"><i>1차 +' + tp1p + '%</i><b class="num up">' + nf(tp1) + '</b></span>' +
@@ -2127,6 +2142,9 @@
           '<td>OOS 도달 ' + hint("hit") + ' <b class="num">' + (p.oos ? p.oos.hit : "—") + '%</b></td>' +
           '<td>OOS 기대값 ' + hint("ev") + ' <b class="num">' + pct(p.oos && p.oos.ev) + '</b></td>' +
         '</tr></tbody></table></div>' +
+        (trackId === "A" && typeof evVal === "number" && evVal < 0
+          ? '<p class="tiny" id="evWarn-' + code + '" style="margin:4px 0 0;color:var(--warn)"><b>⚠ EV 음수 ' + pct(evVal) +
+            '</b> — 비교 관찰군(검증 무관 · EV 음수 구간 경고). 매수 추천이 아닙니다.</p>' : '') +
       '</div>' +
     '</div>';
   }
@@ -2284,10 +2302,18 @@
     var countTxt = picks.length !== all.length ? " · " + picks.length + "/" + all.length + "종목" : "";
 
     var roleA = trackRole("A");
+    var da4 = (A.da4 && typeof A.da4 === "object") ? A.da4 : {};
+    var negEv = all.filter(function (p) { return p && p.oos && typeof p.oos.ev === "number" && p.oos.ev < 0; });
+    var da4Text = da4.label || "ATR·거래대금 상한 없음 (내부 코드 기준 20일 평균 거래대금 15억↑만 적용)";
+    var da4Diff = da4.researchContract || "연구 계약(Track B: ATR≤5% · 100억↑)과 다름 — 서비스 Track A는 상한 없음(감사 DA4)";
+    var da4NoteHtml = '<div class="note" id="trackADa4Detail" role="note" style="margin:6px 0 10px"><b>DA4 · 비교 관찰군(검증 무관 · EV 음수 구간 경고)</b> — ' +
+      esc(da4Text) + '. <b>' + esc(da4Diff) + '</b>. OOS 기대값(EV) 기준 <span id="trackAEvNegCount">EV 음수 ' + negEv.length + '/' + all.length +
+      '</span> — EV 음수 구간은 경고 배지로 표시합니다. Track A는 검증 대상이 아닌 비교 관찰군이며 매수 추천이 아닙니다.</div>';
     box.innerHTML =
       '<div class="card">' +
         '<div class="card-head"><h2>' + esc(A.label) + ' · TOP ' + all.length + ' ' + roleBadge("A") + '</h2><span class="aside">' + esc(A.asOf || "") + ' 종가' + esc(countTxt) + '</span></div>' +
         '<div class="role-note watch"><b>' + esc(roleA.label) + '</b> — ' + esc(roleA.note) + '</div>' +
+        da4NoteHtml +
         (picks.length
           ? '<div class="wide-only">' +
               '<div class="tbl-wrap"><table class="min picks-tbl"><thead><tr>' +
@@ -2299,7 +2325,7 @@
           : filteredEmptyHtml("Track A", f.hidden)) +
         '<details class="fold"><summary>Track A 기준 · 읽는 법</summary><div class="note" style="margin-top:6px">' +
           '<b>카드 읽기</b> — 종목을 누르면 이슈·차트·투입금 계산기·선정 근거가 펼쳐집니다. 가격은 원 단위이고 1차·2차 익절가는 <b>매수 계획가</b> 기준입니다.<br>' +
-          esc(A.ruleText || "") + '<br><b>비교 관찰군</b> — Track B(관찰 트랙 · EXP-001 기각)와 같은 체결 가정으로 비교하기 위한 기록 트랙입니다. 종목의 4축 점수는 Track B 후보의 보조 참고 기록으로도 봅니다.</div></details>' +
+          esc(A.ruleText || "") + '<br><b>비교 관찰군(검증 무관 · EV 음수 구간 경고)</b> — Track B(관찰 트랙 · EXP-001 기각)와 같은 체결 가정으로 비교하기 위한 기록 트랙입니다. ' + esc(da4Text) + ' — ' + esc(da4Diff) + '. 종목의 4축 점수는 Track B 후보의 보조 참고 기록으로도 봅니다.</div></details>' +
       '</div>';
     bindPicks(box);
     bindCalc(box);
@@ -3935,6 +3961,9 @@
         ' · 신호 시각 ' + esc(kstWhenLabel(sens.signalAt) || "—") +
         ' · 평가 시각 ' + esc(kstWhenLabel(sens.evalAt) || "—") +
         (sens.scope ? ' · ' + esc(sens.scope) : '') + '</p>' +
+      '<div class="note" id="sensReferenceNote" role="note" style="margin:0 0 8px"><b>참고치 기준</b> — 실전 누적 성적은 ' +
+        esc((((sel || {}).review || {}).note) || "종가→종가 참고치 (익일 시가 진입·갭 손절 미반영)") +
+        '입니다. 원본 history 수치를 임의 변조하지 않고 표기·설명만 정합화했습니다.</div>' +
       (oneA || oneB ? '<div class="note" style="margin:0 0 8px"><b>한눈에</b><br>' +
         (oneA ? esc(oneA) + '<br>' : '') + (oneB ? esc(oneB) : '') +
         '<div class="tiny muted" style="margin-top:4px">※ ' + esc(discTxt) + '</div></div>' : '') +
@@ -4130,8 +4159,8 @@
       scoreRows.push(srow("PF (왕복 0.30% 차감 후 · 종목별 수익률이 있는 날만)", pfCum(cum.A), pfCum(cum.B)));
       scoreRows.push(srow("PF (왕복 0.35% 민감도 · 종목별 수익률이 있는 날만)", pfCum(cum.A, true), pfCum(cum.B, true)));
     }
-    cumBlock("실전 누적 · 정규장 15:30 분봉 기준 (2026-12-23~ · 정규장 확정 종가 · 비용 전/후 병기)", cumGroups.clean);
-    cumBlock("실전 누적 · 시간외 포함 일봉 기준(오염 구간 · 2026-11-30~12-22 · 구 규칙 11/30~12/7 포함 · 참고용 — 위 정규장 성적과 합산 금지)", cumGroups.dirty);
+    cumBlock("실전 누적 · 정규장 15:30 분봉 기준 (2026-12-23~ · 종가→종가 참고치 (익일 시가 진입·갭 손절 미반영) · 비용 전/후 병기)", cumGroups.clean);
+    cumBlock("실전 누적 · 시간외 포함 일봉 기준(오염 구간 · 2026-11-30~12-22 · 구 규칙 11/30~12/7 포함 · 종가→종가 참고치 (익일 시가 진입·갭 손절 미반영) · 참고용 — 위 정규장 성적과 합산 금지)", cumGroups.dirty);
 
     var kA = st.A, kB = st.B;
     /* 2026-12-26 스윙방 #150 ①: 독립 거래일 수 · 거래 건수 · 최대 동시보유(미제공 시 확인 불가) · 평균 노출 일치 비교 라벨 */
@@ -4181,6 +4210,9 @@
           '<span class="pill sm acc">' + esc(histJudged ? (sel.status || "진행중") : "평가 전") + '</span>' +
         '</div>' +
         '<p class="hist-role" id="histRole">' + histRoleNote + '</p>' +
+        '<div class="note" id="histReferenceNote" role="note" style="margin:0 0 8px"><b>참고치 기준</b> — 실전 누적 성적은 ' +
+          esc((((sel || {}).review || {}).note) || "종가→종가 참고치 (익일 시가 진입·갭 손절 미반영)") +
+          '입니다. 원본 history 수치를 임의 변조하지 않고 표기·설명만 정합화했습니다.</div>' +
         '<div class="hist-basis" id="histBasisBar">' +
           '<span class="pill sm ' + selBasis.cls + '" id="histBasisPill">기준: ' + esc(selBasis.short) + '</span> ' +
           '<span class="pill sm" id="histEpochPill">' + esc(selEpoch.short) + '</span>' +
@@ -4848,8 +4880,8 @@
   function examResultInfo() {
     var list = watchedPicks();
     var n = list.length;
-    if (!n) return { n: 0, nofail: 0, excluded: 0, text: "검사한 종목 없음",
-                    linkLabel: "검사한 종목 0개", allExcluded: false };
+    if (!n) return { n: 0, nofail: 0, excluded: 0, text: "관찰 대상 없음(관망)",
+                    linkLabel: "관찰 대상 0개", allExcluded: false };
     var nofail = 0, excluded = 0;
     list.forEach(function (p) {
       var e = (p && p.eligibility) || {};
@@ -5180,6 +5212,8 @@
       '<p class="stock-line">' +
         '<span class="stock-price">기준가 <b>' + esc(closeTxt) + '</b>' +
           (chg === null ? "" : ' <em class="' + signCls(chg) + '">' + esc(pct(chg)) + '</em>') + '</span>' +
+        ((track === "A" && p && p.oos && typeof p.oos.ev === "number" && p.oos.ev < 0)
+          ? '<span class="stock-next" data-ev-warning="1" style="color:var(--warn);font-weight:700">EV 음수 ' + esc(pct(p.oos.ev)) + ' — 비교 관찰군(검증 무관 · EV 음수 구간 경고)</span>' : "") +
         (nextShort ? '<span class="stock-next">다음 거래일 ' + esc(nextShort) + ' 확인</span>' : "") +
       '</p>' +
       '<div class="stock-body" id="' + id + '" hidden>' +
@@ -5239,7 +5273,7 @@
     });
   }
 
-  /* ---- 자세히: 메뉴 허브 5줄 + 상세(상단 고정 ← 자세히 · 브라우저 뒤로가기 · 스크롤 복원) ---- */
+  /* ---- 자세히: 메뉴 허브 6줄 + 상세(상단 고정 ← 자세히 · 브라우저 뒤로가기 · 스크롤 복원) ---- */
   function moreHubEl() { return $("#moreHub"); }
   function moreDetailEl() { return $("#moreDetail"); }
   function isDetailOpen() { return !!(MORE_STATE.open && moreDetailEl() && !moreDetailEl().hidden); }
